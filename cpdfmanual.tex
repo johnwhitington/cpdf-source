@@ -5694,15 +5694,19 @@ Before listing the commands Cpdf provides for different kinds of redaction it's 
 
 \subsection{Redaction before computers and with computers}
 
-(short historical summary, leads into computers
+Before computers, documents would be redaction by physically covering unwanted content, for example with a black marker pen. After the invention of the photocopier, redaction of multiple copies became easier, and redaction as a whole more secure - the photocopied version making it impossible to retrieve the redacted text.
+
+Most tasks became easier in the computer age. Redaction with a computer is actually harder - to redact a PDF for example, we need to process its content and internal data structures carefully to not only remove the visual appearance of the unwanted parts but also cut out any metadata which might allow an opponent to reconstruct some or all of the original.  
 
 \subsection{Rasterization vs Structural redaction}
 
-(differences, security, PDF/UA non-compliance. Example historical mistakes...)
+There are broadly two ways to redact a PDF after identifying the areas to redact. One is to rasterize (turn into images) the whole PDF whilst blacking-out the appropriate areas of the images. We can throw away the rest of the PDF visual page structure and directly substitute the rasterized image. In fact, for the best security, we can go further and throw away the whole PDF, making a new one consisting only of the images and no metadata. The disadvantage is that this removes even metadata we want to keep, and that the PDF is no longer scalable. It would typically not be a valid PDF/UA file, and may fail may other archival validation and usability tests.
+
+The alternative approach is structural redaction - to carefully remove each and every part of the document which contains data affecting not just the visual appearance of the areas we wish to redact but all metadata associated with them. We do so without removing any more data than is required, so as to retain compliance with standards such as PDF/UA, keeping the interactive facilites of the PDF intact exactly as far as is possible.
 
 \subsection{The redaction workflow}
 
-(with and without redaction annotations)
+Redaction of PDFs is typically done by marking up the areas to be redacted as "redaction annotations". These can be altered at will, commented upon by others, and added or removed. When the final set of redaction annotations is set in stone, the redactions can be applied, removing the content and sanitizing metadata. The content is now unrecoverable. Cpdf supports creating and applying redaction annotations, together with redaction without annotations.
 
 \subsection{Redaction in Cpdf}
 
