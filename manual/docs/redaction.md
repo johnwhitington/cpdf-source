@@ -64,6 +64,85 @@
 Redaction removes content from a PDF, erasing it entirely rather than
 merely covering it up.
 
+## The redaction landscape
+
+Before listing the commands Cpdf provides for different kinds of
+redaction it's important to define our terms and investigate the whole
+space of redaction possibilities.
+
+### Redaction before computers and with computers
+
+Before computers, documents would be redacted by physically covering
+unwanted content, for example with a black marker pen. After the
+invention of the photocopier, redaction of multiple copies became
+easier, and redaction as a whole more secure - the photocopied version
+making it impossible to retrieve the redacted text.
+
+Most tasks became easier in the computer age. Redaction with a computer
+is actually harder - to redact a PDF for example, we need to process its
+content and internal data structures carefully to not only remove the
+visual appearance of the unwanted parts but also cut out any metadata
+which might allow an opponent to reconstruct some or all of the
+original.
+
+### Rasterization vs Structural redaction
+
+There are broadly two ways to redact a PDF after identifying the areas
+to redact. One is to rasterize (turn into images) the whole PDF whilst
+blacking-out the appropriate areas of the images. We can throw away the
+rest of the PDF visual page structure and directly substitute the
+rasterized image. In fact, for the best security, we can go further and
+throw away the whole PDF, making a new one consisting only of the images
+and no metadata. The disadvantage is that this removes even metadata we
+want to keep, and that the PDF is no longer scalable. It would typically
+not be a valid PDF/UA file, and may fail many other archival validation
+and usability tests.
+
+The alternative approach is structural redaction - to carefully remove
+each and every part of the document which contains data affecting not
+just the visual appearance of the areas we wish to redact but all
+metadata associated with them. We do so without removing any more data
+than is required, so as to retain compliance with standards such as
+PDF/UA, keeping the interactive facilities of the PDF intact exactly as
+far as is possible.
+
+### The redaction workflow
+
+Redaction of PDFs is typically done by marking up the areas to be
+redacted as "redaction annotations". These can be altered at will,
+commented upon by others, and added or removed. When the final set of
+redaction annotations is set in stone, the redactions can be applied,
+removing the content and sanitizing metadata. The content is now
+unrecoverable. Cpdf supports creating and applying redaction
+annotations, together with redaction without annotations.
+
+### Redaction in Cpdf
+
+Cpdf supports redaction by rasterization, structural redaction and
+sanitization. Rasterization is dealt with by preprocessing with
+`-rasterize` (including `-rasterize-remake` for the most severe case) as
+described in [Images](images.md). Structural redaction and sanitization
+are dealt with in this chapter:
+
+- [Redacting whole pages](#redacting-whole-pages) describes how to
+  redact whole pages by removing all their content and metadata.
+- [Redacting content selectively](#redacting-content-selectively)
+  describes how to redact a given rectangle on the page.
+- [Applying redaction annotations](#applying-redaction-annotations)
+  describes how to use pre-existing annotations to redact content across
+  a PDF.
+- [Creating redaction annotations](#creating-redaction-annotations)
+  describes how to build our own redaction annotations, which may be
+  redacted using any software.
+- [Removing metadata](#removing-metadata) describes additional options
+  to remove metadata associated with redacted content.
+- [Sanitization](#sanitization) describes document-level sanitization
+  of potentially revealing information.
+- [Redaction pre-sets](#redaction-pre-sets) describes pre-sets which
+  make Cpdf redaction command lines shorter and easier to manage.
+- [Evidence of redaction](#evidence-of-redaction) describes ways for
+  expert users to check Cpdf's redaction has succeeded.
+
 ## Redacting whole pages
 
 To redact one or more whole pages we give the page range we use
@@ -190,7 +269,7 @@ The following options from [Text and Stamps](text-and-stamps.md) may be used to 
 `-font`, `-font-size`, `-opacity`, `-line-spacing`, `-outline`,
 `-linewidth`.
 
-## Removing other metadata
+## Removing metadata
 
 Even when we have removed the required page content, it may leak in
 other places. For example, bookmarks or links which point to the
@@ -278,6 +357,37 @@ The direct Cpdf equivalent is:
 `cpdf in.pdf -remove-files AND -remove-page-comments AND -remove-javascript AND -remove-all-metadata AND -set-title "" AND -set-author "" AND -set-subject "" AND -set-keywords "" AND -set-creator "" AND -set-producer "" AND -set-create "now" AND -set-modify "now" AND -remove-thumbnails AND -remove-annotations -annot-type /Link AND -remove-all-text -only-invisible -o out.pdf`
 
 Alternatively, sanitization may be performed during redaction by adding `-redact-sanitize` to the command line when using `-redact`, `-redact-shape` or `-redact-apply[-type]`.
+
+## Redaction pre-sets
+
+We can use `-redact-preset <presets>` as a shorthand for common
+combinations of the options already introduced:
+
+    all-content:
+      -redact-vectors "remove,touches"
+      -redact-images "remove,touches"
+      -redact-inline-images "remove,touches"
+      -redact-annotations "remove,touches"
+
+    all-content-scan:
+      -redact-vectors "remove,touches"
+      -redact-images "chop"
+      -redact-inline-images "remove,touches"
+      -redact-annotations "remove,touches"
+
+    process-metadata:
+      -redact-bookmarks "remove,touches"
+      -redact-links "remove,touches"
+      -redact-structure "remove,innermost"
+
+    sanitize:
+      -redact-sanitize
+
+For example:
+
+`cpdf -redact-apply -redact-preset "all-content,process-metadata" in.pdf -o out.pdf`
+
+> Redact a document with presets.
 
 ## Evidence of redaction
 
