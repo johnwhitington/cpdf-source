@@ -1,0 +1,42 @@
+; Build the cpdf command line tools
+; Undocumented support libraries kept out of @doc by being private
+
+(library
+  (name cpdfthirdparty)
+  (package cpdf)
+  (wrapped false)
+  (modules cpdfyojson cpdfxmlm)
+  (flags (-g -w -a))
+  (ocamlopt_flags (:standard -g)))
+
+(library
+  (name cpdf)
+  (public_name cpdf)
+  (wrapped false)
+  (modules
+   cpdfutil cpdfunicodedata cpdferror cpdfdebug cpdfjson cpdfstrftime
+   cpdfcoord cpdfattach cpdfpagespec cpdfposition cpdfpresent cpdfmetadata
+   cpdfbookmarks cpdfpage cpdftruetype cpdfremovetext
+   cpdfembed cpdffont cpdftype cpdfaddtext cpdfpad cpdfocg
+   cpdfdraft cpdfspot cpdfpagelabels cpdfcreate cpdfxobject
+   cpdfimpose cpdfchop cpdftweak cpdfprinttree cpdfua cpdftexttopdf cpdfannot
+   cpdftoc cpdfjpeg cpdfjpeg2000 cpdfpng cpdfimage cpdfdraw
+   cpdfcomposition cpdfcontent cpdfsqueeze cpdfshape cpdfcolours
+   cpdfdrawcontrol cpdfjs cpdfportfolio cpdfclip cpdfredact cpdfrasterize
+   cpdfcommand)
+  (libraries unix camlpdf cpdfthirdparty)
+  (flags (-g -w -a))
+  (ocamlopt_flags (:standard -g))
+  (foreign_stubs
+    (language c)
+    (names gpc gpcml)
+    (flags (:standard -fPIC -g))))
+
+(executable
+  (name cpdfcommandrun)
+  (public_name cpdf)
+  (package cpdf)
+  (modules cpdfcommandrun)
+  (libraries cpdf)
+  (flags (-g -w -a))
+  (link_flags (-g)))
