@@ -31,7 +31,7 @@
 - Redact documents with -redact-shape *
 - Apply redaction annotations with -redact-apply *
 - Apply other annotations as redactions with -redact-apply-type *
-- Create redaction annotations with -add-annotation *
+- Create redaction annotations with -annotate *
 
 ### Fixes
 
