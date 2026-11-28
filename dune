@@ -1,4 +1,4 @@
-; Build the cpdf command line tools
+; Build the cpdf command line tools and cpdf as a library
 ; Undocumented support libraries kept out of @doc by being private
 
 (library
