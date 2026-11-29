@@ -2032,6 +2032,16 @@ modified) output of <strong>-ocg-list-json</strong>.</p>
 <p><strong>cpdf -ocg-rename in.pdf -ocg-rename-from &lt;a&gt;
 -ocg-rename-to &lt;b&gt; -o out.pdf</strong></p>
 <p>Rename an optional content group given the old and new names.</p>
+<dl>
+<dt><strong>-ocg-rename-from</strong></dt>
+<dd>
+<p>Name to rename from.</p>
+</dd>
+<dt><strong>-ocg-rename-to</strong></dt>
+<dd>
+<p>Name to rename to.</p>
+</dd>
+</dl>
 <p><strong>cpdf -ocg-order-all in.pdf -o out.pdf</strong></p>
 <p>Ensure that every optional content group appears in the order
 list.</p>
@@ -2602,7 +2612,7 @@ below.</p>
 <dt><strong>-redact-text</strong>
 [remove|leave],[touches|encloses|covers&lt;n&gt;]</dt>
 <dd>
-<p>Default “remove,covers80”.</p>
+<p>Set text redaction specification. Default “remove,covers80”.</p>
 </dd>
 <dt><strong>-redact-images</strong>
 [remove|chop|leave],[touches|encloses|covers&lt;n&gt;]</dt>
@@ -2690,7 +2700,7 @@ also set, intersperse with newlines not spaces.</p>
 </dd>
 <dt><strong>-font</strong></dt>
 <dd>
-<p>Set redaction annotation overlay text.</p>
+<p>Set redaction annotation overlay font.</p>
 </dd>
 <dt><strong>-font-size</strong></dt>
 <dd>
@@ -2839,6 +2849,12 @@ output on <strong>stdout</strong>.</p>
 <p><strong>cpdf -show-bboxes in.pdf</strong> [&lt;range&gt;] [-light]
 <strong>-o out.pdf</strong></p>
 <p>Show bounding boxes of objects on page.</p>
+<dl>
+<dt><strong>-light</strong></dt>
+<dd>
+<p>Use lighter colours.</p>
+</dd>
+</dl>
 <p><strong>cpdf -show-bboxes-shape &lt;boxspec&gt; in.pdf</strong>
 [&lt;range&gt;] [-light] <strong>-o out.pdf</strong></p>
 <p>Show bounding boxes of objects on page which lie within a given

@@ -1743,6 +1743,12 @@ modified) output of \f[B]\-ocg\-list\-json\f[R].
 <b> \-o out.pdf\f[R]
 .PP
 Rename an optional content group given the old and new names.
+.TP
+\f[B]\-ocg\-rename\-from\f[R]
+Name to rename from.
+.TP
+\f[B]\-ocg\-rename\-to\f[R]
+Name to rename to.
 .PP
 \f[B]cpdf \-ocg\-order\-all in.pdf \-o out.pdf\f[R]
 .PP
@@ -2210,6 +2216,7 @@ Only required when chopping images.
 Don\(cqt show the redaction shape at all, just redact.
 .TP
 \f[B]\-redact\-text\f[R] [remove|leave],[touches|encloses|covers<n>]
+Set text redaction specification.
 Default \(lqremove,covers80\(rq.
 .TP
 \f[B]\-redact\-images\f[R] [remove|chop|leave],[touches|encloses|covers<n>]
@@ -2281,7 +2288,7 @@ If \f[B]\-redact\-repeat\f[R] also set, intersperse with newlines not
 spaces.
 .TP
 \f[B]\-font\f[R]
-Set redaction annotation overlay text.
+Set redaction annotation overlay font.
 .TP
 \f[B]\-font\-size\f[R]
 Set redaction annotation overlay font size.
@@ -2481,6 +2488,9 @@ Remove stream content when writing.
 out.pdf\f[R]
 .PP
 Show bounding boxes of objects on page.
+.TP
+\f[B]\-light\f[R]
+Use lighter colours.
 .PP
 \f[B]cpdf \-show\-bboxes\-shape <boxspec> in.pdf\f[R] [<range>]
 [\-light] \f[B]\-o out.pdf\f[R]

@@ -1824,6 +1824,14 @@ Replace the optional content groups in a PDF with the (possibly modified) output
 
 Rename an optional content group given the old and new names.
 
+**-ocg-rename-from**
+
+: Name to rename from.
+
+**-ocg-rename-to**
+
+: Name to rename to.
+
 **cpdf -ocg-order-all in.pdf -o out.pdf**
 
 Ensure that every optional content group appears in the order list.
@@ -2376,7 +2384,7 @@ Apply annotations as if they were redaction annotations. See options below.
 
 **-redact-text** \[remove|leave],\[touches|encloses|covers\<n>]
 
-: Default "remove,covers80".
+: Set text redaction specification. Default "remove,covers80".
 
 **-redact-images** \[remove|chop|leave],\[touches|encloses|covers\<n>]
 
@@ -2452,7 +2460,7 @@ Create a redaction annotation.
 
 **-font**
 
-: Set redaction annotation overlay text.
+: Set redaction annotation overlay font.
 
 **-font-size**
 
@@ -2638,6 +2646,10 @@ Remove stream content when writing.
 **cpdf -show-bboxes in.pdf** \[\<range>] \[-light] **-o out.pdf**
 
 Show bounding boxes of objects on page.
+
+**-light**
+
+: Use lighter colours.
 
 **cpdf -show-bboxes-shape \<boxspec> in.pdf** \[\<range>] \[-light] **-o out.pdf**
 

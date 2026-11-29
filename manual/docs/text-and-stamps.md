@@ -26,6 +26,8 @@
           [-midline]                  [-topline]  
           [-fast]                     [-process-struct-trees]  
           [-url-border]               [-text-90 | -text-180 | -text-270]  
+          [-justify-left]             [-justify-right]
+          [-justify-center]
           in.pdf [<range>] -o out.pdf
 
     See also positioning commands below.
