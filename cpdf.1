@@ -2331,6 +2331,28 @@ Remove the optional content structure from a PDF.
 Sanitize a PDF by removing attached files, page comments, JavaScript,
 XMP metadata, plain metadata, thumbnails, link annotations and invisible
 text.
+.PP
+\f[B]cpdf \-redact\-preset  \&...
+\f[R]
+.PP
+We can use \f[B]\-redact\-preset \f[R] as a shorthand for common
+combinations of the options already introduced:
+.PP
+all\-content: \-redact\-vectors \(lqremove,touches\(rq \-redact\-images
+\(lqremove,touches\(rq \-redact\-inline\-images \(lqremove,touches\(rq
+\-redact\-annotations \(lqremove,touches\(rq
+.PP
+all\-content\-scan: \-redact\-vectors \(lqremove,touches\(rq
+\-redact\-images \(lqchop\(rq \-redact\-inline\-images
+\(lqremove,touches\(rq \-redact\-annotations \(lqremove,touches\(rq
+.PP
+process\-metadata: \-redact\-bookmarks \(lqremove,touches\(rq
+\-redact\-links \(lqremove,touches\(rq \-redact\-structure
+\(lqremove,innermost\(rq
+.PP
+sanitize: \-redact\-sanitize
+.PP
+The list of presets is comma\-separated.
 .SH 21. MISCELLANEOUS
 \f[B]cpdf \-draft\f[R] \f[B]in.pdf\f[R] [<range>] [\-boxes]
 [\-draft\-remove\-only <n>] \f[B]\-o out.pdf\f[R]

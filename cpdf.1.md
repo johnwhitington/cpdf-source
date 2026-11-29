@@ -2507,6 +2507,33 @@ Remove the optional content structure from a PDF.
 Sanitize a PDF by removing attached files, page comments, JavaScript, XMP
 metadata, plain metadata, thumbnails, link annotations and invisible text.
 
+**cpdf -redact-preset <presets> ... **
+
+We can use **-redact-preset <presets>** as a shorthand for common
+combinations of the options already introduced:
+
+all-content:
+-redact-vectors "remove,touches"
+-redact-images "remove,touches"
+-redact-inline-images "remove,touches"
+-redact-annotations "remove,touches"
+
+all-content-scan:
+-redact-vectors "remove,touches"
+-redact-images "chop"
+-redact-inline-images "remove,touches"
+-redact-annotations "remove,touches"
+
+process-metadata:
+-redact-bookmarks "remove,touches"
+-redact-links "remove,touches"
+-redact-structure "remove,innermost"
+
+sanitize:
+-redact-sanitize
+
+The list of presets is comma-separated.
+
 # 21. MISCELLANEOUS
 
 **cpdf -draft** **in.pdf** \[\<range>] \[-boxes] \[-draft-remove-only \<n>] **-o out.pdf**

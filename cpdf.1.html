@@ -2738,6 +2738,19 @@ also set, intersperse with newlines not spaces.</p>
 <p>Sanitize a PDF by removing attached files, page comments, JavaScript,
 XMP metadata, plain metadata, thumbnails, link annotations and invisible
 text.</p>
+<p><strong>cpdf -redact-preset <presets> … </strong></p>
+<p>We can use <strong>-redact-preset <presets></strong> as a shorthand
+for common combinations of the options already introduced:</p>
+<p>all-content: -redact-vectors “remove,touches” -redact-images
+“remove,touches” -redact-inline-images “remove,touches”
+-redact-annotations “remove,touches”</p>
+<p>all-content-scan: -redact-vectors “remove,touches” -redact-images
+“chop” -redact-inline-images “remove,touches” -redact-annotations
+“remove,touches”</p>
+<p>process-metadata: -redact-bookmarks “remove,touches” -redact-links
+“remove,touches” -redact-structure “remove,innermost”</p>
+<p>sanitize: -redact-sanitize</p>
+<p>The list of presets is comma-separated.</p>
 <h1 id="miscellaneous">21. MISCELLANEOUS</h1>
 <p><strong>cpdf -draft</strong> <strong>in.pdf</strong> [&lt;range&gt;]
 [-boxes] [-draft-remove-only &lt;n&gt;] <strong>-o out.pdf</strong></p>
