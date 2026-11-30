@@ -125,6 +125,13 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 
 \noindent Split \texttt{in.pdf}, writing pages 1,4,7... to \texttt{a.pdf}, 2,5,8... to \texttt{b.pdf} and 3,6,9... to \texttt{c.pdf}.
 
+\begin{framed}
+ \noindent\small\verb?cpdf -create-pdf AND -portfolio -pf one.pdf -pf two.jpeg?\\
+ \noindent\small\verb?     -o out.pdf?
+\end{framed}
+
+\noindent Build a PDF portfolio containing the files \texttt{one.pdf} and \texttt{two.jpeg}, writing to \texttt{out.pdf}.
+
 \section*{\hyperref[chap:3]{Chapter 3: Pages}}
 
 \begin{framed}\noindent\texttt{cpdf -scale-page "2 2" in.pdf -o out.pdf}\end{framed}
@@ -138,6 +145,10 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 \begin{framed}\noindent\texttt{cpdf -shift "26pt 18mm" in.pdf -o out.pdf}\end{framed}
 
 \noindent Shift the contents of the page by 26 pts in the x direction, and 18 millimetres in the y direction, writing to \texttt{out.pdf}
+
+\begin{framed}\noindent\texttt{cpdf -rotate 90 in.pdf 1-3 -o out.pdf}\end{framed}
+
+\noindent Set the viewing rotation of pages one to three of \texttt{in.pdf} to ninety degrees clockwise, writing to \texttt{out.pdf}.
 
 \begin{framed}\noindent\texttt{cpdf -rotate-contents 90 in.pdf -o out.pdf}\end{framed}
 
@@ -238,6 +249,10 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 
 \noindent Remove the annotations from \texttt{in.pdf}, writing to \texttt{out.pdf}.
 
+\begin{framed}\noindent\texttt{cpdf -flatten-annotations in.pdf -o out.pdf}\end{framed}
+
+\noindent Flatten the annotations in \texttt{in.pdf} into the page content, writing to \texttt{out.pdf}.
+
 \section*{\hyperref[chap:11]{Chapter 11: Document Information and Metadata}}
 
 \begin{framed}\noindent\texttt{cpdf -info -utf8 in.pdf}\end{framed}
@@ -287,6 +302,10 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 \noindent Dump attachments to file, given the directory to put them in.
 
 \section*{\hyperref[chap:13]{Chapter 13: Images}}
+
+\begin{framed}\noindent\texttt{cpdf -list-images-json in.pdf}\end{framed}
+
+\noindent List the images in \texttt{in.pdf}, with their sizes, colour spaces and the pages they appear on, in JSON format.
 
 \begin{framed}\noindent\texttt{cpdf -image-resolution 600 in.pdf}\end{framed}
 
@@ -397,6 +416,14 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 \begin{framed}\noindent\texttt{cpdf -redact-shape "100 200 200 300" in.pdf 1 -o out.pdf}\end{framed}
 
 \noindent Redact text on page one of \texttt{in.pdf}, writing to \texttt{out.pdf}.
+
+\begin{framed}\noindent\texttt{cpdf -redact-apply in.pdf -o out.pdf}\end{framed}
+
+\noindent Apply the redaction annotations already present in \texttt{in.pdf}, removing the content underneath them, writing to \texttt{out.pdf}.
+
+\begin{framed}\noindent\texttt{cpdf -sanitize in.pdf -o out.pdf}\end{framed}
+
+\noindent Remove metadata, attachments, JavaScript, invisible text and other potentially identifying data from \texttt{in.pdf}, writing to \texttt{out.pdf}.
 
 \section*{\hyperref[chap:misc]{Chapter 21: Miscellaneous}}
 

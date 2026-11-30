@@ -290,8 +290,8 @@ Split the input document\(cqs structure tree into the output documents.
 This option may be required in the case of some output formats.
 See cpdfmanual.pdf for details.
 .SS Splitting to a given size
-\f[B]cpdf \-split\-max <n> in.pdf\f[R] [\-process\-struct\-trees]
-[\-utf8] \f[B]\-o <format> \f[R]
+\f[B]cpdf \-split\-max <file size> in.pdf\f[R]
+[\-process\-struct\-trees] [\-utf8] \f[B]\-o <format> \f[R]
 .PP
 Split the file, if possible, to a maximum file size (in bytes) for each
 output PDF.
@@ -361,7 +361,6 @@ Center each page on a new page size, without scaling it.
 .PP
 Scale the content of pages by a given factor, without changing the size
 of the page.
-See the end of this chapter for position.
 .PP
 \f[B]cpdf \-shift \(lq<shift x> <shift y>\(rq\f[R] \f[B]in.pdf\f[R]
 [<range>] [\-fast] \f[B]\-o out.pdf\f[R]
@@ -639,7 +638,7 @@ Give the font (default Times Roman).
 \f[B]\-font\-size\f[R] <n>
 Give the font size (default 12pt).
 .TP
-\f[B]\-embed\-std14\f[R]
+\f[B]\-embed\-std14\f[R] <path>
 Embed standard 14 fonts given their path (see cpdfmanual.pdf for
 details).
 .TP
@@ -652,8 +651,8 @@ Add \f[B]\-subformat \(lqPDF/UA\-2\(rq\f[R] when adding a table of
 contents to a PDF/UA\-2 file to keep compatibility.
 .SH 7. PRESENTATIONS
 \f[B]cpdf \-presentation in.pdf\f[R] [<range>] \f[B]\-o out.pdf\f[R]
-[\-trans <transition\-name>] [\-duration <float>] [\-vertical]
-[\-outward] [\-direction <n>] [\-effect\-duration <float>]
+[\-trans <transition\-name>] [\-duration <n>] [\-vertical] [\-outward]
+[\-direction <n>] [\-effect\-duration <n>]
 .PP
 Make a slide\-show presentation from a PDF.
 .PP
@@ -728,8 +727,9 @@ size>\(rq]\f[R] [\-font <fontname>] [\-font\-size <n>] [\-load\-ttf
 [\-relative\-to\-[crop|trim|art|bleed]box] [\-prerotate]
 [\-no\-warn\-rotate] [\-bates <n>] [\-bates\-at\-range <n>]
 [\-bates\-pad\-to <n>] [\-opacity <n>] [\-midline] [\-topline]
-[\-text\-[90|180|270]] [\-fast] [\-process\-struct\-trees]
-\f[B]in.pdf\f[R] [<range>] \f[B]\-o out.pdf\f[R]
+[\-justify\-[left|right|center]] [\-text\-[90|180|270]] [\-fast]
+[\-process\-struct\-trees] \f[B]in.pdf\f[R] [<range>] \f[B]\-o
+out.pdf\f[R]
 .PP
 Add text to a PDF.
 Various special codes for page numbers or time and date may be used.
@@ -1631,7 +1631,7 @@ Add \-subformat <subformat> [\-title <title>] as usual to build a PDF/UA
 file.
 .PP
 \f[B]cpdf \-output\-image in.pdf\f[R] [<range>] [\-gs <path>]
-[\-rasterize[\-gray | \-1bpp | \-jpeg | \-jpeg\-gray] [\-rasterize\-res
+[\-rasterize[\-gray | \-1bpp | \-jpeg | \-jpeg\-gray]] [\-rasterize\-res
 <n>] [\-rasterize\-jpeg\-quality <n>] [\-rasterize\-no\-antialias |
 \-rasterize\-downsample] [\-rasterize\-annots] [\-rasterize\-alpha]
 [\-tobox <boxname>] \f[B]\-o <format>\f[R]
@@ -1671,7 +1671,7 @@ A low\-level operation to copy a font from one file to another.
 \f[B]\-copy\-font\-page\f[R] <n>
 The page from which to copy the font.
 .TP
-\f[B]\-copy\-font\-name\f[R] <n>
+\f[B]\-copy\-font\-name\f[R] <name>
 The (PDF) name of the font.
 .PP
 \f[B]cpdf \-remove\-fonts in.pdf \-o out.pdf\f[R]

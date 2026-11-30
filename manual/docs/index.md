@@ -64,6 +64,11 @@ is the bookmark label.
 > Split `in.pdf`, writing pages 1,4,7... to `a.pdf`, 2,5,8... to `b.pdf`
 and 3,6,9... to `c.pdf`.
 
+`cpdf -create-pdf AND -portfolio -pf one.pdf -pf two.jpeg -o out.pdf`
+
+> Build a PDF portfolio containing the files `one.pdf` and `two.jpeg`,
+writing to `out.pdf`.
+
 ### [Pages](pages.md)
 
 `cpdf -scale-page "2 2" in.pdf -o out.pdf`
@@ -80,6 +85,11 @@ x and y directions.
 
 > Shift the contents of the page by 26 pts in the x direction, and 18
 millimetres in the y direction, writing to `out.pdf`
+
+`cpdf -rotate 90 in.pdf 1-3 -o out.pdf`
+
+> Set the viewing rotation of pages one to three of `in.pdf` to ninety
+degrees clockwise, writing to `out.pdf`.
 
 `cpdf -rotate-contents 90 in.pdf -o out.pdf`
 
@@ -184,6 +194,11 @@ to file `out.json`.
 
 > Remove the annotations from `in.pdf`, writing to `out.pdf`.
 
+`cpdf -flatten-annotations in.pdf -o out.pdf`
+
+> Flatten the annotations in `in.pdf` into the page content, writing to
+`out.pdf`.
+
 ### [Document Information and Metadata](document-information-and-metadata.md)
 
 `cpdf -info -utf8 in.pdf`
@@ -237,6 +252,11 @@ putting the result in `out.pdf`.
 > Dump attachments to file, given the directory to put them in.
 
 ### [Images](images.md)
+
+`cpdf -list-images-json in.pdf`
+
+> List the images in `in.pdf`, with their sizes, colour spaces and the
+pages they appear on, in JSON format.
 
 `cpdf -image-resolution 600 in.pdf`
 
@@ -335,7 +355,13 @@ protocol, returning results in JSON format.
 
 `cpdf -redact-apply in.pdf -o out.pdf`
 
-> Apply redaction annotations.
+> Apply the redaction annotations already present in `in.pdf`, removing
+the content underneath them, writing to `out.pdf`.
+
+`cpdf -sanitize in.pdf -o out.pdf`
+
+> Remove metadata, attachments, JavaScript, invisible text and other
+potentially identifying data from `in.pdf`, writing to `out.pdf`.
 
 ### [Miscellaneous](miscellaneous.md)
 

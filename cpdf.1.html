@@ -529,7 +529,7 @@ cpdfmanual.pdf for details.</p>
 </dd>
 </dl>
 <h2 id="splitting-to-a-given-size">Splitting to a given size</h2>
-<p><strong>cpdf -split-max &lt;n&gt; in.pdf</strong>
+<p><strong>cpdf -split-max &lt;file size&gt; in.pdf</strong>
 [-process-struct-trees] [-utf8] <strong>-o &lt;format&gt; </strong></p>
 <p>Split the file, if possible, to a maximum file size (in bytes) for
 each output PDF. See above for format details.</p>
@@ -607,7 +607,7 @@ out.pdf</strong></p>
 <strong>in.pdf</strong> [&lt;range&gt;] [&lt;position&gt;] [-fast]
 <strong>-o out.pdf</strong></p>
 <p>Scale the content of pages by a given factor, without changing the
-size of the page. See the end of this chapter for position.</p>
+size of the page.</p>
 <p><strong>cpdf -shift “&lt;shift x&gt; &lt;shift y&gt;”</strong>
 <strong>in.pdf</strong> [&lt;range&gt;] [-fast] <strong>-o
 out.pdf</strong></p>
@@ -866,7 +866,7 @@ bookmarks.</p>
 <dd>
 <p>Give the font size (default 12pt).</p>
 </dd>
-<dt><strong>-embed-std14</strong></dt>
+<dt><strong>-embed-std14</strong> &lt;path&gt;</dt>
 <dd>
 <p>Embed standard 14 fonts given their path (see cpdfmanual.pdf for
 details).</p>
@@ -884,9 +884,9 @@ contents to a PDF/UA-2 file to keep compatibility.</p>
 </dl>
 <h1 id="presentations">7. PRESENTATIONS</h1>
 <p><strong>cpdf -presentation in.pdf</strong> [&lt;range&gt;] <strong>-o
-out.pdf</strong> [-trans &lt;transition-name&gt;] [-duration
-&lt;float&gt;] [-vertical] [-outward] [-direction &lt;n&gt;]
-[-effect-duration &lt;float&gt;]</p>
+out.pdf</strong> [-trans &lt;transition-name&gt;] [-duration &lt;n&gt;]
+[-vertical] [-outward] [-direction &lt;n&gt;] [-effect-duration
+&lt;n&gt;]</p>
 <p>Make a slide-show presentation from a PDF.</p>
 <p><strong>-trans</strong> &lt;transition&gt;</p>
 <p>The transition style, one of <strong>Split</strong>,
@@ -972,7 +972,8 @@ size&gt; &lt;y size&gt;”]</strong> [-font &lt;fontname&gt;] [-font-size
 [-outline] [-linewidth &lt;n&gt;] [-underneath]
 [-relative-to-[crop|trim|art|bleed]box] [-prerotate] [-no-warn-rotate]
 [-bates &lt;n&gt;] [-bates-at-range &lt;n&gt;] [-bates-pad-to &lt;n&gt;]
-[-opacity &lt;n&gt;] [-midline] [-topline] [-text-[90|180|270]] [-fast]
+[-opacity &lt;n&gt;] [-midline] [-topline]
+[-justify-[left|right|center]] [-text-[90|180|270]] [-fast]
 [-process-struct-trees] <strong>in.pdf</strong> [&lt;range&gt;]
 <strong>-o out.pdf</strong></p>
 <p>Add text to a PDF. Various special codes for page numbers or time and
@@ -1929,7 +1930,7 @@ into the existing PDF. Add -subformat &lt;subformat&gt; [-title
 </dd>
 </dl>
 <p><strong>cpdf -output-image in.pdf</strong> [&lt;range&gt;] [-gs
-&lt;path&gt;] [-rasterize[-gray | -1bpp | -jpeg | -jpeg-gray]
+&lt;path&gt;] [-rasterize[-gray | -1bpp | -jpeg | -jpeg-gray]]
 [-rasterize-res &lt;n&gt;] [-rasterize-jpeg-quality &lt;n&gt;]
 [-rasterize-no-antialias | -rasterize-downsample] [-rasterize-annots]
 [-rasterize-alpha] [-tobox &lt;boxname&gt;] <strong>-o
@@ -1967,7 +1968,7 @@ Either in plain text (<strong>-list-fonts</strong>) or JSON
 <dd>
 <p>The page from which to copy the font.</p>
 </dd>
-<dt><strong>-copy-font-name</strong> &lt;n&gt;</dt>
+<dt><strong>-copy-font-name</strong> &lt;name&gt;</dt>
 <dd>
 <p>The (PDF) name of the font.</p>
 </dd>
