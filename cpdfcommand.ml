@@ -2,8 +2,8 @@
 let agpl = true
 let major_version = 2
 let minor_version = 9
-let minor_minor_version = 3
-let version_date = "(20th Oct 2026)"
+let minor_minor_version = 4
+let version_date = "(14th Dec 2026)"
 
 open Pdfutil
 open Pdfio
@@ -4229,6 +4229,7 @@ let remove_page_comments pdf =
 
 let sanitize pdf =
   let pdf = Cpdfattach.remove_attached_files pdf in
+  Cpdfutil.progress_line "*** Removing page comments";
   let pdf = remove_page_comments pdf in
   Cpdfjs.remove_javascript pdf;
   let pdf = Cpdfmetadata.remove_all_metadata pdf in
@@ -4241,7 +4242,9 @@ let sanitize pdf =
   let pdf = Cpdfmetadata.set_pdf_info ("/CreationDate", Pdf.String (Cpdfmetadata.expand_date "now"), 0) pdf in
   let pdf = Cpdfmetadata.set_pdf_info ("/ModDate", Pdf.String (Cpdfmetadata.expand_date "now"), 0) pdf in
   Cpdfutil.remove_dict_entry pdf "/Thumb" None;
+  Cpdfutil.progress_line "*** Removing link annotations";
   let pdf = Cpdfannot.remove_annotations ~subtypes:[Pdfannot.Link] (ilist 1 (Pdfpage.endpage pdf)) pdf in
+  Cpdfutil.progress_line "*** Removing invisible text";
   let pdf = Cpdfremovetext.remove_all_text ~only_invisible:true (ilist 1 (Pdfpage.endpage pdf)) pdf in
     pdf
 
