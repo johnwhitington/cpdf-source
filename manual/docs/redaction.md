@@ -145,9 +145,9 @@ are dealt with in this chapter:
 
 ## Redacting whole pages
 
-To redact one or more whole pages we give the page range we use
-`-redact`. Such pages will be emptied of content, and any annotations
-and page resources removed. The page dimensions remain the same.
+To redact one or more whole pages we use `-redact`. Such pages will be emptied
+of content, and any annotations and page resources removed. The page dimensions
+remain the same.
 
 `cpdf -redact in.pdf 1,2,19-end -o out.pdf`
 
