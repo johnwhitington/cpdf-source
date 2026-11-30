@@ -329,7 +329,7 @@ cpdfmanual.pdf for details.
 ## Splitting to a given size
 
 
-**cpdf -split-max \<n> in.pdf** \[-process-struct-trees] \[-utf8] **-o \<format>
+**cpdf -split-max \<file size> in.pdf** \[-process-struct-trees] \[-utf8] **-o \<format>
 **
 
 Split the file, if possible, to a maximum file size (in bytes) for each output
@@ -672,7 +672,7 @@ the beginning of the document.
 
 : Give the font size (default 12pt).
 
-**-embed-std14**
+**-embed-std14** \<path>
 
 : Embed standard 14 fonts given their path (see cpdfmanual.pdf for details).
 
@@ -689,8 +689,8 @@ file to keep compatibility.
 # 7. PRESENTATIONS
 
 **cpdf -presentation in.pdf** \[\<range>] **-o out.pdf** \[-trans \<transition-name>]
-\[-duration \<float>] \[-vertical] \[-outward] \[-direction \<n>]
-\[-effect-duration \<float>]
+\[-duration \<n>] \[-vertical] \[-outward] \[-direction \<n>]
+\[-effect-duration \<n>]
 
 Make a slide-show presentation from a PDF.
 
@@ -1710,7 +1710,7 @@ the existing PDF. Add -subformat \<subformat> \[-title \<title>] as usual to
 build a PDF/UA file.
 
 **cpdf -output-image in.pdf** \[\<range>] \[-gs \<path>]
-\[-rasterize\[-gray | -1bpp | -jpeg | -jpeg-gray] \[-rasterize-res \<n>]
+\[-rasterize\[-gray | -1bpp | -jpeg | -jpeg-gray]] \[-rasterize-res \<n>]
 \[-rasterize-jpeg-quality \<n>] \[-rasterize-no-antialias |
 -rasterize-downsample] \[-rasterize-annots] \[-rasterize-alpha] \[-tobox
 \<boxname>] **-o \<format>** 
@@ -1750,7 +1750,7 @@ A low-level operation to copy a font from one file to another.
 
 : The page from which to copy the font.
 
-**-copy-font-name** \<n>
+**-copy-font-name** \<name>
 
 : The (PDF) name of the font. 
 
@@ -2622,13 +2622,13 @@ Remove any internal PDF comments from the graphics streams of a document.
 
 Remove stored page thumbnails from a PDF.
 
-**cpdf -obj[-json] \<object specification> in.pdf**
+**cpdf -obj\[-json] \<object specification> in.pdf**
 
 **cpdf -replace-obj \<object specification>=\<object> in.pdf -o out.pdf**
 
 **cpdf -remove-obj \<object number> in.pdf -o out.pdf**
 
-**cpdf -extract-stream\[-decompress] \<object specification> in.pdf [-o out.dat | -stdout]**
+**cpdf -extract-stream\[-decompress] \<object specification> in.pdf \[-o out.dat | -stdout]**
 
 **cpdf -replace-stream \<object specification> -replace-stream-with \<filename> in.pdf -o out.pdf**
 

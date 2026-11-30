@@ -256,8 +256,8 @@ To remove any existing crop box, use `-remove-cropbox`.
 > Remove cropping.
 
 Note that the crop box is only obeyed in some viewers. Similar
-operations are available for the bleed, art, and trim boxes (`-art`,
-`-remove-bleed` etc.)
+operations are available for the bleed, art, and trim boxes (`-artbox`,
+`-remove-bleedbox` etc.)
 
 `cpdf -frombox <boxname> -tobox <boxname> [-mediabox-if-missing] in.pdf [<range>] -o out.pdf`
 

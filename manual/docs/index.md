@@ -2,7 +2,7 @@
 
 # Coherent PDF Command Line Tools
 
-Version 2.9.3 (October 2026)
+Version 2.9.4 (December 2026)
 
 For bug reports, feature requests and comments, email [contact@coherentgraphics.co.uk](mailto:contact@coherentgraphics.co.uk)
 

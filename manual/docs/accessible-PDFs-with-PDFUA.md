@@ -319,14 +319,14 @@ Tagged content is present inside content marked as Artifact.
 
 Content is neither marked as Artifact nor tagged as real content.
 
-- Reference: UA1:7-1-2
+- Reference: UA1:7.1-2
 - Remediation: File does not meet Tagged PDF standard - only manual remediation possible.
 
 **01-007**
 
 Suspects entry has a value of true.
 
-- Reference: UA1:7-1-11
+- Reference: UA1:7.1-11
 - Remediation: If you are sure the file conforms to tagged PDF conventions, use `cpdf -replace-obj /Root/MarkInfo/Suspects=false in.pdf -o out.pdf`.
 
 **02-001**
@@ -389,35 +389,35 @@ ViewerPreferences dictionary of the Catalog dictionary contains a DisplayDocTitl
 
 A table-related structure element is used in a way that does not conform to the syntax defined in ISO 32000-1, Table 337.
 
-- Reference: UA1-7.2-1
+- Reference: UA1:7.2-1
 - Remediation: File does not meet PDF/UA tagging standard - only manual remediation possible.
 
 **09-005**
 
 A list-related structure element is used in a way that does not conform to Table 336 in ISO 32000-1.
 
-- Reference: UA1-7.2-1
+- Reference: UA1:7.2-1
 - Remediation: File does not meet PDF/UA tagging standard - only manual remediation possible.
 
 **09-006**
 
 A TOC-related structure element is used in a way that does not conform to Table 333 in ISO 32000-1.
 
-- Reference: UA1-7.2-1
+- Reference: UA1:7.2-1
 - Remediation: File does not meet PDF/UA tagging standard - only manual remediation possible.
 
 **09-007**
 
 A Ruby-related structure element is used in a way that does not conform to Table 338 in ISO 32000-1.
 
-- Reference: UA1-7.2-1
+- Reference: UA1:7.2-1
 - Remediation: File does not meet PDF/UA tagging standard - only manual remediation possible.
 
 **09-008**
 
 A Warichu-related structure element is used in a way that does not conform to Table 338 in ISO 32000-1.
 
-- Reference: UA1-7.2-1
+- Reference: UA1:7.2-1
 - Remediation: File does not meet PDF/UA tagging standard - only manual remediation possible.
 
 **10-001**

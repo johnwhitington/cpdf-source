@@ -969,7 +969,7 @@ Adding \texttt{-progress} to any Cpdf command will show progress on Standard Err
 {\small\begin{verbatim}
 $ cpdf -add-text Private in.pdf -o out.pdf -progress
 *** Operation AddText
-<<< Reading cpdfmanual.pdf
+<<< Reading in.pdf
 1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16.17.18.19.20.21
 >>> Writing out.pdf
 \end{verbatim}}
@@ -1533,7 +1533,7 @@ existing crop box, use \texttt{-remove-cropbox}.
   \noindent Remove cropping.
   \end{framed}
 
-\noindent Note that the crop box is only obeyed in some viewers. Similar operations are available for the bleed, art, and trim boxes (\texttt{-art}, \texttt{-remove-bleed} etc.)
+\noindent Note that the crop box is only obeyed in some viewers. Similar operations are available for the bleed, art, and trim boxes (\texttt{-artbox}, \texttt{-remove-bleedbox} etc.)
 
   \begin{framed}
   \small\noindent\verb!cpdf -frombox <boxname> -tobox <boxname> [-mediabox-if-missing]! \\
@@ -2097,7 +2097,7 @@ the file using a different page range each time.
   \noindent\small\begin{verbatim}
 cpdf ([-add-text <text-format> | -add-rectangle <size>])
       [-font <fontname>]          [-font-size <size-in-points>]
-      [-load-ttf <name>=<file>]   [-embed-std14]
+      [-load-ttf <name>=<file>]   [-embed-std14 <directory>]
       [-color <color>]            [-line-spacing <n>]
       [-outline]                  [-linewidth <n>]
       [-underneath]               [-relative-to-[crop|trim|art|bleed]box]
@@ -3515,16 +3515,16 @@ The \texttt{-dump-attachments} operation, when given a PDF file and a directory 
 \vspace{1.5mm}
 
 \noindent\small\verb!cpdf -rasterize in.pdf [<range>] -o out.pdf!\\
-\noindent\small\verb!     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]!\\
+\noindent\small\verb!     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]!\\
 \noindent\small\verb!     [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]!\\
 \noindent\small\verb!     [-rasterize-no-antialias | -rasterize-downsample]!\\
-\noindent\small\verb!     [-rasterize-annots] | [-rasterize-alpha]!\\
+\noindent\small\verb!     [-rasterize-annots] [-rasterize-alpha]!\\
 \noindent\small\verb!     [-rasterize-remake]!
 
 \vspace{1.5mm}
 
 \noindent\small\verb!cpdf -output-image in.pdf [<range>] -o <format>!\\
-\noindent\small\verb!     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]!\\
+\noindent\small\verb!     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]!\\
 \noindent\small\verb!     [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]!\\
 \noindent\small\verb!     [-rasterize-no-antialias | -rasterize-downsample]!\\
 \noindent\small\verb!     [-rasterize-annots] [-rasterize-alpha]!\\
@@ -5406,9 +5406,9 @@ The following table lists each mechanically-verifiable test from the Matterhorn 
   \textbf{\textsc{Number}} & \textbf{\textsc{Description}} & \textbf{\textsc{Reference}}\\\endhead
   \textbf{01-003} & \textbf{Content marked as Artifact is present inside tagged content.} & \textbf{UA1:7.1-1}\\
   \textbf{01-004} & \textbf{Tagged content is present inside content marked as Artifact.} & \textbf{UA1:7.1-1}\\
-  \textbf{01-005} & \textbf{Content is neither marked as Artifact nor tagged as real content.} & \textbf{UA1:7-1-2}\\
+  \textbf{01-005} & \textbf{Content is neither marked as Artifact nor tagged as real content.} & \textbf{UA1:7.1-2}\\
 \multicolumn{3}{p{\dimexpr\linewidth-4\tabcolsep\relax}}{\norem}\\
-  \textbf{01-007} & \textbf{Suspects entry has a value of true.} & \textbf{UA1:7-1-11}\\
+  \textbf{01-007} & \textbf{Suspects entry has a value of true.} & \textbf{UA1:7.1-11}\\
 \multicolumn{3}{p{\dimexpr\linewidth-4\tabcolsep\relax}}{If you are sure the file conforms to tagged PDF conventions, use \texttt{cpdf -replace-obj /Root/MarkInfo/Suspects=false in.pdf -o out.pdf}.}\\
 
 \textbf{02-001} & \textbf{One or more non-standard tag’s mapping does not terminate with a standard type.} & \textbf{UA1:7.1-3}\\
@@ -5433,15 +5433,15 @@ The following table lists each mechanically-verifiable test from the Matterhorn 
   \textbf{07-002} & \textbf{ViewerPreferences dictionary of the Catalog dictionary contains a DisplayDocTitle entry with a value of false} & \textbf{UA1:7.1-9}\\
 \multicolumn{3}{p{\dimexpr\linewidth-4\tabcolsep\relax}}{Replace the entry with \texttt{cpdf -display-doc-title true in.pdf -o out.pdf}.}\\
 
-  \textbf{09-004} & \textbf{A table-related structure element is used in a way that does not conform to the syntax defined in ISO 32000-1, Table 337.} & \textbf{UA1-7.2-1}\\
+  \textbf{09-004} & \textbf{A table-related structure element is used in a way that does not conform to the syntax defined in ISO 32000-1, Table 337.} & \textbf{UA1:7.2-1}\\
 
-  \textbf{09-005} & \textbf{A list-related structure element is used in a way that does not conform to Table 336 in ISO 32000-1.} & \textbf{UA1-7.2-1}\\
+  \textbf{09-005} & \textbf{A list-related structure element is used in a way that does not conform to Table 336 in ISO 32000-1.} & \textbf{UA1:7.2-1}\\
 
-  \textbf{09-006} & \textbf{A TOC-related structure element is used in a way that does not conform to Table 333 in ISO 32000-1.} & \textbf{UA1-7.2-1}\\
+  \textbf{09-006} & \textbf{A TOC-related structure element is used in a way that does not conform to Table 333 in ISO 32000-1.} & \textbf{UA1:7.2-1}\\
 
-  \textbf{09-007} & \textbf{A Ruby-related structure element is used in a way that does not conform to Table 338 in ISO 32000-1.} & \textbf{UA1-7.2-1}\\
+  \textbf{09-007} & \textbf{A Ruby-related structure element is used in a way that does not conform to Table 338 in ISO 32000-1.} & \textbf{UA1:7.2-1}\\
 
-  \textbf{09-008} & \textbf{A Warichu-related structure element is used in a way that does not conform to Table 338 in ISO 32000-1.} & \textbf{UA1-7.2-1}\\
+  \textbf{09-008} & \textbf{A Warichu-related structure element is used in a way that does not conform to Table 338 in ISO 32000-1.} & \textbf{UA1:7.2-1}\\
 \multicolumn{3}{p{\dimexpr\linewidth-4\tabcolsep\relax}}{\noremua}\\
 
   \textbf{10-001} & \textbf{Character code cannot be mapped to Unicode.} & \textbf{UA1:7.2-2}\\

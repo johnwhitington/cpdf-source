@@ -530,7 +530,7 @@ Error:
 
     $ cpdf -add-text Private in.pdf -o out.pdf -progress
     *** Operation AddText
-    <<< Reading cpdfmanual.pdf
+    <<< Reading in.pdf
     1.2.3.4.5.6.7.8.9.10.11.12.13.14.15.16.17.18.19.20.21
     >>> Writing out.pdf
 

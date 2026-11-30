@@ -16,7 +16,7 @@
 
     cpdf ([-add-text <text-format> | -add-rectangle <size>])  
           [-font <fontname>]          [-font-size <size-in-points>]  
-          [-load-ttf <name>=<file>]   [-embed-std14]  
+          [-load-ttf <name>=<file>]   [-embed-std14 <directory>]  
           [-color <color>]            [-line-spacing <n>]  
           [-outline]                  [-linewidth <n>]  
           [-underneath]               [-relative-to-[crop|trim|art|bleed]box]  

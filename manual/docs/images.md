@@ -25,14 +25,14 @@
          -o out.pdf
 
     cpdf -rasterize in.pdf [<range>] -o out.pdf
-         [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]
+         [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]
          [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]
          [-rasterize-no-antialias | -rasterize-downsample]
-         [-rasterize-annots] | [-rasterize-alpha]
+         [-rasterize-annots] [-rasterize-alpha]
          [-rasterize-remake]
 
     cpdf -output-image in.pdf [<range>] -o <format>
-         [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]
+         [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]
          [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]
          [-rasterize-no-antialias | -rasterize-downsample]
          [-rasterize-annots] [-rasterize-alpha]
