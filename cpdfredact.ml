@@ -446,11 +446,11 @@ let redact
       range
   in
     let pdf = ref pdf in
-      iter2
-        (fun path pnum ->
-          pdf := redact_bookmarks ~invert ~bookmark_spec !pdf pnum path;
-          pdf := redact_links ~invert ~link_spec !pdf pnum path)
-        paths
+      iter
+        (fun pnum ->
+          let path = List.nth paths (pnum - 1) in
+            pdf := redact_bookmarks ~invert ~bookmark_spec !pdf pnum path;
+            pdf := redact_links ~invert ~link_spec !pdf pnum path)
         range;
       let pdf = !pdf in
       let pdf =
@@ -694,7 +694,7 @@ let redact_whole_page ~struct_spec ~link_spec ~bookmark_spec pdf range =
               {page with
                  Pdfpage.content = [];
                  Pdfpage.resources = Pdf.Dictionary [];
-                 Pdfpage.rest = Pdf.remove_dict_entry page.Pdfpage.rest "/Annots"}
+                 Pdfpage.rest = Pdf.remove_dict_entry (Pdf.remove_dict_entry page.Pdfpage.rest "/Annots") "/Thumb"}
             else
               page))
       pdf
