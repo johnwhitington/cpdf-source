@@ -198,7 +198,7 @@ Position the right of the baseline of the text at (200pt, 200pt)
 
 Position may be set relative to certain common points:
 
-  | Specifiation | Effect |
+  | Specification | Effect |
   | ------------------------ | -------------------------------------------------------------- |
   |`-top 10`               | Center of baseline 10 pts down from the top center |
   |`-topleft 10`           | Left of baseline 10 pts down and in from top left |

@@ -130,11 +130,11 @@ circumstance. We list and briefly describe each here for convenience:
 
 `-remove-metadata`
 
-> In [Document Information and Metdata](document-information-and-metadata.md#xmp-metadata). Remove main XMP metadata.
+> In [Document Information and Metadata](document-information-and-metadata.md#xmp-metadata). Remove main XMP metadata.
 
 `-remove-all-metadata`
 
-> In [Document Information and Metdata](document-information-and-metadata.md#xmp-metadata). Remove all XMP metadata.
+> In [Document Information and Metadata](document-information-and-metadata.md#xmp-metadata). Remove all XMP metadata.
 
 `-remove-files`
 

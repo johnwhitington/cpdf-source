@@ -237,8 +237,9 @@ pages from the file.
 
 ## Removing Page Comments
 
-The `-remove-page-comments` operation removes any internal PDF graphics stream
-comments on given pages from the file.
+Internally, PDF graphics streams may have internal comments in them. Normally,
+Cpdf will preserve these comments when processing page content. To remove any
+comments (for example, for security), we can do:
 
 `cpdf -remove-page-comments in.pdf -o out.pdf`
 

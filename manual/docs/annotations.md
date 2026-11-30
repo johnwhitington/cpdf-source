@@ -2,7 +2,7 @@
 
     cpdf -list-annotations in.pdf [<range>]
 
-    cpdf -list-annotations-json in.pdf [-annot-type <subtypes>] [-annot-no-type <subtypes>] [<range>]
+    cpdf -list-annotations-json in.pdf [<range>] [-annot-type <subtypes>] [-annot-no-type <subtypes>]
 
     cpdf -set-annotations <filename> [-underneath] in.pdf [<range>] -o out.pdf
 
@@ -54,10 +54,10 @@ for an annotation with object number 102 on page 10:
       ]
 
 Extra objects required for annotations, but which are not annotations
-themselves are also extracted. They omit the page number, being just a
-pair of the object number and object. The CPDFJSON format is described
-on page . There is an additional object, -1, which gives the Cpdf
-annotation format version, currently 1.
+themselves are also extracted. They omit the page number, being just a pair of
+the object number and object. The CPDFJSON format is described in
+[PDF and JSON](PDF-and-JSON.md). There is an additional object, -1, which gives
+the Cpdf annotation format version, currently 1.
 
 To list only one or more certain types of annotation, add `-annot-type`:
 

@@ -60,15 +60,15 @@ advancement.
 The `-direction` option (for **Wipe** and **Glitter** styles only)
 specifies the direction of the effect. The following values are valid:
 
-- Left to right
+- 0 Left to right
 
-- Bottom to top (**Wipe** only)
+- 90 Bottom to top (**Wipe** only)
 
-- Right to left (**Wipe** only)
+- 180 Right to left (**Wipe** only)
 
-- Top to bottom
+- 270 Top to bottom
 
-- Top-left to bottom-right (**Glitter** only)
+- 315 Top-left to bottom-right (**Glitter** only)
 
 For example:
 

@@ -53,7 +53,7 @@
 The `-info` operation prints entries from the document information
 dictionary, and from any XMP metadata to standard output.
 
-    $cpdf -info pdf\_reference.pdf
+    $cpdf -info pdf_reference.pdf
     Encryption: Not encrypted
     Permissions: 
     Linearized: true
@@ -198,7 +198,7 @@ The `-pages` operation prints the number of pages in the file.
 The `-sig-info` operation prints information for each digital signature
 in the document:
 
-    /Sig, /Adobe.PPKLite, /adbe.x509.rsa\_sha1, DIN Deutsches Institut
+    /Sig, /Adobe.PPKLite, /adbe.x509.rsa_sha1, DIN Deutsches Institut
 
 Add `-json` to use JSON instead:
 

@@ -96,7 +96,7 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 \noindent Select the even pages (2, 4, 6...) from \texttt{in.pdf} and write those pages to \texttt{out.pdf}.
 
 \begin{framed}
- \noindent\small\verb?cpdf -merge in.pdf in2.pdf AND -add-text "Copyright 2024"?\\
+ \noindent\small\verb?cpdf -merge in.pdf in2.pdf AND -add-text "Copyright 2026"?\\
  \noindent\small\verb?     -o out.pdf?
 \end{framed}
 
@@ -1239,7 +1239,7 @@ The \texttt{-process-struct-trees} option used in conjunction with any splitting
   \small\noindent\verb!cpdf -center-to-fit "<x size> <y size>" [-fast] in.pdf [<range>] -o out.pdf!
 
   \vspace{1.5mm}
-  \small\noindent\verb!cpdf -scale-contents [<scale>] [<position>] [-fast]!\\
+  \small\noindent\verb!cpdf -scale-contents <scale> [<position>] [-fast]!\\
         \noindent\verb!     in.pdf [<range>] -o out.pdf!
   
   \vspace{1.5mm}
@@ -1887,7 +1887,7 @@ By using \texttt{-list-bookmarks-json} instead, the bookmarks are formatted as a
 
 The \texttt{-preserve-actions} option will give the target in its original PDF form, rather than resolving it to a destination (see below).
 
-See Chapter 15 for more details of Cpdf's JSON formatting. There are two differences here: bookmark text is always UTF8, and the numbers for \texttt{level} and \texttt{page} are plain, rather than begin surrounded with \texttt{ \{ "I": \}}.
+See Chapter 15 for more details of Cpdf's JSON formatting. There are two differences here: bookmark text is always UTF8, and the numbers for \texttt{level} and \texttt{page} are plain, rather than being surrounded with \texttt{ \{ "I": \}}.
 
 \subsection{Destinations}
 
@@ -2101,12 +2101,12 @@ the file using a different page range each time.
 cpdf ([-add-text <text-format> | -add-rectangle <size>])
       [-font <fontname>]          [-font-size <size-in-points>]
       [-load-ttf <name>=<file>]   [-embed-std14]
-      [-color <color>]            [-line-spacing <number>]
-      [-outline]                  [-linewidth <number>]
+      [-color <color>]            [-line-spacing <n>]
+      [-outline]                  [-linewidth <n>]
       [-underneath]               [-relative-to-[crop|trim|art|bleed]box]
       [-prerotate]                [-no-warn-rotate]
-      [-bates <number>]           [-bates-at-range <number>]
-      [-bates-pad-to <number>]    [-opacity <number>]
+      [-bates <n>]                [-bates-at-range <n>]
+      [-bates-pad-to <n>]         [-opacity <n>]
       [-midline]                  [-topline]
       [-fast]                     [-process-struct-trees]
       [-url-border]               [-text-90 | -text-180 | -text-270]
@@ -2545,7 +2545,7 @@ instance, to add a clean page between chapters of a document.)
 
   \noindent The dimensions of the padded page are derived from the boxes (media box, crop box etc.) of the page after or before which the padding is to be applied.
 
-  The \verb!-pad-every n! operation places a blank page after every n pages, excluding any last one. For example on a 9 page document this command adds a blank page after pages 3 and 6:
+  The \verb!-pad-every <n>! operation places a blank page after every n pages, excluding any last one. For example on a 9 page document this command adds a blank page after pages 3 and 6:
 
   \begin{framed}
     \noindent\small\verb!cpdf -pad-every 3 in.pdf -o out.pdf!
@@ -2785,9 +2785,7 @@ given page range.
     \noindent Remove annotations from the first page of a file only.
   \end{framed}
 
-We can use \texttt{-annot-type} or \texttt{-annot-no-type} to select annotations to remove, or to refrain from removing. For example \texttt{-annot-type /Link/Highlight} to remove only link and highlight annotations.
-
-\noindent Use
+We can use \texttt{-annot-type} or \texttt{-annot-no-type} to select annotations to remove, or to refrain from removing. For example \texttt{-annot-type "/Link/Highlight"} to remove only link and highlight annotations.
 
   \section{Flattening Annotations}
 \index{annotations!flattening}
@@ -3648,7 +3646,7 @@ Lossy JBIG2 images are extracted likewise, but an extra \texttt{\_\_<n>} is adde
 Other images are written as PNGs, processed with either ImageMagick's ``magick'' command, or NetPBM's ``pnmtopng'' program, whichever is installed.
 
   \begin{framed}
-  \noindent\small\verb@cpdf -extract-images in.pdf [<range>] [-im <path>] [-p2p <path]@
+  \noindent\small\verb@cpdf -extract-images in.pdf [<range>] [-im <path>] [-p2p <path>]@
   \noindent\small\verb@     [-dedup | -dedup-perpage] -o <path>@
   \end{framed}
 
@@ -3847,7 +3845,7 @@ Option & Effect\\\hline
   \noindent\verb!cpdf -print-font-table <font name> -print-font-table-page <n> in.pdf!
   
   \vspace{1.5mm}
-  \noindent\verb!cpdf -copy-font fromfile.pdf -copy-font-page <int>!\\
+  \noindent\verb!cpdf -copy-font fromfile.pdf -copy-font-page <n>!\\
   \noindent\verb!     -copy-font-name <name> in.pdf [<range>] -o out.pdf!
 
   \vspace{1.5mm}
@@ -5074,7 +5072,7 @@ StructTreeRoot
 
 \noindent Some PDF standards require that everything not marked as content (e.g paragraph, figure) etc. is marked as a an artifact. For example, a background image which is the same on every page, or a page border. This tells PDF processors that it is not logical content.
 
-By default, Cpdf with \texttt{-draw-struct-tree} will mark anything not automatically or manually tagged as content as an artifact. Should you wish to disable this, you may use \texttt{-no-auto-artifacts}. Whether or not you use \texttt{-no-auto-artifacts}, you may use \texttt{-artifact} / \texttt{end-artifact} pairs to mark artifacts manually. For example:
+By default, Cpdf with \texttt{-draw-struct-tree} will mark anything not automatically or manually tagged as content as an artifact. Should you wish to disable this, you may use \texttt{-no-auto-artifacts}. Whether or not you use \texttt{-no-auto-artifacts}, you may use \texttt{-artifact} / \texttt{-end-artifact} pairs to mark artifacts manually. For example:
 
 \begin{framed}
    \noindent\small\verb!cpdf -create-pdf AND -draw-struct-tree -draw -no-auto-artifacts!\\
@@ -5810,7 +5808,7 @@ We can add text to, for example, show which rule required the redaction, with \t
 
   \begin{framed}
     \noindent\small\verb!cpdf -annotate "100 100 200 300" -redact-overlay "(b) (1) (A)"!
-    \noindent\small\verb!     in.pdf 1 out.pdf!
+    \noindent\small\verb!     in.pdf 1 -o out.pdf!
  
     \vspace{2.5mm}
     \noindent Add a description redaction annotation to page 1 of \texttt{in.pdf}, writing to \texttt{out.pdf}
@@ -6600,7 +6598,7 @@ YYYY-MM-DDThh:mm:ssTZD
 \texttt{hh} & hour (00 to 23)\\
 \texttt{mm} & minute (00 to 59)\\
 \texttt{ss} & second (00 to 59)\\
-\texttt{TZD} & time zone designator (\texttt{Z} or \texttt{+hh:mm} or \texttt{-hh::mm})
+\texttt{TZD} & time zone designator (\texttt{Z} or \texttt{+hh:mm} or \texttt{-hh:mm})
 \end{tabular}
 \pagestyle{fancy}
 

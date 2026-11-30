@@ -91,7 +91,7 @@ by Cpdf:
 > Impose 3 across and 4 down on to new pages of 3 times the width and 4
 times the height of the input ones.
 
-The x-value for `-impose-xy` may be set to zero to indicate an
+The x value for `-impose-xy` may be set to zero to indicate an
 infinitely-wide page; the y-value to indicate an infinitely-long one.
 In both cases, the pages in the input file are assumed to be of the same
 dimensions.
