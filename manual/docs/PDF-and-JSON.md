@@ -48,21 +48,21 @@ Objects are formatted thus:
 - PDF arrays, dictionaries, booleans, and strings are the same as in
   JSON.
 
-- Integers are written as `{"I": 0}`
+- Integers are written as `{"I": 0}`
 
-- Floats are written as `{"F": 0.0}`
+- Floats are written as `{"F": 0.0}`
 
-- Names are written as `{"N": "/Pages"}`
+- Names are written as `{"N": "/Pages"}`
 
 - Indirect references are integers
 
-- Streams are `{"S": [dict, data]}`
+- Streams are `{"S": [dict, data]}`
 
 - Strings are converted to JSON string format in a way which, when
   reversed, results in the original string. For best results when
   editing files, use the `-utf8` option. The string representation is
   again reversible, but easier to edit. Unicode strings are written as
-  `{"U": "the text"}`.
+  `{"U": "the text"}`.
 
 Here is an example of the output for a small PDF:
 

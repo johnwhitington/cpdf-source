@@ -1,6 +1,3 @@
-% mention -reveal-hidden-text
-% Note in manual that we can use -blacktext to reveal text which might need redacting which we don't know is there...
-
 %\DocumentMetadata{lang=en, pdfversion=2.0, pdfstandard=ua-2, pdfstandard=a-4f, testphase={phase-III, title, table, math, firstaid}}
 \documentclass{book}
 \usepackage{alltt}
@@ -389,13 +386,13 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 
 \noindent Create a new PDF and draw text on one page and then the next.
 
-\section*{\hyperref[chap:misc]{Chapter 19: Accessible PDFs with PDF/UA}}
+\section*{\hyperref[chap:19]{Chapter 19: Accessible PDFs with PDF/UA}}
 
 \begin{framed}\noindent\texttt{cpdf -verify 'PDF/UA-1(matterhorn)' -json in.pdf}\end{framed}
 
 \noindent Verify \texttt{in.pdf} for conformance to PDF/UA-1 using the Matterhorn protocol, returning results in JSON format.
 
-\section*{\hyperref[chap:misc]{Chapter 20: Redaction}}
+\section*{\hyperref[chap:20]{Chapter 20: Redaction}}
 
 \begin{framed}\noindent\texttt{cpdf -redact-shape "100 200 200 300" in.pdf 1 -o out.pdf}\end{framed}
 
@@ -2767,7 +2764,7 @@ The result is then written an output file, specified in the usual way.
     
     \vspace{2.5mm}
     \noindent Copy annotations from the first ten pages of \texttt{from.pdf}
-onto the PDF file \texttt{to.pdf}, writing the result to \texttt{results.pdf}.
+onto the PDF file \texttt{to.pdf}, writing the result to \texttt{result.pdf}.
 
   \end{framed}
 
@@ -4941,7 +4938,7 @@ We can add a paragraph of text of a given width and justification (Left, Right, 
 
 \begin{framed}
  \noindent\small\verb?cpdf -create-pdf AND -draw -mtrans "200 400" -font-size 20 -leading 25?\\
- \noindent\small\verb?     -bt -para "L200pt=This is a paragraph of width 100pt, left-justif?\\
+ \noindent\small\verb?     -bt -para "L200pt=This is a paragraph of width 200pt, left-justif?\\
  \noindent\small\verb?     ied, containing more than one line..." -et?\\
  \noindent\small\verb?     -o out.pdf?
 \end{framed}
@@ -5358,7 +5355,7 @@ To create a new PDF/UA-1 file, with A4 portrait paper, one page, and the title \
 \noindent A title is needed for every PDF/UA document (even a blank one) for it to meet the standard. For \texttt{PDF/UA-2}, use \texttt{-create-pdf-ua-2} instead. To make it valid, you must also draw a top-level PDF/UA-2 Document tag as described below i.e:
 
 \begin{framed}
-  \noindent\small\verb!cpdf -create-pdf-ua-2 "My Book" AND -draw -draw-struct-tree!\\
+  \noindent\small\verb!cpdf -create-pdf-ua-2 "My Book" AND -draw-struct-tree -draw!\\
   \noindent\small\verb!     -namespace PDF2 -stag Document -end-stag -o out.pdf!
 \end{framed}
 
@@ -5454,7 +5451,7 @@ The following table lists each mechanically-verifiable test from the Matterhorn 
 
   \textbf{11-002} & \textbf{Natural language for text in Alt, ActualText and E attributes cannot be determined.} & \textbf{UA1:7.2-3}\\
 
-  \textbf{11-003} & \textbf{Natural language in the Outline entries cannot be determined.} & UA1:7.2-3\\
+  \textbf{11-003} & \textbf{Natural language in the Outline entries cannot be determined.} & \textbf{UA1:7.2-3}\\
 
   \textbf{11-004} & \textbf{Natural language in the Contents entry for annotations cannot be determined.} & \textbf{UA1:7.2-3}\\
 

@@ -43,7 +43,7 @@ To compress the streams in a PDF file, use:
 `cpdf -compress in.pdf -o out.pdf`
 
 Cpdf compresses any streams which have no compression using the
-**Flate­Decode** method, with the exception of Metadata streams, which
+**FlateDecode** method, with the exception of Metadata streams, which
 are left uncompressed.
 
 ## Squeezing a Document

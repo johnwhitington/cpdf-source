@@ -452,7 +452,7 @@ NB: To use `-embed-std14`, put it before `-draw`.
 We can add a paragraph of text of a given width and justification (Left,
 Right, or Center) using the `-para` operation:
 
-`cpdf -create-pdf AND -draw -mtrans "200 400" -font-size 20 -leading 25 -bt -para "L200pt=This is a paragraph of width 100pt, left-justified, containing more than one line..." -et -o out.pdf`
+`cpdf -create-pdf AND -draw -mtrans "200 400" -font-size 20 -leading 25 -bt -para "L200pt=This is a paragraph of width 200pt, left-justified, containing more than one line..." -et -o out.pdf`
 
 Notice the paragraph specification `L200pt=` for left justified,
 200pt-wide at the beginning of the string. Notice also we must give a

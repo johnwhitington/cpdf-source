@@ -101,7 +101,7 @@ in the usual way.
 `cpdf -copy-annotations from.pdf to.pdf 1-10 -o result.pdf `
 
 > Copy annotations from the first ten pages of `from.pdf` onto the PDF
-file `to.pdf`, writing the result to `results.pdf`.
+file `to.pdf`, writing the result to `result.pdf`.
 
 It exists for historical reasons, and is no different from listing and
 setting the annotations using `-list-annotations-json` and
@@ -119,9 +119,9 @@ given page range.
 We can use `-annot-type` or `-annot-no-type` to select annotations to
 remove, or to refrain from removing. For example:
 
-`cpdf -remove-annotations in.pdf 1 -annot-no-type /Link/Highlight -o out.pdf`
+`cpdf -remove-annotations in.pdf 1 -annot-type /Link/Highlight -o out.pdf`
 
-> Remove annotations, except link and highlight annotations.
+> Remove link and highlight annotations.
 
 ## Flattening Annotations
 

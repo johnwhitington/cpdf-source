@@ -123,7 +123,7 @@ Quite often, applications will use very thin lines, or even the value of
 device". This might be fine for on-screen work, but when printed on a
 high resolution device, such as by a commercial printer, they may be too
 faint, or disappear altogether. The `-thinlines` operation prevents this
-by changing all lines thinner than `<minimal thickness>` to the given
+by changing all lines thinner than `<minimal thickness>` to the given
 thickness. For example:
 
 `cpdf -thinlines 0.2mm in.pdf [<range>] -o out.pdf`

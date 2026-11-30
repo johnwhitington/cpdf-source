@@ -403,7 +403,7 @@ malformity lies inside an individual page of the PDF, rather than in its
 gross structure, Cpdf may appear to succeed in reconstruction, only to
 fail when processing a page (e.g when adding text). To force the use of
 `gs` to pre-process such files so cpdf cannot fail on them, use
-`-gs­-malformed­-force`:
+`-gs-malformed-force`:
 
 `cpdf in.pdf -gs gs -gs-malformed-force -o out.pdf [-gs-quiet]`
 

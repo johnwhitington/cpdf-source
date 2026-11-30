@@ -130,8 +130,8 @@ There are various special codes to include the page number in the text:
 | `%URL[text|URL]` |   Add `text`, which links to `URL`. Add `-url-border` to show link area. |
 | `%Bookmark<n>`  |   Bookmark text at level n (0, 1, 2, 3, 4) |
 
-For example, the format `"Page %Page of %EndPage"` might become
-"Page 5 of 17".
+For example, the format `"Page %Page of %EndPage"` might become
+"Page 5 of 17".
 
 NB: In some circumstances (e.g in batch files) on Microsoft Windows, `%`
 is a special character, and must be escaped (written as `%%`). Consult

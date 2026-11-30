@@ -53,7 +53,7 @@ than one of the inputs only appear once in the output.
 
 The `-merge-add-bookmarks` option adds a top-level bookmark for each
 file, using the filename. Any existing bookmarks are retained. The
-`-merge­-add­-bookmarks­-use­-titles`, when used in conjunction with
+`-merge-add-bookmarks-use-titles`, when used in conjunction with
 `-merge-add-bookmarks`, will use the title from each PDF's metadata
 instead of the filename.
 
@@ -186,9 +186,9 @@ This is the only time more than one `-o` is allowed.
 
 The encryption parameters described in [Encryption and
 Decryption](encryption-and-decryption.md) may be added to the command line to
-encrypt each split PDF. Similarly, the `-recrypt` switch described in
-[Encryption and Decryption](encryption-and-decryption.md) may by given to
-re-encrypt each file with the existing encryption of the source PDF.
+encrypt each split PDF. Similarly, the `-recrypt` switch described in [Basic
+Usage](basic-usage.md) may be given to re-encrypt each file with the existing
+encryption of the source PDF.
 
 ## Splitting and structure trees
 

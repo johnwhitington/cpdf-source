@@ -163,9 +163,9 @@ binding margin).
 
 ## Rotating Pages
 
-There are two ways of rotating pages: (1) setting a value in the PDF
+There are two ways of rotating pages: (1) setting a value in the PDF
 file which asks the viewer (e.g. Acrobat) to rotate the page on-the-fly
-when viewing it (use `-rotate` or `-rotateby`) and (2) actually rotating
+when viewing it (use `-rotate` or `-rotateby`) and (2) actually rotating
 the page contents and/or the page dimensions (use `-upright` (described
 elsewhere in this chapter) afterwards or `-rotate-contents` to just
 rotate the page contents).

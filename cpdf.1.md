@@ -404,7 +404,7 @@ Center each page on a new page size, without scaling it.
 out.pdf**
 
 Scale the content of pages by a given factor, without changing the size
-of the page. See the end of this chapter for position.
+of the page.
 
 **cpdf -shift "\<shift x> \<shift y>"** **in.pdf** \[\<range>] \[-fast] **-o out.pdf**
 
@@ -744,8 +744,8 @@ where to stamp it (default, bottom left of media box).
 : Maintain tagged PDF. The main file will keep its structure; the stamp will be
 marked as an artifact.
 
-**cpdf -combine-pages over.pdf under.pdf** [-fast] [-prerotate] [-no-warn-rotate]
-[-process-struct-trees] [-underneath] [-scale-stamp-to-fit] **-o out.pdf**
+**cpdf -combine-pages over.pdf under.pdf** \[-fast] \[-prerotate] \[-no-warn-rotate]
+\[-process-struct-trees] \[-underneath] \[-scale-stamp-to-fit] **-o out.pdf**
 
 Combine the pages of two PDFs, page 1 of the first with page 1 of the second
 and so on.
@@ -768,11 +768,11 @@ and so on.
 file will be marked as an artifact.
 
 **cpdf \[-add-text \<string> | -add-rectangle "\<x size> \<y size>"]** [-font \<fontname>]
-[-font-size \<n>] [-load-ttf \<name>=\<filename>] [-embed-std14 \<path>]
-[-color \<color>] [-line-spacing \<n>] [-outline] [-linewidth \<n>]
-[-underneath] [-relative-to-\[crop|trim|art|bleed]box] [-prerotate] [-no-warn-rotate] [-bates
-\<n>] [-bates-at-range \<n>] [-bates-pad-to \<n>] [-opacity
-\<n>] [-midline] [-topline] [-text-[90|180|270]] [-fast] [-process-struct-trees] **in.pdf**
+\[-font-size \<n>] \[-load-ttf \<name>=\<filename>] \[-embed-std14 \<path>]
+\[-color \<color>] \[-line-spacing \<n>] \[-outline] \[-linewidth \<n>]
+\[-underneath] \[-relative-to-\[crop|trim|art|bleed]box] \[-prerotate] \[-no-warn-rotate] \[-bates
+\<n>] \[-bates-at-range \<n>] \[-bates-pad-to \<n>] \[-opacity
+\<n>] \[-midline] \[-topline] \[-justify-\[left|right|center]] \[-text-[90|180|270]] \[-fast] \[-process-struct-trees] **in.pdf**
 \[\<range>] **-o out.pdf**
  
 Add text to a PDF. Various special codes for page numbers or time and date
