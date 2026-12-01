@@ -184,7 +184,7 @@ number of options:
 The specification is made of two parts - the first required, the second
 optional. For the first, the `remove` specifier will remove matching
 content, `leave` will leave the content unredacted, and `chop` - for
-images only - will cut out the part of the image to be redacted. For
+images only - will cut out the part of the image within the redaction area only. For
 the second, the `touches` specifier will consider any content
 intersecting with the redaction rectangle, whereas `encloses` will
 consider only such content as is fully enclosed within the redaction
