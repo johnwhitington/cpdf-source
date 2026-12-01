@@ -5800,7 +5800,7 @@ Annotations denoting future redactions can be added to a PDF in Adobe Acrobat or
     \noindent Apply redaction annotations on page two of \texttt{in.pdf}, writing to \texttt{out.pdf}
   \end{framed}
 
-\noindent The redaction application appearance options described above may be used here too. Or, if we supply \texttt{-redact-apply-appearance} the redaction annotation's own appearance will be used instead.
+\noindent The redaction application appearance options described above (\texttt{-color}, \texttt{-opacity}, \texttt{-linewidth}, \texttt{-outline}) may be used here too. Or, if we supply \texttt{-redact-apply-appearance} the redaction annotation's own appearance will be used instead.
 
 If the interactive software you are using to demarcate the annotations does not know about redaction annotations, you can use a different kind of annotation and Cpdf will use that annotation's bounding box as the redaction rectangle:
 
@@ -5811,7 +5811,7 @@ If the interactive software you are using to demarcate the annotations does not 
     \noindent Apply Square (rectangle) annotations as if they were redaction annotations in \texttt{in.pdf}, writing to \texttt{out.pdf}
   \end{framed}
 
-\noindent As above, the redaction itself is controlled through the options as \texttt{-redact-text}, \texttt{-redact-images} and so on.
+\noindent As above, the redaction itself is controlled through the options \texttt{-redact-text}, \texttt{-redact-images}, \texttt{-redact-inline-images}, \texttt{-redact-vectors}, \texttt{-redact-annotations}, \texttt{-redact-bookmarks}, \texttt{-redact-links} and \texttt{-redact-structure}.
 
 \section{Creating redaction annotations}
 

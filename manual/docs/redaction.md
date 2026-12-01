@@ -216,8 +216,8 @@ redactions:
 > Apply redaction annotations on page two of `in.pdf`, writing to
 `out.pdf`
 
-The redaction application appearance options described above may be used
-here too. Or, if we supply `-redact-apply-appearance` the redaction
+The redaction application appearance options described above (`-color`,
+`-opacity`, `-linewidth`, `-outline`) may be used here too. Or, if we supply `-redact-apply-appearance` the redaction
 annotation's own appearance will be used instead.
 
 If the interactive software you are using to demarcate the annotations
@@ -230,8 +230,10 @@ redaction rectangle:
 > Apply Square (rectangle) annotations as if they were redaction
 annotations in `in.pdf`, writing to `out.pdf`
 
-As above, the redaction itself is controlled through the options as
-`-redact-text`, `-redact-images` and so on.
+As above, the redaction itself is controlled through the options
+`-redact-text`, `-redact-images`, `-redact-inline-images`,
+`-redact-vectors`, `-redact-annotations`, `-redact-bookmarks`,
+`-redact-links` and `-redact-structure`.
 
 ## Creating redaction annotations
 
