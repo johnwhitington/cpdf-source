@@ -4148,8 +4148,14 @@ let print_version () =
 let remove_article_threads pdf =
   Cpdfutil.remove_dict_entry pdf "/Threads" None
 
+(* Remove top-level form, and all Widget annotations. *)
 let remove_acroform pdf =
-  ignore (Pdf.remove_chain pdf ["/Root"; "/AcroForm"])
+  ignore (Pdf.remove_chain pdf ["/Root"; "/AcroForm"]);
+  Pdf.objselfmap
+    (function
+     | Pdf.Dictionary d when Pdf.lookup_direct pdf "/Subtype" (Pdf.Dictionary d) = Some (Pdf.Name "/Widget") -> Pdf.Null
+     | x -> x)
+    pdf
 
 let remove_page_piece pdf =
   Cpdfutil.remove_dict_entry pdf "/PieceInfo" None
