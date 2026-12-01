@@ -403,7 +403,9 @@ Inversion
   keep. Each object (image, vector, glyph) ends up only the redacted or
   inverted output (note that images are never chopped with
   `-redact-invert` the specifier `chop` is considered the same as
-  `remove` in this context).
+  `remove` in this context). Note also that `-redact-invert` is a
+  debugging tool only - it has several shortcomings (for example, it
+  cannot presently be used with multiple rectangles).
 
 Page content JSON
 
