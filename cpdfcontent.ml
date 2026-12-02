@@ -1454,7 +1454,7 @@ let filter ~pdf ~helpers ~f ~mediabox ~resources ~ops =
   let stack = ref [] in
   let state = ref (initial_state mediabox) in
   let ops = flatten (map (process_op ~pdf ~helpers ~f ~stack ~state ~resources) ops) in
-    postprocess_remove_unused_images pdf (setify !to_remove);
+    if !to_remove <> [] then postprocess_remove_unused_images pdf (setify !to_remove);
     ops
 
 let rec postprocess_remove_empty_path_ops_inner a ops =

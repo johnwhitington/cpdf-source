@@ -449,8 +449,8 @@ let redact
       iter
         (fun pnum ->
           let path = List.nth paths (pnum - 1) in
-            pdf := redact_bookmarks ~invert ~bookmark_spec !pdf pnum path;
-            pdf := redact_links ~invert ~link_spec !pdf pnum path)
+            if bookmark_spec <> LinkLeave then pdf := redact_bookmarks ~invert ~bookmark_spec !pdf pnum path;
+            if link_spec <> LinkLeave then pdf := redact_links ~invert ~link_spec !pdf pnum path)
         range;
       let pdf = !pdf in
       let pdf =
@@ -588,8 +588,8 @@ let apply
     in
       fold_left
         (fun pdf (pnum, path) ->
-           let pdf = redact_bookmarks ~invert ~bookmark_spec pdf pnum path in
-           let pdf = redact_links ~invert ~link_spec pdf pnum path in
+           let pdf = if bookmark_spec = LinkLeave then pdf else redact_bookmarks ~invert ~bookmark_spec pdf pnum path in
+           let pdf = if link_spec = LinkLeave then pdf else redact_links ~invert ~link_spec pdf pnum path in
            let pdf = 
              match annotation_spec with
              | (Remove, Some detection) -> redact_annotations pdf [pnum] ~detection ~invert ~paths:(many path (Pdfpage.endpage pdf))
