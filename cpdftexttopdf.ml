@@ -61,7 +61,7 @@ let rec tag_paragraphs = function
 let tag_paragraphs l =
   Cpdftype.Tag ("P", 0)::tag_paragraphs l
 
-let typeset_fake_pages pdf ~papersize ?margin ~font ~fontsize ~colour ~opacity ~linespacing ~linewidth ~outline text =
+let typeset_fake_pages ?split_long_words pdf ~papersize ?margin ~font ~fontsize ~colour ~opacity ~linespacing ~linewidth ~outline text =
   let margin = match margin with Some x -> x | None -> Pdfunits.points (Pdfpaper.width papersize) (Pdfpaper.unit papersize) /. 15. in
   let codepoints = setify (Pdftext.codepoints_of_utf8 (Pdfio.string_of_bytes text)) in
   let fontpack =
@@ -75,7 +75,7 @@ let typeset_fake_pages pdf ~papersize ?margin ~font ~fontsize ~colour ~opacity ~
   let instrs = of_utf8_with_newlines fontpack fontsize ~colour ~opacity ~linespacing ~linewidth ~outline (Pdfio.string_of_bytes text) in
   let firstfont = hd (keep (function Cpdftype.Font _ -> true | _ -> false) instrs) in 
   let instrs = [firstfont; Cpdftype.BeginDocument] @ instrs in
-    fst (Cpdftype.typeset ~process_struct_tree:false margin margin margin margin papersize pdf instrs)
+    fst (Cpdftype.typeset ?split_long_words ~process_struct_tree:false margin margin margin margin papersize pdf instrs)
 
 let typeset ~process_struct_tree ?subformat ?title ~papersize ?margin ~font ~fontsize ~colour ~opacity ~linespacing ~linewidth ~outline text =
   let process_struct_tree =

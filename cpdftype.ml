@@ -152,12 +152,14 @@ let width_of_string ws s =
     !w
 
 (* For now, split each text element into words, and lay them out ragged right
-   on one long page. Words longer than a whole line just fall off the margin.
-   Turn text newlines into real newlines. *)
+   on one long page. Words longer than a whole line just fall off the margin,
+   unless split_long_words is set, in which case such a word is split between
+   characters across as many lines as needed. Turn text newlines into real
+   newlines. *)
 (* Split into words on spaces. Find how many words (at least one, to make
    progress) fit into the available space. We set needs_newline if the next
    word would overflow. Return (text, needs_newline, remaining_text) *)
-let split_text space_left widths t =
+let split_text ~split_long_words ~at_line_start space_left widths t =
   let chars = ref t in
   let words = ref [] in
   let space_left = ref space_left in
@@ -167,8 +169,34 @@ let split_text space_left widths t =
     try
       while !chars <> [] do
         let word, rest = cleavewhile (neq ' ') !chars in
-          let w = width_of_string widths word in 
-          if !words = [] || w < !space_left
+          let w = width_of_string widths word in
+          if split_long_words && !words = [] && w >= !space_left then
+            begin
+              (* The first word does not fit. If we are not at the start of a
+                 line, just ask for a new line and try again. Otherwise, take
+                 as many characters as fit (at least one, to make progress). *)
+              if not at_line_start then raise Exit;
+              let rec take_fitting a w = function
+                | c::cs when a = [] || w +. widths.(int_of_char c) < !space_left ->
+                    take_fitting (c::a) (w +. widths.(int_of_char c)) cs
+                | cs -> (rev a, cs)
+              in
+              let taken, left = take_fitting [] 0. word in
+                if left = [] then
+                  begin
+                    (* The whole word fits after all. *)
+                    words := [word];
+                    chars := rest;
+                    if rest <> [] then chars := tl rest
+                  end
+                else
+                  begin
+                    words := [taken];
+                    chars := left @ rest
+                  end;
+                raise Exit
+            end
+          else if !words = [] || w < !space_left
             then
               let is_last_word = rest = [] in
               let new_word = if is_last_word then word else word @ [' '] in
@@ -181,9 +209,9 @@ let split_text space_left widths t =
       done;
       return false
     with
-      Exit -> return true
+      Exit -> return (!chars <> [])
 
-let layout lmargin rmargin papersize i =
+let layout ~split_long_words lmargin rmargin papersize i =
   let width = Pdfunits.points (Pdfpaper.width papersize) (Pdfpaper.unit papersize) in
   let o = ref [] in
   let s = initial_state () in
@@ -197,9 +225,11 @@ let layout lmargin rmargin papersize i =
         if text = [] then () else
           begin
             let this_line, needs_newline, remaining_text =
-              split_text (xpos_max -. s.xpos) s.width_table text
+              split_text
+                ~split_long_words ~at_line_start:(s.xpos = lmargin)
+                (xpos_max -. s.xpos) s.width_table text
             in
-              o := Text this_line :: !o;
+              if this_line <> [] then o := Text this_line :: !o;
               s.xpos <- s.xpos +. width_of_string s.width_table this_line;
               if needs_newline then layout_element NewLine;
               if remaining_text <> [] then layout_element (Text remaining_text)
@@ -291,13 +321,13 @@ let process_justification w i =
 (* At this stage, just Font and Text and HGlue 0. and VGlue 0. and Newline and
    NewPage elements. Split on NewPages, typeset each page, add font
    dictionaries. New page only creates a page when that page has content. *)
-let typeset ~process_struct_tree lmargin rmargin tmargin bmargin papersize pdf i =
+let typeset ?(split_long_words=false) ~process_struct_tree lmargin rmargin tmargin bmargin papersize pdf i =
   Hashtbl.clear width_table_cache;
   let debug = false in
   if debug then (print_endline "***input:\n\n"; print_endline (to_string i));
   Cpdfutil.progress_line "Layout...";
   let i = number_tags 0 i in
-  let i = layout lmargin rmargin papersize i in
+  let i = layout ~split_long_words lmargin rmargin papersize i in
   if debug then (print_endline "***after layout:\n\n"; print_endline (to_string i));
   Cpdfutil.progress_line "Paginate...";
   let i = paginate tmargin bmargin papersize i in

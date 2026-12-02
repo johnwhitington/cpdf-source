@@ -351,7 +351,7 @@ let generate_appearance
   in
   let pages =
     Cpdftexttopdf.typeset_fake_pages
-      pdf ~font ~papersize:(Pdfpaper.make Pdfunits.PdfPoint (maxx -. minx) (maxy -. miny)) ~margin:0.
+      ~split_long_words:true pdf ~font ~papersize:(Pdfpaper.make Pdfunits.PdfPoint (maxx -. minx) (maxy -. miny)) ~margin:0.
       ~fontsize ~colour:overlay_text_colour ~opacity:text_opacity ~linespacing ~linewidth ~outline
       (Pdfio.bytes_of_string overlay)
   in
