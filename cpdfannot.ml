@@ -558,7 +558,12 @@ let flatten ?subtypes ?subtypes_no pdf range =
                annots
            in
              iter (fun (a, i) -> page := stamp_annotation_appearance pdf !page a i) apn_objnums;
-             {!page with Pdfpage.rest = Pdf.add_dict_entry !page.Pdfpage.rest "/Annots" (Pdf.Array (remove_orphaned_popups pdf annots))}
+             let flattened = map fst apn_objnums in
+             let remaining = remove_orphaned_popups pdf (lose (fun a -> mem a flattened) annots) in
+               {!page with Pdfpage.rest =
+                  if remaining = []
+                    then Pdf.remove_dict_entry !page.Pdfpage.rest "/Annots"
+                    else Pdf.add_dict_entry !page.Pdfpage.rest "/Annots" (Pdf.Array remaining)}
          else page))
       pdf
       range
