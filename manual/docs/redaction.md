@@ -175,7 +175,7 @@ number of options:
 
 | Option | Values | Default value |
 | ------ | ------ | ------------- |
-| `-redact-text` | `[remove|leave],[touches|encloses|covers<n>]` | `remove,covers80` |
+| `-redact-text` | `[remove|leave],[touches|encloses|covers<n>]` | `remove,covers25` |
 | `-redact-images` | `[remove|chop|leave],[touches|encloses|covers<n>]` | `leave` |
 | `-redact-inline-images` | `[remove|leave],[touches|encloses|covers<n>]` | `leave` |
 | `-redact-vectors` | `[remove|leave],[touches|encloses|covers<n>]` | `leave` |
@@ -189,10 +189,16 @@ the second, the `touches` specifier will consider any content
 intersecting with the redaction rectangle, whereas `encloses` will
 consider only such content as is fully enclosed within the redaction
 rectangle. The `covers` specifier insists the redaction rectangle cover
-at least the given percentage of the content (e.g `covers80` for 80%).
-The default is `touches`. NB: Intersecting and enclosed and covers here
-refer to operations on the rectangular bounding boxes of glyphs, images,
-paths etc. The exact shapes are not used.
+more than the given percentage (0 to 99) of the area of the content (e.g
+`covers60` for 60%). If the second part is omitted, `touches` is assumed.
+NB: Intersecting and enclosed and covers here refer to operations on the
+rectangular bounding boxes of glyphs, images, paths etc. The exact shapes
+are not used. In particular, the bounding box of a glyph is the width of
+the glyph by the full height of the font's bounding box, which is usually
+considerably taller than the visible letters. A redaction rectangle drawn
+closely around a line of text may therefore cover only 40-60% of each
+glyph's bounding box, which is why the default for text is the low figure
+of `covers25`.
 
 The appearance of the redaction is governed by the options `-color`
 (default black, format described in [Text and Stamps](text-and-stamps.md)), `-outline` (default

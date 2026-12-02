@@ -2384,7 +2384,7 @@ Apply annotations as if they were redaction annotations. See options below.
 
 **-redact-text** \[remove|leave],\[touches|encloses|covers\<n>]
 
-: Set text redaction specification. Default "remove,covers80".
+: Set text redaction specification. Default "remove,covers25".
 
 **-redact-images** \[remove|chop|leave],\[touches|encloses|covers\<n>]
 
