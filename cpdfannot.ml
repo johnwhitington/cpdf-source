@@ -338,7 +338,7 @@ let generate_appearance
         | None -> 0.
       in
       let width = maxx -. minx in
-      let width = width *. 0.866 in (* To acccount for 6.66% margin each side *)
+      let width = width *. 0.999 in (* Margin is zero. Slightly under full width so rounding can't force a line break *)
       let text_width = fold_left ( +. ) 0. (map find_codepoint_width (Pdftext.codepoints_of_utf8 overlay)) in
         width /. text_width
     else
