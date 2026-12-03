@@ -298,11 +298,17 @@ which point to anywhere on the page where content has been redacted, use
 `-redact-links remove,page`.
 
 To erase structure content (which may include the same text as text on
-the page content itself) we use `-redact-structure`. The `remove,all`
-specification erases all structure item text on the page. The
-`remove,containing` removes all structure item text enclosing the
-redacted content. The `remove,innermost` removes just the innermost
-enclosing structure. The structure is left intact, so PDF/UA compliance
+the page content itself) we use `-redact-structure`. Structure item text
+is the `/Alt`, `/ActualText`, `/E` and `/T` entries of both the
+structure elements and the marked content in the page content. The
+`remove,all` specification erases all structure item text on the page,
+and in all ancestors in the structure tree of the structure items on the
+page. The `remove,containing` removes all structure item text enclosing
+the redacted content, together with that in all its ancestors in the
+structure tree. The `remove,innermost` removes just the innermost
+enclosing structure item. Since PDF/UA requires figures and formulae to
+have alternative text, theirs is replaced with the word `Redacted` rather
+than being removed. The structure is left intact, so PDF/UA compliance
 is preserved, but any text which has been redacted will be removed also
 from the structure.
 

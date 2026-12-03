@@ -1039,12 +1039,14 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       [op]
   | Pdfops.Op_Tj s ->
       clear tj_we_deleted;
+      let op = optimise_tj (process_tj ~f ~stack ~state ~resources s) in
       let marker = if !tj_we_deleted then [Pdfops.Op_MP "/CPDF_REMOVED_TEXT"] else [] in
-        marker @ [optimise_tj (process_tj ~f ~stack ~state ~resources s)]
+        marker @ [op]
   | Pdfops.Op_TJ l ->
       clear tj_we_deleted;
+      let op = Pdfops.Op_TJ (optimise_capital_tj (process_capital_tj ~f ~stack ~state ~resources l)) in
       let marker = if !tj_we_deleted then [Pdfops.Op_MP "/CPDF_REMOVED_TEXT"] else [] in
-        marker @ [Pdfops.Op_TJ (optimise_capital_tj (process_capital_tj ~f ~stack ~state ~resources l))]
+        marker @ [op]
   | Pdfops.Op_' s ->
       ignore (map (process_op ~pdf ~helpers ~f ~stack ~state ~resources) [Pdfops.Op_T']);
       Pdfops.Op_T'::process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_Tj s)
@@ -1167,6 +1169,12 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
                   let x2, y2 = Pdftransform.transform_matrix !state.ctm (1., 1.) in
                   let x3, y3 = Pdftransform.transform_matrix !state.ctm (1., 0.) in
                   let r = ref None in
+                  (* If the image is a structure content item, record its /StructParent in the marker, since the image may be about to be removed. *)
+                  let image_marker name =
+                    match Pdf.lookup_direct pdf "/StructParent" xobj with
+                    | Some (Pdf.Integer n) -> Pdfops.Op_DP (name, Pdf.Dictionary [("/StructParent", Pdf.Integer n)])
+                    | _ -> Pdfops.Op_MP name
+                  in
                   let out_1 = f {state = copystate !state; content = Image (s, false, ref None); bounding_box = Quad (x0, y0, x1, y1, x2, y2, x3, y3)} in
                   let out_2 = f {state = copystate !state; content = Image (s, true, r); bounding_box = Quad (x0, y0, x1, y1, x2, y2, x3, y3)} in
                     (*Printf.printf
@@ -1176,9 +1184,9 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
                     begin match out_1, out_2, !r with
                     | _, true, Some (minx, miny, maxx, maxy) ->
                         (*Printf.printf "We are asked to chop in the image (%f, %f, %f, %f)\n" minx miny maxx maxy;*)
-                        if chop_image pdf ~helpers xobjnum !state.ctm (minx, miny, minx, maxy, maxx, maxy, maxx, miny) then [Pdfops.Op_MP "/CPDF_CHOPPED_IMAGE"; op] else
-                          begin Pdfe.log "Failed to chop image, removing whole image instead\n"; to_remove =| xobjnum; [Pdfops.Op_MP "/CPDF_REMOVED_IMAGE"] end
-                    | true, _, _ -> to_remove =| xobjnum; [Pdfops.Op_MP "/CPDF_REMOVED_IMAGE"]
+                        if chop_image pdf ~helpers xobjnum !state.ctm (minx, miny, minx, maxy, maxx, maxy, maxx, miny) then [image_marker "/CPDF_CHOPPED_IMAGE"; op] else
+                          begin Pdfe.log "Failed to chop image, removing whole image instead\n"; to_remove =| xobjnum; [image_marker "/CPDF_REMOVED_IMAGE"] end
+                    | true, _, _ -> to_remove =| xobjnum; [image_marker "/CPDF_REMOVED_IMAGE"]
                     | false, _, _ -> [op]
                     end
               | Some (Pdf.Name "/Form") ->

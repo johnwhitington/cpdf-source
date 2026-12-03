@@ -43,140 +43,364 @@ let box_matches ~detection ~invert (minx, miny, maxx, maxy) (Cpdfcontent.Quad (x
              | Some overlap ->
                  area overlap /. area (bminx, bminy, bmaxx, bmaxy) > (perc /. 100.))
 
-(* Cpdfcontent has annotated where objects have been removed. We use this to
-   remove marked content sections (but not their contents) if they contain
-   removed objects. Either the innermost, or all. Remove Cpdf's annotations too. *)
-let was_removed = function Pdfops.Op_MP ("/CPDF_REMOVED_PATH" | "/CPDF_REMOVED_TEXT" | "/CPDF_CHOPPED_IMAGE" | "/CPDF_REMOVED_IMAGE") -> true | _ -> false
+(* Cpdfcontent has annotated with /MP markers where objects have been removed.
+   We use these to find the marked content sections which enclose removed
+   content, and erase the text-bearing entries (/Alt, /ActualText, /E, /T) from
+   their property lists and from the structure elements to which they belong.
+   The structure itself is left intact, so PDF/UA compliance is preserved.
+
+   StructRemoveInnermost: the enclosing marked content sections, from the
+   innermost outwards, up to and including the first one with an MCID. Its
+   structure element.
+
+   StructRemoveContaining: all enclosing marked content sections. Their
+   structure elements, and all their ancestors in the structure tree.
+
+   StructRemoveAll: all marked content sections on the page, whether or not
+   they enclose removed content. Their structure elements, and all their
+   ancestors in the structure tree.
+
+   Form XObjects are processed recursively, using their own /StructParents.
+   A form with removed content counts as removed content at the point it is
+   drawn (its Do operator), if anything outside it needs processing: for
+   StructRemoveInnermost, if no enclosing MCID was found within the form;
+   otherwise always. A form with a /StructParent is itself a structure content
+   item, enclosing all its content.
+
+   An image with a /StructParent is a structure content item too. Cpdfcontent
+   records the /StructParent in the removal marker, since the image may have
+   been removed. If it was removed, the now-dangling object reference (OBJR) is
+   removed from the structure element (whatever the [struct_spec]).
+
+   PDF/UA requires Figure and Formula structure elements to have alternate or
+   replacement text, so for those (and for types role-mapped to them) we
+   substitute the placeholder /Alt (Redacted) rather than removing /Alt.
+
+   Finally, Cpdf's own markers are removed, from the page and from forms. *)
+let was_removed = function
+  | Pdfops.Op_MP ("/CPDF_REMOVED_PATH" | "/CPDF_REMOVED_TEXT" | "/CPDF_CHOPPED_IMAGE" | "/CPDF_REMOVED_IMAGE")
+  | Pdfops.Op_DP (("/CPDF_CHOPPED_IMAGE" | "/CPDF_REMOVED_IMAGE"), _) -> true
+  | _ -> false
 
 let strip_cpdf_removal_annotations = lose was_removed
 
 let remove_direct = function
-  | Pdf.Dictionary _ as d ->
-      Pdf.remove_dict_entry (Pdf.remove_dict_entry (Pdf.remove_dict_entry d "/Alt") "/ActualText") "/T"
+  | Pdf.Dictionary _ as d -> fold_left Pdf.remove_dict_entry d ["/Alt"; "/ActualText"; "/E"; "/T"]
   | x -> x
 
-let structparents pdf page =
-  let parent_tree =
-    match Pdf.lookup_chain pdf pdf.Pdf.trailerdict ["/Root"; "/StructTreeRoot"; "/ParentTree"] with
-    | Some x -> Pdftree.read_number_tree pdf x
-    | None -> []
-  in
-    match Pdf.lookup_direct pdf "/StructParents" page.Pdfpage.rest with
-    | Some (Pdf.Integer i) ->
-        begin match lookup (string_of_int i) parent_tree with
-        | Some (Pdf.Indirect i) ->
-            begin match Pdf.direct pdf (Pdf.Indirect i) with
-            | Pdf.Array a -> Array.of_list (option_map (function Pdf.Indirect i -> Some i | _ -> None) a)
-            | _ -> [||]
-            end
-        | Some (Pdf.Array a) -> Array.of_list (option_map (function Pdf.Indirect i -> Some i | _ -> None) a)
-        | Some x -> [||]
-        | None -> [||]
-        end
-    | _ -> [||]
+let read_parent_tree pdf =
+  match Pdf.lookup_chain pdf pdf.Pdf.trailerdict ["/Root"; "/StructTreeRoot"; "/ParentTree"] with
+  | Some x -> Pdftree.read_number_tree pdf x
+  | None -> []
 
-let process_op pdf structparents = function
-  | Pdfops.Op_BDC (n, d) ->
-      begin match Pdf.lookup_direct pdf "/MCID" d with
-      | Some (Pdf.Integer mcid) ->
-          (*Printf.printf "Looking for MCID %i\n" mcid;*)
-          begin try
-            let n = Array.get structparents mcid in
-            let o = Pdf.lookup_obj pdf n in
-              (*Printf.printf "mcid points to %s\n" (Pdfwrite.string_of_pdf o);*)
-              (*Printf.printf "Indirect %i: %s\n" n (Pdfwrite.string_of_pdf o);
-              Printf.printf "Indirect --> %i: %s\n" n (Pdfwrite.string_of_pdf (remove_direct o));*)
-              Pdf.addobj_given_num pdf (n, remove_direct o)
-          with
-            Invalid_argument _ -> ()
+(* For a page or form dictionary, an array mapping MCID to structure element
+   object number. The parent tree array may contain nulls, so we keep
+   positions. *)
+let structparents pdf parent_tree dict =
+  match Pdf.lookup_direct pdf "/StructParents" dict with
+  | Some (Pdf.Integer i) ->
+      begin match lookup (string_of_int i) (Lazy.force parent_tree) with
+      | Some x ->
+          begin match Pdf.direct pdf x with
+          | Pdf.Array a -> Array.of_list (map (function Pdf.Indirect i -> Some i | _ -> None) a)
+          | _ -> [||]
           end
-      | _ -> ()
-      end;
-      (*Printf.printf "%s: %s\n" n (Pdfwrite.string_of_pdf d);
-      Printf.printf "--> %s: %s\n" n (Pdfwrite.string_of_pdf (remove_direct d));*)
-      Pdfops.Op_BDC (n, remove_direct d)
-  | op -> op
+      | None -> [||]
+      end
+  | _ -> [||]
 
-(* Only consider MCID ones. *)
-let is_candidate_bdc pdf = function
-   | Pdfops.Op_BDC (n, d) ->
-       begin match Pdf.lookup_direct pdf "/MCID" d with
-       | Some (Pdf.Integer mcid) -> true
-       | _ -> false
-       end
-   | op -> false
+(* For a form dictionary, or image removal marker, with /StructParent, the
+   structure element object number. *)
+let structparent pdf parent_tree dict =
+  match Pdf.lookup_direct pdf "/StructParent" dict with
+  | Some (Pdf.Integer i) ->
+      begin match lookup (string_of_int i) (Lazy.force parent_tree) with
+      | Some (Pdf.Indirect e) -> Some e
+      | _ -> None
+      end
+  | _ -> None
 
-let rec postprocess_structure_ops pdf ~struct_spec structparents removal level a = function
-  | [] ->
-      (*Printf.printf "Op is %s, level is %i\n" "ENDSTREAM" level;*)
-      rev a
-  | op::t ->
-      (*Printf.printf "Op is %s, level is %i\n" (Pdfops.string_of_op op) level;*)
-      let op =
-         match struct_spec with
-         | StructRemoveAll -> process_op pdf structparents op
-         | _ -> op
-      in
-        if was_removed op then
-          begin match struct_spec with
-          | StructRemoveInnermost ->
-              (* Go back up and process the innermost BDC which contains an MCID. *)
-              let finished = ref false in
-              let checklevel = ref level in
-              iter
-                (function
-                 | Pdfops.Op_EMC -> checklevel += 1
-                 | (Pdfops.Op_BDC _ | Pdfops.Op_BMC _) as op ->
-                     begin match op with
-                     | Pdfops.Op_BDC (_, d) ->
-                         (*Printf.printf
-                            "For %s, level = %i, !checklevel = %i, so process is %b\n"
-                            (Pdfwrite.string_of_pdf d) level !checklevel (!checklevel <= level && is_candidate_bdc pdf op && not !finished);*)
-                         if !checklevel <= level && is_candidate_bdc pdf op && not !finished then
-                           begin
-                             ignore (process_op pdf structparents op);
-                             set finished
-                           end;
-                     | _ -> ()
-                     end;
-                     checklevel -= 1
-                 | _ -> ())
-                a
-          | StructRemoveContaining ->
-              (* Go back up and process any BDC which contains this MP. *)
-              let checklevel = ref level in
-              let highest = ref max_int in
-                iter
-                  (function
-                    | Pdfops.Op_EMC -> checklevel += 1
-                    | (Pdfops.Op_BDC _ | Pdfops.Op_BMC _) as op ->
-                        begin match op with
-                        | Pdfops.Op_BDC (_, d) ->
-                            (*Printf.printf
-                              "For %s, level = %i, !checklevel = %i, highest = %i so process is %b\n"
-                              (Pdfwrite.string_of_pdf d) level !checklevel !highest (!checklevel <= level && !checklevel < !highest);*)
-                            if !checklevel <= level && !checklevel < !highest then
-                              begin
-                                ignore (process_op pdf structparents op);
-                                highest := max !checklevel level
-                              end
-                        | _ -> ()
-                        end;
-                        checklevel -= 1
-                    | _ -> ())
-                  a
-          | _ -> ()
-          end;
-      let change = match op with | Pdfops.Op_BDC _ | Pdfops.Op_BMC _ -> 1 | Pdfops.Op_EMC -> -1 | _ -> 0 in
-        postprocess_structure_ops pdf ~struct_spec structparents removal (level + change) (op::a) t
+(* Look up a named resource in a resource chain, innermost first. *)
+let lookup_resource pdf chain category name =
+  let rec find = function
+    | [] -> None
+    | r::rs ->
+        match Pdf.lookup_direct pdf category r with
+        | Some d ->
+            begin match Pdf.lookup_direct pdf name d with
+            | Some x -> Some (d, x)
+            | None -> find rs
+            end
+        | None -> find rs
+  in
+    find chain
 
+(* The property list of a BDC operator, which may be inline or named in the
+   /Properties resource dictionary. *)
+let bdc_properties pdf chain = function
+  | Pdf.Name n ->
+      begin match lookup_resource pdf chain "/Properties" n with
+      | Some (_, d) -> d
+      | None -> Pdf.Dictionary []
+      end
+  | d -> Pdf.direct pdf d
+
+let mcid_of_op pdf chain = function
+  | Pdfops.Op_BDC (_, d) ->
+      begin match Pdf.lookup_direct pdf "/MCID" (bdc_properties pdf chain d) with
+      | Some (Pdf.Integer mcid) -> Some mcid
+      | _ -> None
+      end
+  | _ -> None
+
+(* The standard structure type of a structure element, following the
+   /RoleMap. *)
+let standard_type pdf o =
+  let rolemap = Pdf.lookup_chain pdf pdf.Pdf.trailerdict ["/Root"; "/StructTreeRoot"; "/RoleMap"] in
+  let rec resolve seen n =
+    if mem n seen then n else
+      match rolemap with
+      | Some rm ->
+          begin match Pdf.lookup_direct pdf n rm with
+          | Some (Pdf.Name n') -> resolve (n::seen) n'
+          | _ -> n
+          end
+      | None -> n
+  in
+    match Pdf.lookup_direct pdf "/S" o with
+    | Some (Pdf.Name n) -> Some (resolve [] n)
+    | _ -> None
+
+(* Erase text from a structure element. PDF/UA requires Figure and Formula
+   elements to have alternate or replacement text, so if they had either, we
+   substitute a placeholder /Alt. *)
+let erase_struct_elem pdf o =
+  let erased = remove_direct o in
+    match standard_type pdf o with
+    | Some ("/Figure" | "/Formula")
+        when Pdf.lookup_direct pdf "/Alt" o <> None || Pdf.lookup_direct pdf "/ActualText" o <> None ->
+          Pdf.add_dict_entry erased "/Alt" (Pdf.String "Redacted")
+    | _ -> erased
+
+(* Erase text from a structure element and, if [ancestors], from all its
+   ancestors in the structure tree. *)
+let process_struct_elem pdf ~ancestors visited objnum =
+  let rec process objnum =
+    if not (Hashtbl.mem visited objnum) then
+      begin
+        Hashtbl.add visited objnum ();
+        let o = Pdf.lookup_obj pdf objnum in
+          match Pdf.lookup_direct pdf "/Type" o with
+          | Some (Pdf.Name "/StructTreeRoot") -> ()
+          | _ ->
+              Pdf.addobj_given_num pdf (objnum, erase_struct_elem pdf o);
+              if ancestors then
+                match Pdf.indirect_number pdf "/P" o with
+                | Some p -> process p
+                | None -> ()
+      end
+  in
+    process objnum
+
+(* Remove object references (OBJR) whose object has been removed from the /K
+   of a structure element. *)
+let remove_dangling_objrs pdf objnum =
+  let dangling o =
+    match Pdf.direct pdf o with
+    | Pdf.Dictionary _ as d when Pdf.lookup_direct pdf "/Type" d = Some (Pdf.Name "/OBJR") ->
+        begin match Pdf.lookup_direct pdf "/Obj" d with None | Some Pdf.Null -> true | _ -> false end
+    | _ -> false
+  in
+  let o = Pdf.lookup_obj pdf objnum in
+    match Pdf.lookup_direct pdf "/K" o with
+    | Some (Pdf.Array a) -> Pdf.addobj_given_num pdf (objnum, Pdf.add_dict_entry o "/K" (Pdf.Array (lose dangling a)))
+    | Some k when dangling k -> Pdf.addobj_given_num pdf (objnum, Pdf.remove_dict_entry o "/K")
+    | _ -> ()
+
+(* Erase text from the named property lists [names] in resources [r].
+   Returns the new resources, and the names not found there. *)
+let strip_named_properties pdf r names =
+  if names = [] then (r, []) else
+    match Pdf.lookup_direct pdf "/Properties" r with
+    | Some (Pdf.Dictionary entries) ->
+        let entries =
+          map
+            (fun (k, v) ->
+               if not (mem k names) then (k, v) else
+                 match v with
+                 | Pdf.Indirect i -> Pdf.addobj_given_num pdf (i, remove_direct (Pdf.lookup_obj pdf i)); (k, v)
+                 | v -> (k, remove_direct v))
+            entries
+        in
+          (Pdf.add_dict_entry r "/Properties" (Pdf.Dictionary entries),
+           lose (fun n -> List.mem_assoc n entries) names)
+    | _ -> (r, names)
+
+(* Forms which, during this redaction run, have had removed content requiring
+   processing of what encloses them. Forms are redacted in place, so a form
+   drawn more than once will have no markers the second time. Cleared by
+   [redact] and [apply]. *)
+let forms_needing_outer = null_hash ()
+
+(* Process a content stream's operators. [chain] is the resource chain,
+   innermost first. Returns the new operators, whether anything enclosing this
+   stream needs processing, and the names of property lists which need erasing
+   but which are not this stream's concern. *)
+let rec process_stream ~struct_spec pdf ~parent_tree ~visited ~visiting ~chain ~structparents ops =
+  let ops = Array.of_list ops in
+  let n = Array.length ops in
+  (* 1. Find removal points, processing forms recursively. *)
+  let names = ref [] in
+  let removal =
+    Array.map
+      (fun op ->
+         if was_removed op then true else
+           match op with
+           | Pdfops.Op_Do name ->
+               begin match lookup_resource pdf chain "/XObject" name with
+               | Some (d, _) ->
+                   begin match Pdf.indirect_number pdf name d with
+                   | Some objnum ->
+                       let needs_outer, leftover = process_form ~struct_spec pdf ~parent_tree ~visited ~visiting ~chain objnum in
+                         names := leftover @ !names;
+                         needs_outer
+                   | None -> false
+                   end
+               | None -> false
+               end
+           | _ -> false)
+      ops
+  in
+  (* 2. Mark the BDC / BMC operators to process. *)
+  let needs_outer = ref false in
+  let marked = Array.make n false in
+  let objrs = ref [] in (* Structure elements of images, and whether removed. *)
+  let stack = ref [] in (* Indices of open BDC / BMC, innermost first. *)
+  let mark_enclosing () =
+    match struct_spec with
+    | StructLeave -> ()
+    | StructRemoveInnermost ->
+        let rec mark = function
+          | [] -> needs_outer := true
+          | i::t -> marked.(i) <- true; if mcid_of_op pdf chain ops.(i) = None then mark t
+        in
+          mark !stack
+    | _ -> needs_outer := true; iter (fun i -> marked.(i) <- true) !stack
+  in
+    Array.iteri
+      (fun i op ->
+         if removal.(i) then
+           begin match op with
+           | Pdfops.Op_DP (marker, d) ->
+               begin match structparent pdf parent_tree d with
+               | Some e ->
+                   objrs := (e, marker = "/CPDF_REMOVED_IMAGE")::!objrs;
+                   (* The image's structure element is the innermost structure item. *)
+                   if struct_spec <> StructRemoveInnermost then mark_enclosing ()
+               | None -> mark_enclosing ()
+               end
+           | _ -> mark_enclosing ()
+           end;
+         match op with
+         | Pdfops.Op_BDC _ | Pdfops.Op_BMC _ ->
+             stack := i::!stack;
+             if struct_spec = StructRemoveAll then marked.(i) <- true
+         | Pdfops.Op_EMC ->
+             begin match !stack with _::t -> stack := t | [] -> () end
+         | _ -> ())
+      ops;
+  (* 3. Process marked operators and their structure elements. *)
+  let ancestors = struct_spec <> StructRemoveInnermost in
+    Array.iteri
+      (fun i op ->
+         if marked.(i) then
+           match op with
+           | Pdfops.Op_BDC (tag, d) ->
+               begin match mcid_of_op pdf chain op with
+               | Some mcid when mcid >= 0 && mcid < Array.length structparents ->
+                   begin match structparents.(mcid) with
+                   | Some objnum -> process_struct_elem pdf ~ancestors visited objnum
+                   | None -> ()
+                   end
+               | _ -> ()
+               end;
+               begin match d with
+               | Pdf.Name n -> names := n::!names
+               | d -> ops.(i) <- Pdfops.Op_BDC (tag, remove_direct (Pdf.direct pdf d))
+               end
+           | _ -> ())
+      ops;
+    iter
+      (fun (e, removed) ->
+         if struct_spec <> StructLeave then process_struct_elem pdf ~ancestors visited e;
+         if removed then remove_dangling_objrs pdf e)
+      !objrs;
+    (strip_cpdf_removal_annotations (Array.to_list ops), !needs_outer, !names)
+
+(* Process a Form XObject. Returns whether anything enclosing it needs
+   processing, and the names of property lists which need erasing in the
+   resources of the stream which draws it. *)
+and process_form ~struct_spec pdf ~parent_tree ~visited ~visiting ~chain objnum =
+  let cached () = (Hashtbl.mem forms_needing_outer objnum, []) in
+  if Hashtbl.mem visiting objnum then cached () else
+    match Pdf.lookup_obj pdf objnum with
+    | Pdf.Stream ({contents = (dict, _)} as r) as form when Pdf.lookup_direct pdf "/Subtype" dict = Some (Pdf.Name "/Form") ->
+        let own_resources =
+          match Pdf.lookup_direct pdf "/Resources" dict with
+          | Some (Pdf.Dictionary _ as d) -> d
+          | _ -> Pdf.Dictionary []
+        in
+        let chain = own_resources::chain in
+        let ops = Pdfops.parse_operators pdf (Pdf.Dictionary (fold_left (fun a r -> match r with Pdf.Dictionary d -> mergedict d a | _ -> a) [] chain)) [form] in
+        let interesting =
+          struct_spec = StructRemoveAll ||
+          List.exists (function op when was_removed op -> true | Pdfops.Op_Do _ -> true | _ -> false) ops
+        in
+          if not interesting then cached () else
+            begin
+              Hashtbl.add visiting objnum ();
+              let structparents = if struct_spec = StructLeave then [||] else structparents pdf parent_tree dict in
+              let ops, needs_outer, names = process_stream ~struct_spec pdf ~parent_tree ~visited ~visiting ~chain ~structparents ops in
+              Hashtbl.remove visiting objnum;
+              (* A form with /StructParent is itself a structure content item. *)
+              let needs_outer =
+                if not (needs_outer || struct_spec = StructRemoveAll) || struct_spec = StructLeave then needs_outer else
+                  match structparent pdf parent_tree dict with
+                  | Some e ->
+                      process_struct_elem pdf ~ancestors:(struct_spec <> StructRemoveInnermost) visited e;
+                      if struct_spec = StructRemoveInnermost then false else needs_outer
+                  | None -> needs_outer
+              in
+              let own_resources, leftover = strip_named_properties pdf own_resources names in
+              (* Write back the form, uncompressed. *)
+              let dict = fold_left Pdf.remove_dict_entry (fst !r) ["/Filter"; "/DecodeParms"] in
+              let dict =
+                if length leftover = length names then dict else
+                  match Pdf.find_indirect "/Resources" dict with
+                  | Some i -> Pdf.addobj_given_num pdf (i, own_resources); dict
+                  | None -> Pdf.add_dict_entry dict "/Resources" own_resources
+              in
+              let bytes =
+                match Pdfops.stream_of_ops ops with
+                | Pdf.Stream {contents = (_, Pdf.Got b)} -> b
+                | _ -> assert false
+              in
+                r := (Pdf.add_dict_entry dict "/Length" (Pdf.Integer (Pdfio.bytes_size bytes)), Pdf.Got bytes);
+                if needs_outer then Hashtbl.replace forms_needing_outer objnum ();
+                (Hashtbl.mem forms_needing_outer objnum, leftover)
+            end
+    | _ -> cached ()
+
+(* Returns the new operators and the new page resources. *)
 let postprocess_structure ~struct_spec pdf page ops =
-  match struct_spec with
-  | StructLeave -> strip_cpdf_removal_annotations ops
-  | removal ->
-      let structparents = structparents pdf page in
-      let ops = postprocess_structure_ops pdf ~struct_spec structparents removal 0 [] ops in
-        strip_cpdf_removal_annotations ops
+  let parent_tree = lazy (read_parent_tree pdf) in
+  let structparents = if struct_spec = StructLeave then [||] else structparents pdf parent_tree page.Pdfpage.rest in
+  let ops, _, names =
+    process_stream
+      ~struct_spec pdf ~parent_tree ~visited:(null_hash ()) ~visiting:(null_hash ())
+      ~chain:[page.Pdfpage.resources] ~structparents ops
+  in
+    (ops, fst (strip_named_properties pdf page.Pdfpage.resources names))
 
 (* Redact a path on a page *)
 let redact_page
@@ -243,9 +467,10 @@ let redact_page
   in
     let ops = Cpdfcontent.postprocess_remove_empty_path_ops ops in
     let ops = Cpdfcontent.postprocess_text_sections ops in
-    let ops = postprocess_structure ~struct_spec pdf page ops in
+    let ops, resources = postprocess_structure ~struct_spec pdf page ops in
       {page with
-         Pdfpage.content = [Pdfops.stream_of_ops ops]}
+         Pdfpage.content = [Pdfops.stream_of_ops ops];
+         Pdfpage.resources = resources}
 
 (* Redaction cannot cope with lossy JBIG2, because the round-tripping would
    could introduce new losses, and we don't know the settings that were used
@@ -440,6 +665,7 @@ let redact
   pdf ~text_spec ~image_spec ~inline_image_spec ~vector_spec ~annotation_spec ~bookmark_spec ~link_spec ~struct_spec
   ~path_to_jbig2dec ~path_to_convert ~path_to_jbig2enc ~paths ~invert ~show ~color ~outline ~opacity ~linewidth ~underneath range
 =
+  Hashtbl.clear forms_needing_outer;
   preprocess_jbig2lossy_to_jbig2lossless ~jbig2dec:path_to_jbig2dec ~path_to_jbig2enc pdf;
   Cpdfutil.progress_line "Redacting content...";
   let pdf =
@@ -502,6 +728,7 @@ let apply
   ~path_to_convert ~path_to_jbig2enc ?(typ="/Redact") ~invert ~show ~color ~outline ~opacity ~linewidth ~underneath range
 =
   let show = if appearance then false else show in
+  Hashtbl.clear forms_needing_outer;
   preprocess_jbig2lossy_to_jbig2lossless ~jbig2dec:path_to_jbig2dec ~path_to_jbig2enc pdf;
   let rectangles = ref [] in
   let apply_page pnum page =
