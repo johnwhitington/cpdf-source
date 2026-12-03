@@ -78,7 +78,7 @@ let box_matches ~detection ~invert (minx, miny, maxx, maxy) (Cpdfcontent.Quad (x
 
    Finally, Cpdf's own markers are removed, from the page and from forms. *)
 let was_removed = function
-  | Pdfops.Op_MP ("/CPDF_REMOVED_PATH" | "/CPDF_REMOVED_TEXT" | "/CPDF_CHOPPED_IMAGE" | "/CPDF_REMOVED_IMAGE")
+  | Pdfops.Op_MP ("/CPDF_REMOVED_PATH" | "/CPDF_REMOVED_TEXT" | "/CPDF_CHOPPED_IMAGE" | "/CPDF_REMOVED_IMAGE" | "/CPDF_REMOVED_INLINE_IMAGE")
   | Pdfops.Op_DP (("/CPDF_CHOPPED_IMAGE" | "/CPDF_REMOVED_IMAGE"), _) -> true
   | _ -> false
 
@@ -490,6 +490,46 @@ let preprocess_jbig2lossy_to_jbig2lossless ?jbig2dec ~path_to_jbig2enc pdf =
        | _ -> ())
      pdf
 
+(* Remove, everywhere in the document, dictionary and array entries which are
+   references to the objects in hash set [h]. *)
+let remove_references pdf h =
+  let remove_dict_entry = lose (function (k, Pdf.Indirect i) -> Hashtbl.mem h i | _ -> false) in
+  let remove_array_entry = lose (function (Pdf.Indirect i) -> Hashtbl.mem h i | _ -> false) in
+  let rec remove_reference_single_object = function
+  | (Pdf.Dictionary d) -> Pdf.recurse_dict remove_reference_single_object (remove_dict_entry d)
+  | (Pdf.Stream {contents = (Pdf.Dictionary dict, data)}) ->
+      Pdf.Stream {contents = (Pdf.recurse_dict remove_reference_single_object (remove_dict_entry dict), data)}
+  | Pdf.Array a -> Pdf.recurse_array remove_reference_single_object (remove_array_entry a)
+  | x -> x
+  in
+    Pdf.objselfmap remove_reference_single_object pdf
+
+(* When widget annotations are removed, the values of their form fields
+   remain in the AcroForm. So we remove each field all of whose widgets have
+   been removed, together with each ancestor all of whose kids have been
+   removed, by removing all references to them. A widget may be merged with
+   its field, in which case removing the widget removes the field. If any
+   field is removed, we also remove any XFA, since it duplicates the field
+   values. *)
+let remove_fields_of_widgets pdf widgets =
+  if widgets <> [] then
+    let removed = hashset_of_list widgets in
+    let kids_all_removed objnum =
+      match Pdf.lookup_direct pdf "/Kids" (Pdf.Indirect objnum) with
+      | Some (Pdf.Array kids) -> List.for_all (function Pdf.Indirect i -> Hashtbl.mem removed i | _ -> false) kids
+      | _ -> false
+    in
+    let rec remove_ancestors objnum =
+      match Pdf.indirect_number pdf "/Parent" (Pdf.Indirect objnum) with
+      | Some p when not (Hashtbl.mem removed p) && kids_all_removed p ->
+          Hashtbl.replace removed p ();
+          remove_ancestors p
+      | _ -> ()
+    in
+      iter remove_ancestors widgets;
+      remove_references pdf removed;
+      ignore (Pdf.remove_chain pdf ["/Root"; "/AcroForm"; "/XFA"])
+
 (* Remove annotations as specified *)
 let redact_annotations pdf range ~detection ~invert ~paths =
   Cpdfutil.progress_line "Redacting annotations...";
@@ -527,11 +567,16 @@ let redact_annotations pdf range ~detection ~invert ~paths =
               (Pdf.Array (lose (function Pdf.Indirect i -> mem i !to_delete || mem i !popups_to_delete | _ -> false) annots))}
     | _ -> page
   in
+  let pdf =
     Cpdfpage.process_pages
       (Pdfpage.ppstub
         (fun pnum page -> if mem pnum range then redact_annotations_page pnum page else page))
       pdf
       range
+  in
+    remove_fields_of_widgets pdf
+      (keep (fun i -> Pdf.lookup_direct pdf "/Subtype" (Pdf.Indirect i) = Some (Pdf.Name "/Widget")) (setify !to_delete));
+    pdf
 
 (* Remove any link annotation, anywhere in the document, which points to
    redacted content. Together with the link text, it may hint at redacted
@@ -628,17 +673,7 @@ let redact_links ~invert ~link_spec pdf pnum path =
              end
          | _ -> ())
       pdf;
-    let h = hashset_of_list !to_remove in
-    let remove_dict_entry = lose (function (k, Pdf.Indirect i) -> Hashtbl.mem h i | _ -> false) in
-    let remove_array_entry = lose (function (Pdf.Indirect i) -> Hashtbl.mem h i | _ -> false) in
-    let rec remove_reference_single_object = function
-    | (Pdf.Dictionary d) -> Pdf.recurse_dict remove_reference_single_object (remove_dict_entry d)
-    | (Pdf.Stream {contents = (Pdf.Dictionary dict, data)}) ->
-        Pdf.Stream {contents = (Pdf.recurse_dict remove_reference_single_object (remove_dict_entry dict), data)}
-    | Pdf.Array a -> Pdf.recurse_array remove_reference_single_object (remove_array_entry a)
-    | x -> x
-    in
-      Pdf.objselfmap remove_reference_single_object pdf;
+    remove_references pdf (hashset_of_list !to_remove);
     pdf
 
 (* Remove any bookmark pointing to redacted content - its title may contain
@@ -665,6 +700,8 @@ let redact
   pdf ~text_spec ~image_spec ~inline_image_spec ~vector_spec ~annotation_spec ~bookmark_spec ~link_spec ~struct_spec
   ~path_to_jbig2dec ~path_to_convert ~path_to_jbig2enc ~paths ~invert ~show ~color ~outline ~opacity ~linewidth ~underneath range
 =
+  (* Normalise, since rectangles may be given with negative width or height. *)
+  let paths = map (fun (x0, y0, x1, y1) -> (fmin x0 x1, fmin y0 y1, fmax x0 x1, fmax y0 y1)) paths in
   Hashtbl.clear forms_needing_outer;
   preprocess_jbig2lossy_to_jbig2lossless ~jbig2dec:path_to_jbig2dec ~path_to_jbig2enc pdf;
   Cpdfutil.progress_line "Redacting content...";

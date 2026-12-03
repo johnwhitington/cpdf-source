@@ -4148,14 +4148,16 @@ let print_version () =
 let remove_article_threads pdf =
   Cpdfutil.remove_dict_entry pdf "/Threads" None
 
-(* Remove top-level form, and all Widget annotations. *)
+(* Remove top-level form, and all Widget annotations, and all references to
+   them. This leaves the fields unreferenced, so they (and their values) are
+   not written. *)
 let remove_acroform pdf =
   ignore (Pdf.remove_chain pdf ["/Root"; "/AcroForm"]);
-  Pdf.objselfmap
-    (function
-     | Pdf.Dictionary d when Pdf.lookup_direct pdf "/Subtype" (Pdf.Dictionary d) = Some (Pdf.Name "/Widget") -> Pdf.Null
-     | x -> x)
-    pdf
+  ignore (Pdf.remove_chain pdf ["/Root"; "/NeedsRendering"]);
+  let widgets = ref [] in
+    Pdf.objiter (fun i o -> if Pdf.lookup_direct pdf "/Subtype" o = Some (Pdf.Name "/Widget") then widgets =| i) pdf;
+    Cpdfredact.remove_references pdf (hashset_of_list !widgets);
+    iter (Pdf.removeobj pdf) !widgets
 
 let remove_page_piece pdf =
   Cpdfutil.remove_dict_entry pdf "/PieceInfo" None

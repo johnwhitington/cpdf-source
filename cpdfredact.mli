@@ -9,6 +9,10 @@ type link_spec = LinkLeave | LinkRemovePage | LinkRemoveTouching
 
 type struct_spec = StructLeave | StructRemoveInnermost | StructRemoveContaining | StructRemoveAll
 
+(** Remove, everywhere in the document, dictionary and array entries which are
+    references to the objects whose numbers are in the given hash set. *)
+val remove_references : Pdf.t -> (int, unit) Hashtbl.t -> unit
+
 (** Remove a whole page's content. *)
 val redact_whole_page :
   struct_spec:struct_spec ->

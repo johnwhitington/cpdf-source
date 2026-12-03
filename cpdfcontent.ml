@@ -1153,7 +1153,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       let x1, y1 = Pdftransform.transform_matrix !state.ctm (0., 1.) in
       let x2, y2 = Pdftransform.transform_matrix !state.ctm (1., 1.) in
       let x3, y3 = Pdftransform.transform_matrix !state.ctm (1., 0.) in
-        if f {state = copystate !state; content = InlineImage (dict, data); bounding_box = Quad (x0, y0, x1, y1, x2, y2, x3, y3)} then [] else [op]
+        if f {state = copystate !state; content = InlineImage (dict, data); bounding_box = Quad (x0, y0, x1, y1, x2, y2, x3, y3)} then [Pdfops.Op_MP "/CPDF_REMOVED_INLINE_IMAGE"] else [op]
   | Pdfops.Op_Do s ->
       begin match Pdf.lookup_direct pdf "/XObject" resources with
       | Some d ->
@@ -1209,7 +1209,10 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
                     begin match xobj with
                     | Pdf.Stream ({contents = (dict, _)} as r) ->
                        begin match Pdfops.stream_of_ops ops with
-                       | Pdf.Stream {contents = (_, Pdf.Got bytes)} -> r := (dict, Pdf.Got bytes)
+                       | Pdf.Stream {contents = (_, Pdf.Got bytes)} ->
+                           (* The new data is uncompressed, so remove any filter, and set the new length. *)
+                           let dict = fold_left Pdf.remove_dict_entry dict ["/Filter"; "/DecodeParms"] in
+                             r := (Pdf.add_dict_entry dict "/Length" (Pdf.Integer (Pdfio.bytes_size bytes)), Pdf.Got bytes)
                        | _ -> assert false
                        end
                     | s -> Pdfe.log ("malformed stream" ^ Pdfwrite.string_of_pdf s)
