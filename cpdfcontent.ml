@@ -1474,7 +1474,7 @@ let postprocess_remove_empty_path_ops =
 (* A text section may be removed if it contains only empty (or only
    coordinate-moving) Tj/TJ elements, Td, and Tm operators. None of the effects
    of the Tj/TJs can outlive the text section.  If a text section has no
-   substantive Tj/Tj elements, but cannot be removed, it may still be strippped
+   substantive Tj/Tj elements, but cannot be removed, it may still be stripped
    of all Td, Tm, Tj, TJ elements. *)
 let only_TdTmTjTJ = function
   | Pdfops.Op_Td _ | Op_Tm _ | Op_Tj _ | Op_TJ _ -> true | _ -> false
@@ -1499,7 +1499,7 @@ let rec postprocess_text_sections_inner a = function
   | Pdfops.Op_BT::t ->
       let ops, rest = cleavewhile (neq Pdfops.Op_ET) t in
         if deleteable ops
-          then postprocess_text_sections_inner a t
+          then postprocess_text_sections_inner a (if rest = [] then [] else tl rest)
           else postprocess_text_sections_inner (rev (Pdfops.Op_BT::strip ops @ [Pdfops.Op_ET]) @ a) (if rest = [] then [] else tl rest)
   | h::t -> postprocess_text_sections_inner (h::a) t
   | [] -> rev a
