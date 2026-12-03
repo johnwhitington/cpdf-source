@@ -345,22 +345,31 @@ let matches ~invert ~fastrefnums d link_spec pnum path =
             | LinkRemoveTouching ->
                 (* We build, if possible, a rectangle to represent the target, and check against it. *)
                 let rec link_remove_touching = function
-                | Pdfdest.XYZ (_, l, t, _) ->
-                    (* Take point (l, t) if non-null. *)
-                    let l = if l = None then ~-. max_float else unopt l in
-                    let t = if t = None then ~-. max_float else unopt t in
-                      matches_path ~invert (l, t, l, t) path
-                | FitR (tp, l, b, r, t) ->
-                    matches_path ~invert (l, b, r, t) path
+                | Pdfdest.XYZ (_, Some l, Some t, _) ->
+                    (* Point (l, t). *)
+                    matches_path ~invert (l, t, l, t) path
+                | XYZ (tp, None, Some t, _) ->
+                    (* Null left means any horizontal position: a line at t. *)
+                    link_remove_touching (FitH (tp, Some t))
+                | XYZ (tp, Some l, None, _) ->
+                    (* Null top means any vertical position: a line at l. *)
+                    link_remove_touching (FitV (tp, Some l))
+                | XYZ (_, None, None, _) ->
+                    (* Position unknown, so must match. *)
+                    true
+                | FitR (_, l, b, r, t) ->
+                    (* Normalise, since corners may be given in any order. *)
+                    matches_path ~invert (fmin l r, fmin b t, fmax l r, fmax b t) path
                 | FitH (tp, Some t) | FitBH (tp, Some t) ->
-                    (* Consider a rectangle infinitely wide at position t (if not null). *)
+                    (* Consider a rectangle infinitely wide at position t. *)
                     link_remove_touching (FitR (tp, ~-. max_float, t, max_float, t))
-                | FitH _ | FitBH _ -> false
                 | FitV (tp, Some l) | FitBV (tp, Some l) ->
-                    (* Consider a rectangle infinitely high at position t (if not null). *)
+                    (* Consider a rectangle infinitely high at position l. *)
                     link_remove_touching (FitR (tp, l, ~-. max_float, l, max_float))
-                | FitV _ | FitBV _ -> false
-                | Fit _ | FitB _ -> 
+                | FitH (_, None) | FitBH (_, None) | FitV (_, None) | FitBV (_, None) ->
+                    (* Position unknown, so must match. *)
+                    true
+                | Fit _ | FitB _ ->
                     (* Shows whole page, so must match. *)
                     true
                 | _ ->
