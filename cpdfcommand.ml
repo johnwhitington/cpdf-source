@@ -3,7 +3,7 @@ let agpl = true
 let major_version = 2
 let minor_version = 9
 let minor_minor_version = 4
-let version_date = "(14th Dec 2026)"
+let version_date = "(7th Dec 2026)"
 
 open Pdfutil
 open Pdfio
