@@ -1,7 +1,7 @@
 (** C-style strftime *)
 
 (** Supports the following format specifiers:
-    %a %A %b %B %s %e %H %I %j %m %M %p %S %T %u %w %Y %% *)
+    %a %A %b %B %d %e %H %I %j %m %M %p %S %T %u %w %Y %% *)
 
 (** Our version of Unix's tm, so Unix not required *)
 type t =
@@ -21,5 +21,9 @@ val current_time : unit -> t
 (** A dummy time value *)
 val dummy : t
 
-(** Strftime. If time omitted, the current time is used. *)
-val strftime : ?time:t -> string -> string
+(** Strftime. If time omitted, the current time is used. [specials] is a list
+    of extra codes (each including its leading %) and functions giving their
+    replacement text. They are expanded in the same single pass as the date
+    codes, taking priority over them, so replacement text is never itself
+    expanded. *)
+val strftime : ?time:t -> ?specials:(string * (unit -> string)) list -> string -> string

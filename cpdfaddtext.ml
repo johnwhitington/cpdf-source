@@ -165,10 +165,10 @@ let cap_height font fontname =
       with
         _ -> None
         
-let rec process_text time text m =
-  match m with
-  | [] -> Cpdfstrftime.strftime ~time text
-  | (s, r)::t -> process_text time (string_replace_all_lazy s r text) t
+(* Expand specials and date codes in a single pass, so that text substituted
+   in (e.g. a filename or bookmark title) is never itself expanded. *)
+let process_text time text m =
+  Cpdfstrftime.strftime ~time ~specials:m text
 
 (* Find any %URL, sub in the text and return the new text together with a list
    of ordered (line num, URL, startpos, endpos) data.

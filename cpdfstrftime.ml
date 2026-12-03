@@ -18,7 +18,7 @@ let dummy =
    _tm_hour = 0;
    _tm_mday = 1;
    _tm_mon = 0;
-   _tm_year = 2000;
+   _tm_year = 100;
    _tm_wday = 0;
    _tm_yday = 0;
    _tm_isdst = false}
@@ -56,11 +56,12 @@ let strf_H t =
     if String.length s = 1 then "0" ^ s else s
 
 let strf_I t =
-  let s = string_of_int (t._tm_hour mod 12) in
+  let h = t._tm_hour mod 12 in
+  let s = string_of_int (if h = 0 then 12 else h) in
     if String.length s = 1 then "0" ^ s else s
 
 let strf_j t =
-  let s = string_of_int t._tm_yday in
+  let s = string_of_int (t._tm_yday + 1) in
     match String.length s with
     | 1 -> "00" ^ s
     | 2 -> "0" ^ s
@@ -87,7 +88,7 @@ let strf_T t =
 let strf_u t =
   match t._tm_wday with
   | 0 -> "7"
-  | n -> string_of_int (n + 1)
+  | n -> string_of_int n
 
 let strf_w t =
   string_of_int t._tm_wday
@@ -98,11 +99,11 @@ let strf_Y t =
 let strf_percent _ = "%"
 
 let strftime_pairs =
-  ["%a", strf_a; "%A", strf_A; "%b", strf_b; "%B", strf_B;
-   "%d", strf_d; "%e", strf_e; "%H", strf_H;
-   "%I", strf_I; "%j", strf_j; "%m", strf_m; "%M", strf_M;
-   "%p", strf_p; "%S", strf_S; "%T", strf_T; "%u", strf_u;
-   "%w", strf_w; "%Y", strf_Y; "%%", strf_percent]
+  ['a', strf_a; 'A', strf_A; 'b', strf_b; 'B', strf_B;
+   'd', strf_d; 'e', strf_e; 'H', strf_H;
+   'I', strf_I; 'j', strf_j; 'm', strf_m; 'M', strf_M;
+   'p', strf_p; 'S', strf_S; 'T', strf_T; 'u', strf_u;
+   'w', strf_w; 'Y', strf_Y; '%', strf_percent]
 
 let contents_of_file filename =
   let ch = open_in_bin filename in
@@ -132,13 +133,36 @@ let current_time () =
      _tm_yday = d.tm_yday;
      _tm_isdst = d.tm_isdst}
 
-let strftime ?time text =
+let strftime ?time ?(specials = []) text =
   let time =
     match time with None -> current_time () | Some t -> t
   in
-    let text = ref text in
-      iter
-        (fun (search, replace_fun) ->
-           text := string_replace_all search (replace_fun time) !text)
-        strftime_pairs;
-      !text
+    (* Single left-to-right pass, so that %% is an escape and substituted
+       text is never itself re-processed. Specials are tried first, longest
+       first, so e.g. %PageDiv2 beats %Page and %Bates beats %B. Unknown codes
+       are left alone. *)
+    let specials =
+      List.stable_sort
+        (fun (a, _) (b, _) -> compare (String.length b) (String.length a))
+        specials
+    in
+    let b = Buffer.create (String.length text) in
+    let l = String.length text in
+    let starts_with_at i s =
+      let ls = String.length s in
+        ls > 0 && i + ls <= l && String.sub text i ls = s
+    in
+    let rec loop i =
+      if i < l then
+        if text.[i] = '%' && i + 1 < l then
+          match List.find_opt (fun (s, _) -> starts_with_at i s) specials with
+          | Some (s, f) -> Buffer.add_string b (f ()); loop (i + String.length s)
+          | None ->
+              match List.assoc_opt text.[i + 1] strftime_pairs with
+              | Some f -> Buffer.add_string b (f time); loop (i + 2)
+              | None -> Buffer.add_char b '%'; loop (i + 1)
+        else
+          (Buffer.add_char b text.[i]; loop (i + 1))
+    in
+      loop 0;
+      Buffer.contents b
