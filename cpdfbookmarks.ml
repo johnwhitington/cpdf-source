@@ -418,7 +418,7 @@ let change_destination t = function
  | Pdfdest.FitR (Pdfdest.PageObject p, a, b, c, d) ->
      Pdfdest.FitR (Pdfdest.PageObject (Hashtbl.find t p), a, b, c, d)
  | Pdfdest.FitB (Pdfdest.PageObject p) ->
-     Pdfdest.Fit (Pdfdest.PageObject (Hashtbl.find t p))
+     Pdfdest.FitB (Pdfdest.PageObject (Hashtbl.find t p))
  | Pdfdest.FitBH (Pdfdest.PageObject p, x) ->
      Pdfdest.FitBH (Pdfdest.PageObject (Hashtbl.find t p), x)
  | Pdfdest.FitBV (Pdfdest.PageObject p, x) ->
