@@ -40,3 +40,11 @@
   (libraries cpdf)
   (flags (-g -w -a))
   (link_flags (-g)))
+
+; Copy the executable to the top level directory as ./cpdf, so there is no
+; need for dune exec. Removed again by dune clean.
+(rule
+  (mode (promote (until-clean)))
+  (targets cpdf)
+  (deps cpdfcommandrun.exe)
+  (action (copy cpdfcommandrun.exe cpdf)))
