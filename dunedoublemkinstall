@@ -1,0 +1,11 @@
+#!/bin/bash
+# Remove build products left by the OCamlMakefile build, which confuse dune
+cleanmake () {
+  rm -rf ._bcdi ._d ._ncdi *.cm[ioxa] *.cmt *.cmti *.cmxa *.o *.a *.so
+}
+cd ../camlpdf
+cleanmake
+dune clean; dune build --profile release @install; dune uninstall --profile release camlpdf; dune install --profile release camlpdf
+cd ../cpdf-source
+cleanmake
+dune clean; dune build --profile release @install ./cpdf; dune uninstall --profile release cpdf; dune install --profile release cpdf
