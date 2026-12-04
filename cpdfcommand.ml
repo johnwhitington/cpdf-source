@@ -4364,9 +4364,10 @@ let rec go () =
           let pdf = get_single_pdf (Some (ExtractFontFile spec)) false in
             begin match String.split_on_char ',' spec with
             | [pnum; name] ->
-                begin try Cpdffont.extract_fontfile (int_of_string pnum) name filename pdf with
-                  Failure _ (*"int_of_string"*) -> error "extract font: bad page number"
-                end
+                let pnum =
+                  try int_of_string pnum with Failure _ -> error "extract font: bad page number"
+                in
+                  Cpdffont.extract_fontfile pnum name filename pdf
             | _ -> error "extract font: bad specification"
             end
       | _ -> error "extract fontfile: bad command line: must supply an input file"

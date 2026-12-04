@@ -1,5 +1,13 @@
 # Changes
 
+## 2.9.4 (December 2026)
+
+### Fixes
+
+- -print-font-table, -extract-font and -copy-font now accept a base font
+  name (e.g /Times-Italic) as well as a resource name, as documented
+- -extract-font reports a missing font as such, not as a bad page number
+
 ## 2.9.3 (October 2026)
 
 ### New features

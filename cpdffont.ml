@@ -23,23 +23,76 @@ let embed_missing_fonts path_to_ghostscript gs_quiet fi fo =
       | 0 -> exit 0
       | _ -> Pdfe.log "Font embedding failed.\n"; exit 2
 
-(* Return any font dictionary from a page or xobject given a chain and the page number. *)
+(* Find a font by its resource name, e.g /F0, or a chain through Form
+XObjects, e.g /X1/F0. *)
+let font_from_resource_name pdf resources fontname =
+  let rec find resources = function
+    | [f] -> Pdf.lookup_chain pdf resources ["/Font"; "/" ^ f]
+    | x::xs ->
+        begin match Pdf.lookup_chain pdf resources ["/XObject"; "/" ^ x; "/Resources"] with
+        | Some r -> find r xs
+        | None -> None
+        end
+    | [] -> None
+  in
+    match String.split_on_char '/' fontname with
+    | "" :: chain -> find resources chain
+    | _ -> None
+
+(* Find a font by its /BaseFont, e.g /Times-Italic, looking at the page's
+fonts, then those of its Form XObjects, recursively. Each XObject is visited
+only once, in case of cycles. *)
+let font_from_base_name pdf resources fontname =
+  let visited = Hashtbl.create 16 in
+  let rec find resources =
+    let fonts =
+      match Pdf.lookup_direct pdf "/Font" resources with
+      | Some (Pdf.Dictionary d) -> map snd d
+      | _ -> []
+    in
+      match
+        List.find_opt
+          (fun f -> Pdf.lookup_direct pdf "/BaseFont" f = Some (Pdf.Name fontname))
+          fonts
+      with
+      | Some f -> Some f
+      | None ->
+          let xobjects =
+            match Pdf.lookup_direct pdf "/XObject" resources with
+            | Some (Pdf.Dictionary d) -> map snd d
+            | _ -> []
+          in
+            let rec find_xobjects = function
+              | [] -> None
+              | x::xs ->
+                  let seen = match x with Pdf.Indirect i -> Hashtbl.mem visited i | _ -> false in
+                    if seen then find_xobjects xs else begin
+                      begin match x with Pdf.Indirect i -> Hashtbl.add visited i () | _ -> () end;
+                      match Pdf.lookup_direct pdf "/Resources" x with
+                      | Some r ->
+                          begin match find r with
+                          | Some f -> Some f
+                          | None -> find_xobjects xs
+                          end
+                      | None -> find_xobjects xs
+                    end
+            in
+              find_xobjects xobjects
+  in
+    find resources
+
+(* Return a font dictionary from a page given the page number and either its
+resource name (e.g /F0, or /X1/F0 for a font in a Form XObject) or its base
+font name (e.g /Times-Italic). The resource name is tried first. *)
 let font_from_name pdf fontname pagenumber =
   try
-    let resources = ref (select pagenumber (Pdfpage.pages_of_pagetree pdf)).Pdfpage.resources in
-    let chain = ref (tl (String.split_on_char '/' fontname)) in
-    let font = ref Pdf.Null in
-      while !chain <> [] do
-        match !chain with
-        | [f] ->
-            font := unopt (Pdf.lookup_chain pdf !resources ["/Font"; ("/" ^ f)]);
-            chain := []
-        | x::xs ->
-            resources := unopt (Pdf.lookup_chain pdf !resources ["/XObject"; "/" ^ x; "/Resources"]);
-            chain := xs
-        | [] -> ()
-      done;
-      !font
+    let resources = (select pagenumber (Pdfpage.pages_of_pagetree pdf)).Pdfpage.resources in
+      match font_from_resource_name pdf resources fontname with
+      | Some f -> f
+      | None ->
+          match font_from_base_name pdf resources fontname with
+          | Some f -> f
+          | None -> raise Not_found
   with
     _ -> Pdfe.log (Printf.sprintf "Not found: font %s on page %i\n" fontname pagenumber); Pdf.Null
 
@@ -155,16 +208,11 @@ let missing_fonts_return pdf range =
     !l
 
 let print_font_table pdf fontname pagenumber =
-  let fontdict = font_from_name pdf fontname pagenumber in
-  (* For each item in the fontdict, follow its value and find the basename. If it matches, return that font *)
-  let font = ref (Some fontdict) in
-    iter
-      (fun (k, v) ->
-         match Pdf.lookup_direct pdf "/BaseFont" v with
-         | Some (Pdf.Name n) when n = fontname -> font := Some v
-         | _ -> ())
-      (match fontdict with Pdf.Dictionary d -> d | _ -> []);
-  let font = match !font with Some f -> f | None -> failwith (Printf.sprintf "print_font_encoding: font %s not found" fontname) in
+  let font =
+    match font_from_name pdf fontname pagenumber with
+    | Pdf.Null -> failwith (Printf.sprintf "print_font_table: font %s not found" fontname)
+    | f -> f
+  in
     let pdftextfont = Pdftext.read_font pdf font in
     let charset =
       match pdftextfont with
@@ -210,7 +258,12 @@ let print_font_table pdf fontname pagenumber =
       done
 
 let extract_fontfile pagenumber fontname filename pdf =
-  match Pdftext.read_font pdf (font_from_name pdf fontname pagenumber) with
+  let font =
+    match font_from_name pdf fontname pagenumber with
+    | Pdf.Null -> failwith (Printf.sprintf "extract_fontfile: font %s not found" fontname)
+    | f -> f
+  in
+  match Pdftext.read_font pdf font with
   | Pdftext.CIDKeyedFont (_, {Pdftext.cid_fontdescriptor = {Pdftext.fontfile = Some fontfile}}, _)
   | Pdftext.SimpleFont {Pdftext.fontdescriptor = Some {Pdftext.fontfile = Some fontfile}} ->
       begin let objnum =

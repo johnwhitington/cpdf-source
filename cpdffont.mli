@@ -25,10 +25,13 @@ val missing_fonts : ?l:(int * string * string * string * string) list ref -> Pdf
 (** Return missing fonts *)
 val missing_fonts_return : Pdf.t -> int list -> (int * string * string * string * string) list
 
-(** Print a font table to Standard Output. *)
+(** Print a font table to Standard Output, given the font's resource name
+    (e.g /F0, or /X1/F0 for a font in a Form XObject) or base font name (e.g
+    /Times-Italic), and the page number. *)
 val print_font_table : Pdf.t -> string -> int -> unit
 
-(** Extract a font file to disk. *)
+(** Extract a font file to disk, given the page number and the font's
+    resource name or base font name, as for [print_font_table]. *)
 val extract_fontfile : int -> string -> string -> Pdf.t -> unit
 
 (** Remove fonts from a document. *)
