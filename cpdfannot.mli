@@ -42,7 +42,7 @@ val flatten : ?subtypes:Pdfannot.subtype list -> ?subtypes_no:Pdfannot.subtype l
 (** Annotation type from a string. *)
 val subtype_of_string : string -> Pdfannot.subtype
 
-(* {2 Old-style functions *)
+(* {2 Old-style functions} *)
 
 (** Return the annotations as a simple old-style (pagenumber, content) list. *)
 val get_annotations : Cpdfmetadata.encoding -> Pdf.t -> (int * string) list

@@ -74,7 +74,7 @@ val apply :
   Pdf.t
 
 (** Show bounding boxes in the given shape or, if None, the whole page in the
-    given rage. [light] will use lighter colours. *)
+    given range. [light] will use lighter colours. *)
 val show_bounding_boxes :
   fast:bool ->
   paths:(float * float * float * float) option list ->

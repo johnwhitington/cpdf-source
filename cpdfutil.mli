@@ -6,7 +6,7 @@ val progress : bool ref
 (** Print a progress line. E.g "Loading file foo.pdf" with a newline. *)
 val progress_line : string -> unit
 
-(** Print a progres line with no line ending. *)
+(** Print a progress line with no line ending. *)
 val progress_line_no_end : string -> unit
 
 (** Begin page progress - prints the page number. *)
@@ -24,7 +24,7 @@ val remove_dict_entry : Pdf.t -> string -> Pdf.pdfobject option -> unit
 (** Replace a dictionary entry. *)
 val replace_dict_entry : Pdf.t -> string -> Pdf.pdfobject -> Pdf.pdfobject option -> unit
 
-(** Check for injectible characters in a string, and error out if so. *)
+(** Check for injectable characters in a string, and error out if so. *)
 val check_injectible : string -> unit
 
 (** PDF colours *)
@@ -36,7 +36,7 @@ type colour =
 (** Build a colour operation for filling with the given colour. *)
 val colour_op : colour -> Pdfops.t
 
-(** Build a colour operation for filing with the given colour *)
+(** Build a colour operation for stroking with the given colour. *)
 val colour_op_stroke : colour -> Pdfops.t
 
 (** Justification of multiline text *)

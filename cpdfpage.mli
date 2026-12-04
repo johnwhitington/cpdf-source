@@ -19,7 +19,7 @@ val map_pages : (int -> Pdfpage.t -> 'a) -> Pdf.t -> int list -> 'a list
 
 (** Clip a page to one of its boxes, or the media box if that box is not
  present. This is a hard clip, done by using a clipping rectangle, so that the
- page may then be used as a stamp without extraneous material reapearing. *)
+ page may then be used as a stamp without extraneous material reappearing. *)
 val hard_box : Pdf.t -> int list -> string -> bool -> bool -> Pdf.t
 
 (** Shift a PDF in x and y (in pts) in the given pages. List of (x, y) pairs is
@@ -79,7 +79,7 @@ page size given by (x, y) and by the [input_scale] (e.g 1.0 = scale to fit, 0.9
 = scale to fit leaving a border etc.). [op] is unused. *) 
 val scale_to_fit_pdf : ?fast:bool -> Cpdfposition.position -> float -> (float * float) list -> 'a -> Pdf.t -> int list -> Pdf.t
 
-(** [scale_to_fit_rotate fast pagesizelist rotatation pdf range] is like
+(** [scale_to_fit_rotate fast pagesizelist rotation pdf range] is like
     scale_to_fit, but will rotate any page by 90 or -90 if doing so would
     increase its scale. *)
 val scale_to_fit_rotate : ?fast:bool -> (float * float) list -> int -> Pdf.t -> int list -> Pdf.t
@@ -87,7 +87,7 @@ val scale_to_fit_rotate : ?fast:bool -> (float * float) list -> int -> Pdf.t -> 
 (** [stretch fast pagesizes pdf range] stretches content to fit the given page size without regard to aspect ratio. *) 
 val stretch : ?fast:bool -> (float * float) list -> Pdf.t -> int list -> Pdf.t
 
-(** [center_to_fit : pagesizes pdf range] moves content to the centre of the page without scaling it. *)
+(** [center_to_fit pagesizes pdf range] moves content to the centre of the page without scaling it. *)
 val center_to_fit : (float * float) list -> Pdf.t -> int list -> Pdf.t
 
 (** {2 Stamping} *)

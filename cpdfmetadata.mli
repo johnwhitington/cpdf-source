@@ -3,7 +3,7 @@
 (** {2 Types and Exceptions} *)
 
 (** Possible output encodings for some function. [Raw] does no processing at
-all - the PDF string is output as-is. [UTF8] converts loslessly to UTF8.
+all - the PDF string is output as-is. [UTF8] converts losslessly to UTF8.
 [Stripped] extracts the unicode codepoints and returns only those which
 correspond to 7 bit ASCII. *)
 type encoding = Raw | UTF8 | Stripped
@@ -18,15 +18,15 @@ val encode_output : encoding -> string -> string
 won't be affected. *)
 val copy_id : bool -> Pdf.t -> Pdf.t -> Pdf.t
 
-(** [set_pdf_info (key, value, version)] sets the entry [key] in the /Info directory, updating
+(** [set_pdf_info (key, value, version)] sets the entry [key] in the /Info dictionary, updating
 the PDF minor version to [version].*)
 val set_pdf_info : ?xmp_also:bool -> ?xmp_just_set:bool -> (string * Pdf.pdfobject * int) -> Pdf.t -> Pdf.t
 
 (** Get XMP information for a given key. *)
 val get_xmp_info : Pdf.t -> string -> string
 
-(** [set_pdf_info (key, value, version)] sets the entry [key] in the
-/ViewerPreferences directory, updating the PDF minor version to [version].*)
+(** [set_viewer_preference (key, value, version)] sets the entry [key] in the
+/ViewerPreferences dictionary, updating the PDF minor version to [version].*)
 val set_viewer_preference : (string * Pdf.pdfobject * int) -> Pdf.t -> Pdf.t
 
 (** Set the page layout to the given name (sans slash) e.g SinglePage *)
@@ -74,7 +74,7 @@ val remove_all_metadata : Pdf.t -> Pdf.t
 (** Extract metadata to a [Pdfio.bytes] *)
 val get_metadata : Pdf.t -> Pdfio.bytes option
 
-(** Print metadate to stdout *)
+(** Print metadata to stdout *)
 val print_metadata : Pdf.t -> unit
 
 (** Extract all metadata to file. *)

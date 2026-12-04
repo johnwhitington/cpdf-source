@@ -14,7 +14,7 @@ type cpdffont =
 (** Build a fontpack for a Standard 14 font *)
 val fontpack_of_standardfont : Pdftext.font -> t
 
-(** Look up a unicode codepoint in a font page. Returns (charcode, fontnumber, font) *) 
+(** Look up a unicode codepoint in a fontpack. Returns (charcode, fontnumber, font) *) 
 val get_char : t -> int -> (int * int * Pdftext.font) option
 
 (** Build a fontpack from a TrueType font and list of codepoints, embedding its fonts in the document *)

@@ -83,5 +83,5 @@ val addspecialtext : string -> unit
 val addpara : string -> unit
 val addparas : string -> unit
 
-(** This the beginnings of separation between cpdfcommand and cpdfdraw when
+(** This is the beginnings of separation between cpdfcommand and cpdfdraw when
     drawing, for use in cpdflib. It is presently undocumented. *)

@@ -30,7 +30,7 @@ val font_widths : string -> Pdftext.font -> float -> float array
 val width_of_string : float array -> char list -> float
 
 (** [typeset process_struct_tree lmargin rmargin tmargin bmargin papersize pdf contents] builds a
-    list of pages of typset content. If [split_long_words] is true (default
+    list of pages of typeset content. If [split_long_words] is true (default
     false), a word too long to fit on a line by itself is split between
     characters over as many lines as required, rather than overhanging. *)
 val typeset : ?split_long_words:bool -> process_struct_tree:bool -> float -> float -> float -> float -> Pdfpaper.t -> Pdf.t -> t -> Pdfpage.t list * (string * int) list list

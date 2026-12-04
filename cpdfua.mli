@@ -10,7 +10,7 @@ val subformat_of_string : string -> subformat
 (** Print matterhorn test results ("" = all tests) *)
 val test_matterhorn_print : Pdf.t -> string -> unit
 
-(** Return JSON results of a matterhorn test ("" = all tests *) 
+(** Return JSON results of a matterhorn test ("" = all tests) *) 
 val test_matterhorn_json : Pdf.t -> string -> Cpdfyojson.Safe.t
 
 (** Mark PDF as PDF/UA-1 compliant. *)
