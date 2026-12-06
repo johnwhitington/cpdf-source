@@ -2,6 +2,10 @@
 
 ## 2.9.4 (December 2026)
 
+### Extended features
+
+- -squeeze converts UTF16BE strings to PDFDocEncoding where possible
+
 ### Fixes
 
 - -print-font-table, -extract-font and -copy-font now accept a base font

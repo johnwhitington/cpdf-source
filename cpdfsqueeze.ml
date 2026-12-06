@@ -261,6 +261,22 @@ let process_all_content_streams f pdf =
             | _ -> ())
         pdf
 
+(* Convert any UTF16BE strings which could be represented in PDFDocEncoding
+   (i.e. have no high values in use) to PDFDocEncoding. Like
+   Cpdfjson.preprocess_strings, we skip the trailer dictionary, since /ID may
+   happen to begin with a UTF16BE BOM. Content streams are not touched, since
+   strings there are not text strings. *)
+let rec simplify_strings_object = function
+  | Pdf.Dictionary d -> Pdf.recurse_dict simplify_strings_object d
+  | Pdf.Stream {contents = (Pdf.Dictionary dict, data)} ->
+      Pdf.Stream {contents = (Pdf.recurse_dict simplify_strings_object dict, data)}
+  | Pdf.Array a -> Pdf.recurse_array simplify_strings_object a
+  | Pdf.String s -> Pdf.String (try Pdftext.simplify_utf16be s with _ -> s)
+  | x -> x
+
+let simplify_strings pdf =
+  Pdf.objselfmap simplify_strings_object pdf
+
 (* We run squeeze enough times for the number of objects to not change *)
 let squeeze ?logto ~reprocess ~pagedata pdf =
   let log x =
@@ -276,6 +292,7 @@ let squeeze ?logto ~reprocess ~pagedata pdf =
     try
       let n = ref (Pdf.objcard pdf) in
       log (Printf.sprintf "Beginning squeeze: %i objects\n" (Pdf.objcard pdf));
+      simplify_strings pdf;
       while !n > (ignore (really_squeeze pdf); Pdf.objcard pdf) do
         n := Pdf.objcard pdf;
         log (Printf.sprintf "Squeezing... Down to %i objects\n" (Pdf.objcard pdf));
