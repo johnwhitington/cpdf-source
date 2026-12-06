@@ -71,10 +71,18 @@ let change_softmask_matrices_page pdf tr page =
              Pdf.addobj_given_num pdf (objnum, dict))
         objnums*)
 
-(* When we transform a page by wrapping in an [Op_cm], we must also
-change any /Matrix entries in (some) pattern dictionaries, including inside
-xobjects. We only change the ones used with scn, to avoid pattern dictionaries
-used in other ways, which must not be transformed. *)
+(* When we transform a page by wrapping its content in an [Op_cm], we must also
+change the /Matrix entries of the pattern dictionaries used directly by the
+page's content stream, since a pattern's matrix maps pattern space to the
+default coordinate space of the page, which is unaffected by [Op_cm].
+
+We do not change patterns used inside form XObjects: for those, the pattern
+matrix maps to the form coordinate space at the time of the Do operator, which
+is already transformed by the [Op_cm]. Changing them too would transform them
+twice (and, for an XObject shared between pages, once more for each page).
+
+We only change the ones used with scn / SCN, to avoid pattern dictionaries used
+in other ways (e.g. only in soft masks), which must not be transformed. *)
 let patterns_used pdf content resources =
   let used = null_hash () in
   match Pdf.lookup_direct pdf "/Pattern" resources with
@@ -86,71 +94,27 @@ let patterns_used pdf content resources =
           ops;
         used
 
-let pats_done = null_hash ()
-
-let rec change_pattern_matrices_resources pdf tr resources names_used_with_scn =
-  begin match Pdf.lookup_direct pdf "/XObject" resources with
-  | Some (Pdf.Dictionary elts) ->
-      iter
-        (fun (k, v) -> 
-           match v with
-           | Pdf.Indirect i ->
-               (*Printf.printf "Processing form xobject %s for patterns\n%!" k;*)
-               change_pattern_matrices_xobject pdf tr v i
-           | _ -> raise (Pdf.PDFError "change_pattern_matrices_page"))
-        elts
-  | _ -> ()
-  end;
-  begin match Pdf.lookup_direct pdf "/Pattern" resources with
+let change_pattern_matrices_resources pdf tr resources names_used_with_scn =
+  match Pdf.lookup_direct pdf "/Pattern" resources with
   | Some (Pdf.Dictionary patterns) ->
       let entries =
         map
           (fun (name, p) ->
-            match Hashtbl.find names_used_with_scn name with
-            | exception Not_found -> (name, p)
-            | _ ->
-                (*Printf.printf "Changing matrices of pattern %s\n%!" name;*)
-                let old_pattern = Pdf.direct pdf p in
-                  let new_pattern =
-                    let existing_tr = Pdf.parse_matrix pdf "/Matrix" old_pattern in
-                      let new_tr = Pdftransform.matrix_compose tr existing_tr in
-                        Pdf.add_dict_entry old_pattern "/Matrix" (Pdf.make_matrix new_tr)
-                  in
-                    name, Pdf.Indirect (Pdf.addobj pdf new_pattern))
+            if not (Hashtbl.mem names_used_with_scn name) then (name, p) else
+              let old_pattern = Pdf.direct pdf p in
+                let new_pattern =
+                  let existing_tr = Pdf.parse_matrix pdf "/Matrix" old_pattern in
+                    let new_tr = Pdftransform.matrix_compose tr existing_tr in
+                      Pdf.add_dict_entry old_pattern "/Matrix" (Pdf.make_matrix new_tr)
+                in
+                  name, Pdf.Indirect (Pdf.addobj pdf new_pattern))
           patterns
        in
          Pdf.add_dict_entry resources "/Pattern" (Pdf.Dictionary entries)
   | _ -> resources
-  end
-
-and change_pattern_matrices_xobject pdf tr xobj xobjnum =
-  match xobj with
-  | Pdf.Indirect i when (try ignore (Hashtbl.find pats_done i); true with Not_found -> false) -> ()
-  | _ ->
-      begin match xobj with Pdf.Indirect i -> Hashtbl.add pats_done i () | _ -> () end;
-      let xobj = Pdf.direct pdf xobj in
-      match Pdf.lookup_direct pdf "/Subtype" xobj with
-      | Some (Pdf.Name "/Form") ->
-          Pdfcodec.decode_pdfstream pdf xobj;
-          let resources = match Pdf.lookup_direct pdf "/Resources" xobj with Some d -> d | None -> Pdf.Dictionary [] in
-          let used = patterns_used pdf [xobj] resources in
-          begin match Pdf.lookup_direct pdf "/Resources" xobj with
-          | Some resources ->
-              let xobj' =
-                Pdf.add_dict_entry xobj "/Resources" (change_pattern_matrices_resources pdf tr resources used)  
-              in
-                Pdf.addobj_given_num pdf (xobjnum, xobj')
-          | _ -> ()
-          end
-      | _ -> ()
 
 let change_pattern_matrices_page pdf tr page =
-  Hashtbl.clear pats_done;
-  (*change_softmask_matrices_page pdf tr page;*)
   let used = patterns_used pdf page.Pdfpage.content page.Pdfpage.resources in
-    (*Printf.printf "Patterns for translation, due to being used as cs / CS";
-    Hashtbl.iter (fun x _ -> Printf.printf "%s " x) used;
-    Printf.printf "\n%!";*)
     {page with Pdfpage.resources = change_pattern_matrices_resources pdf tr page.Pdfpage.resources used}
 
 (* Output information for each page *)
