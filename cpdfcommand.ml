@@ -3487,7 +3487,7 @@ let specs =
    ("-flatten-annotations", Arg.Unit (fun () -> setop FlattenAnnotations ()), " Flatten Annotations");
    ("-redact-opacity", Arg.Float (fun f -> args.redaction_annotation_applied_opacity <- f), " Set redaction annotation applied opacity");
    ("-margin", Arg.String (fun s -> setmargin s), " Set page magin");
-   ("-sanitize", Arg.Unit (setop Sanitize), " Santize document");
+   ("-sanitize", Arg.Unit (setop Sanitize), " Sanitize document");
    ("-remove-page-comments", Arg.Unit (setop RemovePageComments), " Remove page comments");
    ("-only-invisible", Arg.Unit (fun () -> args.only_invisible <- true), " Only remove invisible text");
    ("-redact-sanitize", Arg.Unit (fun () -> args.redact_sanitize <- true), " Sanitize after redaction");

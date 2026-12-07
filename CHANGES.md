@@ -2,15 +2,34 @@
 
 ## 2.9.4 (December 2026)
 
+### New features
+
+- Sanitize a document with -sanitize *
+- Sanitize after redaction with -redact-sanitize *
+- Redaction pre-sets with -redact-preset *
+- Remake the PDF when rasterizing with -rasterize-remake *
+- Remove thumbnails with -remove-thumbnails *
+- Remove page comments with -remove-page-comments *
+- Remove only invisible text with -only-invisible *
+
 ### Extended features
 
 - -squeeze converts UTF16BE strings to PDFDocEncoding where possible
+- -remove-annotations can select annotations by type with -annot-type *
+- -remove-acroform now removes widget annotations too *
+- Default text redaction is now covers25 rather than touching *
+- Redaction now removes bookmarks and structure tree content *
 
 ### Fixes
 
 - -print-font-table, -extract-font and -copy-font now accept a base font
-  name (e.g /Times-Italic) as well as a resource name, as documented
-- -extract-font reports a missing font as such, not as a bad page number
+  name (e.g /Times-Italic) as well as a resource name
+- Patterns inside form XObjects are no longer transformed twice when
+  transforming pages
+- Flattened annotations are now removed from the page properly *
+- Malformed CMaps (e.g from tesseract) are now handled
+
+\* = Supported by a grant from NLnet
 
 ## 2.9.3 (October 2026)
 
