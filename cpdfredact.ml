@@ -959,20 +959,34 @@ let show_bounding_boxes ~fast ~paths ~light pdf range =
       Cpdftweak.append_page_content_multiple_ops opss false fast !pdf
 
 let redact_whole_page ~struct_spec ~link_spec ~bookmark_spec pdf range =
+  (* Widget annotations on the redacted pages, whose form fields must go too. *)
+  let widgets = ref [] in
   let pdf =
     Cpdfpage.process_pages
       (Pdfpage.ppstub
          (fun pnum page ->
             if mem pnum range then
-              {page with
-                 Pdfpage.content = [];
-                 Pdfpage.resources = Pdf.Dictionary [];
-                 Pdfpage.rest = Pdf.remove_dict_entry (Pdf.remove_dict_entry page.Pdfpage.rest "/Annots") "/Thumb"}
+              begin
+                begin match Pdf.lookup_direct pdf "/Annots" page.Pdfpage.rest with
+                | Some (Pdf.Array annots) ->
+                    iter
+                      (function
+                       | Pdf.Indirect i when Pdf.lookup_direct pdf "/Subtype" (Pdf.Indirect i) = Some (Pdf.Name "/Widget") -> widgets =| i
+                       | _ -> ())
+                      annots
+                | _ -> ()
+                end;
+                {page with
+                   Pdfpage.content = [];
+                   Pdfpage.resources = Pdf.Dictionary [];
+                   Pdfpage.rest = Pdf.remove_dict_entry (Pdf.remove_dict_entry page.Pdfpage.rest "/Annots") "/Thumb"}
+              end
             else
               page))
       pdf
       range
   in
+    remove_fields_of_widgets pdf (setify !widgets);
     if struct_spec <> StructLeave then
       begin
         Cpdfutil.progress_line "Trimming structure tree...";
