@@ -112,9 +112,11 @@ type res =
    mutable font_size : float;
    mutable num : int}
 
+(* Lazy, since building it is slow, and we don't want to do it at startup. *)
 let default_fontpack =
-  Cpdfembed.fontpack_of_standardfont
-    (Pdftext.StandardFont (Pdftext.TimesRoman, Pdftext.WinAnsiEncoding))
+  lazy
+    (Cpdfembed.fontpack_of_standardfont
+      (Pdftext.StandardFont (Pdftext.TimesRoman, Pdftext.WinAnsiEncoding)))
 
 let fontpacks = ref (null_hash ())
 
@@ -125,13 +127,14 @@ let empty_res () =
    form_xobjects = null_hash ();
    page_names = [];
    time = Cpdfstrftime.dummy;
-   current_fontpack = ("Times-Roman", default_fontpack);
+   current_fontpack = ("Times-Roman", Lazy.force default_fontpack);
    current_fontpack_codepoints = null_hash ();
    font_size = 12.;
    num = 0}
 
+(* Empty until draw initialises it, so as not to build the default fontpack at startup. *)
 let resstack =
-  ref [empty_res ()]
+  ref []
 
 let rescopy r =
   {r with
@@ -430,7 +433,7 @@ let rec ops_of_drawop struct_tree dryrun pdf endpage filename bates batespad num
               | EmbedInfo {fontfile; fontname; encoding} ->
                   let codepoints = map fst (list_of_hashtbl codepoints) in
                     (*Printf.printf "%i codepoints to embed\n%!" (length codepoints);*)
-                    if codepoints = [] then default_fontpack else 
+                    if codepoints = [] then Lazy.force default_fontpack else 
                       Cpdfembed.embed_truetype pdf ~fontfile ~fontname ~codepoints ~encoding
               | ExistingNamedFont ->
                   error "-draw does not support using an existing named font"
