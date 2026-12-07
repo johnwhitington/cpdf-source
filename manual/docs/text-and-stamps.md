@@ -1,46 +1,66 @@
 # Text and Stamps
 
-    cpdf -stamp-on source.pdf  
-         [-scale-stamp-to-fit] [<positioning command>]  
-         [-relative-to-[crop|trim|art|bleed]box]  
-         [-process-struct-trees] in.pdf [<range>] [-fast] -o out.pdf
+<div class="synopsis" markdown>
 
-    cpdf -stamp-under source.pdf  
-         [-scale-stamp-to-fit] [<positioning command>] 
-         [-relative-to-[crop|trim|art|bleed]box]  
-         [-process-struct-trees] in.pdf [<range>] [-fast] -o out.pdf
+```
+cpdf -stamp-on source.pdf
+     [-scale-stamp-to-fit] [<positioning command>]
+     [-relative-to-[crop|trim|art|bleed]box]
+     [-process-struct-trees] in.pdf [<range>] [-fast] -o out.pdf
+```
 
-    cpdf -combine-pages over.pdf under.pdf  
-         [-fast] [-prerotate] [-no-warn-rotate] [-process-struct-trees]  
-         [-underneath] [-scale-stamp-to-fit] -o out.pdf
+```
+cpdf -stamp-under source.pdf
+     [-scale-stamp-to-fit] [<positioning command>]
+     [-relative-to-[crop|trim|art|bleed]box]
+     [-process-struct-trees] in.pdf [<range>] [-fast] -o out.pdf
+```
 
-    cpdf ([-add-text <text-format> | -add-rectangle <size>])  
-          [-font <fontname>]          [-font-size <size-in-points>]  
-          [-load-ttf <name>=<file>]   [-embed-std14 <directory>]  
-          [-color <color>]            [-line-spacing <n>]  
-          [-outline]                  [-linewidth <n>]  
-          [-underneath]               [-relative-to-[crop|trim|art|bleed]box]  
-          [-prerotate]                [-no-warn-rotate]  
-          [-bates <n>]                [-bates-at-range <n>]  
-          [-bates-pad-to <n>]         [-opacity <n>]  
-          [-midline]                  [-topline]  
-          [-fast]                     [-process-struct-trees]  
-          [-url-border]               [-text-90 | -text-180 | -text-270]  
-          [-justify-left]             [-justify-right]
-          [-justify-center]
-          in.pdf [<range>] -o out.pdf
+```
+cpdf -combine-pages over.pdf under.pdf
+     [-fast] [-prerotate] [-no-warn-rotate] [-process-struct-trees]
+     [-underneath] [-scale-stamp-to-fit] -o out.pdf
+```
 
-    See also positioning commands below.
+```
+cpdf ([-add-text <text-format> | -add-rectangle <size>])
+      [-font <fontname>]          [-font-size <size-in-points>]
+      [-load-ttf <name>=<file>]   [-embed-std14 <directory>]
+      [-color <color>]            [-line-spacing <n>]
+      [-outline]                  [-linewidth <n>]
+      [-underneath]               [-relative-to-[crop|trim|art|bleed]box]
+      [-prerotate]                [-no-warn-rotate]
+      [-bates <n>]                [-bates-at-range <n>]
+      [-bates-pad-to <n>]         [-opacity <n>]
+      [-midline]                  [-topline]
+      [-fast]                     [-process-struct-trees]
+      [-url-border]               [-text-90 | -text-180 | -text-270]
+      [-justify-left]             [-justify-right]
+      [-justify-center]
+      in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -remove-text in.pdf [<range>] -o out.pdf
+See also positioning commands below.
 
-    cpdf -prepend-content <content> in.pdf [<range>] -o out.pdf
+```
+cpdf -remove-text in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -postpend-content <content> in.pdf [<range>] -o out.pdf
+```
+cpdf -prepend-content <content> in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -stamp-as-xobject stamp.pdf in.pdf [<range>] -o out.pdf
+```
+cpdf -postpend-content <content> in.pdf [<range>] -o out.pdf
+```
 
-    NB: See discussion of `-fast` under Malformed Files in Basic Usage.
+```
+cpdf -stamp-as-xobject stamp.pdf in.pdf [<range>] -o out.pdf
+```
+
+NB: See discussion of `-fast` under [Malformed Files](basic-usage.md#malformed-files) in Basic Usage.
+
+</div>
 
 ## Add a Watermark or Logo
 

@@ -1,60 +1,108 @@
 # Miscellaneous
 
-    cpdf -draft [-boxes] [-draft-remove-only <n>] in.pdf [<range>] -o out.pdf
+<div class="synopsis" markdown>
 
-    cpdf -remove-all-text [-only-invisible] in.pdf [<range>] -o out.pdf
+```
+cpdf -draft [-boxes] [-draft-remove-only <n>] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -blacktext in.pdf [<range>] [-color <color>] -o out.pdf
-    cpdf -blacklines in.pdf [<range>] [-color <color>] -o out.pdf
-    cpdf -blackfills in.pdf [<range>] [-color <color>] -o out.pdf
-    cpdf -reveal-text in.pdf [<range>] -o out.pdf
+```
+cpdf -remove-all-text [-only-invisible] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -thinlines <min thickness> in.pdf [<range>] -o out.pdf
+```
+cpdf -blacktext in.pdf [<range>] [-color <color>] -o out.pdf
+cpdf -blacklines in.pdf [<range>] [-color <color>] -o out.pdf
+cpdf -blackfills in.pdf [<range>] [-color <color>] -o out.pdf
+cpdf -reveal-text in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -clean in.pdf -o out.pdf
+```
+cpdf -thinlines <min thickness> in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -set-version <version number> in.pdf -o out.pdf
+```
+cpdf -clean in.pdf -o out.pdf
+```
 
-    cpdf -copy-id-from source.pdf in.pdf -o out.pdf
+```
+cpdf -set-version <version number> in.pdf -o out.pdf
+```
 
-    cpdf -remove-id in.pdf -o out.pdf
+```
+cpdf -copy-id-from source.pdf in.pdf -o out.pdf
+```
 
-    cpdf -list-spot-colors in.pdf
+```
+cpdf -remove-id in.pdf -o out.pdf
+```
 
-    cpdf -print-dict-entry <key> [-json]  in.pdf
+```
+cpdf -list-spot-colors in.pdf
+```
 
-    cpdf -remove-dict-entry <key> [-dict-entry-search <term>]
-          in.pdf -o out.pdf
+```
+cpdf -print-dict-entry <key> [-json]  in.pdf
+```
 
-    cpdf -replace-dict-entry <key> -replace-dict-entry-value <value>
-         [-dict-entry-search <term>] in.pdf -o out.pdf
+```
+cpdf -remove-dict-entry <key> [-dict-entry-search <term>]
+      in.pdf -o out.pdf
+```
 
-    cpdf -remove-clipping in.pdf [<range>] -o out.pdf
-    
-    cpdf -remove-page-comments in.pdf [<range>] -o out.pdf
+```
+cpdf -replace-dict-entry <key> -replace-dict-entry-value <value>
+     [-dict-entry-search <term>] in.pdf -o out.pdf
+```
 
-    cpdf -remove-thumbnails in.pdf -o out.pdf
+```
+cpdf -remove-clipping in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -obj[-json] <object specification> in.pdf
+```
+cpdf -remove-page-comments in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -replace-obj <object specification>=<object> in.pdf -o out.pdf
-    cpdf -remove-obj <object number> in.pdf -o out.pdf
+```
+cpdf -remove-thumbnails in.pdf -o out.pdf
+```
 
-    cpdf -extract-stream[-decompress] <object specification>
-         in.pdf [-o out.dat | -stdout]
+```
+cpdf -obj[-json] <object specification> in.pdf
+```
 
-    cpdf -replace-stream <object specification>
-         -replace-stream-with <filename>
-         in.pdf -o out.pdf
+```
+cpdf -replace-obj <object specification>=<object> in.pdf -o out.pdf
+cpdf -remove-obj <object number> in.pdf -o out.pdf
+```
 
-    cpdf -contains-javascript in.pdf
-    cpdf -remove-javascript in.pdf -o out.pdf
+```
+cpdf -extract-stream[-decompress] <object specification>
+     in.pdf [-o out.dat | -stdout]
+```
 
-    cpdf -show-bboxes [-light] in.pdf [<range>] -o out.pdf
-    cpdf -show-bboxes-shape <boxspec> [-light] in.pdf [<range>] -o out.pdf
+```
+cpdf -replace-stream <object specification>
+     -replace-stream-with <filename>
+     in.pdf -o out.pdf
+```
 
-    cpdf -page-content [-pc-no-images] [-pc-no-graphics] [-pc-no-text]
-          in.pdf [<range>] -o out.json
+```
+cpdf -contains-javascript in.pdf
+cpdf -remove-javascript in.pdf -o out.pdf
+```
+
+```
+cpdf -show-bboxes [-light] in.pdf [<range>] -o out.pdf
+cpdf -show-bboxes-shape <boxspec> [-light] in.pdf [<range>] -o out.pdf
+```
+
+```
+cpdf -page-content [-pc-no-images] [-pc-no-graphics] [-pc-no-text]
+      in.pdf [<range>] -o out.json
+```
+
+</div>
 
 ## Draft Documents
 

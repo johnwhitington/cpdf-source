@@ -1,31 +1,55 @@
 # Multipage Facilities
 
-    cpdf -pad-before in.pdf [<range>] [-pad-with pad.pdf] -o out.pdf
+<div class="synopsis" markdown>
 
-    cpdf -pad-after in.pdf [<range>] [-pad-with pad.pdf] -o out.pdf
+```
+cpdf -pad-before in.pdf [<range>] [-pad-with pad.pdf] -o out.pdf
+```
 
-    cpdf -pad-every <n> in.pdf [-pad-with pad.pdf] -o out.pdf
+```
+cpdf -pad-after in.pdf [<range>] [-pad-with pad.pdf] -o out.pdf
+```
 
-    cpdf -pad-multiple <n> in.pdf -o out.pdf
+```
+cpdf -pad-every <n> in.pdf [-pad-with pad.pdf] -o out.pdf
+```
 
-    cpdf -pad-multiple-before <n> in.pdf -o out.pdf
+```
+cpdf -pad-multiple <n> in.pdf -o out.pdf
+```
 
-    cpdf [-impose <pagesize> | -impose-xy "<x> <y>"]  
-         [-impose-columns] [-impose-rtl] [-impose-btt]  
-         [-impose-margin <margin>] [-impose-spacing <spacing>]  
-         [-impose-linewidth <width>] [-fast]  
-         [-process-struct-trees]  
-         in.pdf -o out.pdf
+```
+cpdf -pad-multiple-before <n> in.pdf -o out.pdf
+```
 
-    cpdf -twoup-stack [-fast] [-process-struct-trees] in.pdf -o out.pdf
+```
+cpdf [-impose <pagesize> | -impose-xy "<x> <y>"]
+     [-impose-columns] [-impose-rtl] [-impose-btt]
+     [-impose-margin <margin>] [-impose-spacing <spacing>]
+     [-impose-linewidth <width>] [-fast]
+     [-process-struct-trees]
+     in.pdf -o out.pdf
+```
 
-    cpdf -twoup [-fast] [-process-struct-trees] in.pdf -o out.pdf
+```
+cpdf -twoup-stack [-fast] [-process-struct-trees] in.pdf -o out.pdf
+```
 
-    cpdf -chop "<x> <y>" [-chop-columns] [-chop-rtl] [-chop-btt]  
-         in.pdf [<range>] -o out.pdf
+```
+cpdf -twoup [-fast] [-process-struct-trees] in.pdf -o out.pdf
+```
 
-    cpdf [-chop-h <y> | -chop-v <x>] [-chop-columns]  
-         in.pdf [<range>] -o out.pdf
+```
+cpdf -chop "<x> <y>" [-chop-columns] [-chop-rtl] [-chop-btt]
+     in.pdf [<range>] -o out.pdf
+```
+
+```
+cpdf [-chop-h <y> | -chop-v <x>] [-chop-columns]
+     in.pdf [<range>] -o out.pdf
+```
+
+</div>
 
 ## Inserting Blank Pages
 

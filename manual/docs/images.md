@@ -1,42 +1,62 @@
 # Images
 
-    cpdf -list-images[-json] [-inline] in.pdf [<range>]
+<div class="synopsis" markdown>
 
-    cpdf -image-resolution[-json] <n> [-inline] in.pdf [<range>]
+```
+cpdf -list-images[-json] [-inline] in.pdf [<range>]
+```
 
-    cpdf -list-images-used[-json] [-inline] in.pdf [<range>]
+```
+cpdf -image-resolution[-json] <n> [-inline] in.pdf [<range>]
+```
 
-    cpdf -extract-images in.pdf [<range>] [-im <path>] [-p2p <path>]
-         [-dedup | -dedup-perpage] [-raw] [-inline] [-merge-masks] -o <path>
+```
+cpdf -list-images-used[-json] [-inline] in.pdf [<range>]
+```
 
-    cpdf -extract-single-image <object number> [-im <path>] [-p2p <path>]
-         [-raw] [-merge-masks] in.pdf -o <filename>
+```
+cpdf -extract-images in.pdf [<range>] [-im <path>] [-p2p <path>]
+     [-dedup | -dedup-perpage] [-raw] [-inline] [-merge-masks] -o <path>
+```
 
-    cpdf -process-images [-process-images-info] in.pdf [<range>]
-         [-process-images-force]
-         [-im <path>] [-jbig2enc <path>] [-jbig2dec <path>]
-         [-lossless-resample[-dpi] <n> | -lossless-to-jpeg <n>]
-         [-jpeg-to-jpeg <n>] [-jpeg-to-jpeg-scale <n>]
-         [-lossless-to-jpeg2000 <n>] [-jpeg2000-to-jpeg2000 <n>]
-         [-jpeg-to-jpeg-dpi <n>] [-1bpp-method <method>]
-         [-jbig2-lossy-threshold <n>] [-pixel-threshold <n>]
-         [-length-threshold <n>] [-percentage-threshold <n>]
-         [-dpi-threshold <n>] [-resample-interpolate]
-         -o out.pdf
+```
+cpdf -extract-single-image <object number> [-im <path>] [-p2p <path>]
+     [-raw] [-merge-masks] in.pdf -o <filename>
+```
 
-    cpdf -rasterize in.pdf [<range>] -o out.pdf
-         [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]
-         [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]
-         [-rasterize-no-antialias | -rasterize-downsample]
-         [-rasterize-annots] [-rasterize-alpha]
-         [-rasterize-remake]
+```
+cpdf -process-images [-process-images-info] in.pdf [<range>]
+     [-process-images-force]
+     [-im <path>] [-jbig2enc <path>] [-jbig2dec <path>]
+     [-lossless-resample[-dpi] <n> | -lossless-to-jpeg <n>]
+     [-jpeg-to-jpeg <n>] [-jpeg-to-jpeg-scale <n>]
+     [-lossless-to-jpeg2000 <n>] [-jpeg2000-to-jpeg2000 <n>]
+     [-jpeg-to-jpeg-dpi <n>] [-1bpp-method <method>]
+     [-jbig2-lossy-threshold <n>] [-pixel-threshold <n>]
+     [-length-threshold <n>] [-percentage-threshold <n>]
+     [-dpi-threshold <n>] [-resample-interpolate]
+     -o out.pdf
+```
 
-    cpdf -output-image in.pdf [<range>] -o <format>
-         [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]
-         [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]
-         [-rasterize-no-antialias | -rasterize-downsample]
-         [-rasterize-annots] [-rasterize-alpha]
-         [-tobox <BoxName>]
+```
+cpdf -rasterize in.pdf [<range>] -o out.pdf
+     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]
+     [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]
+     [-rasterize-no-antialias | -rasterize-downsample]
+     [-rasterize-annots] [-rasterize-alpha]
+     [-rasterize-remake]
+```
+
+```
+cpdf -output-image in.pdf [<range>] -o <format>
+     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]
+     [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]
+     [-rasterize-no-antialias | -rasterize-downsample]
+     [-rasterize-annots] [-rasterize-alpha]
+     [-tobox <BoxName>]
+```
+
+</div>
 
 ## Listing images
 

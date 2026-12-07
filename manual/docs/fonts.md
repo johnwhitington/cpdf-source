@@ -1,19 +1,37 @@
 # Fonts
 
-    cpdf -list-fonts[-json] in.pdf
+<div class="synopsis" markdown>
 
-    cpdf -print-font-table <font name> -print-font-table-page <n> in.pdf
+```
+cpdf -list-fonts[-json] in.pdf
+```
 
-    cpdf -copy-font fromfile.pdf -copy-font-page <n>
-         -copy-font-name <name> in.pdf [<range>] -o out.pdf
+```
+cpdf -print-font-table <font name> -print-font-table-page <n> in.pdf
+```
 
-    cpdf -remove-fonts in.pdf -o out.pdf
+```
+cpdf -copy-font fromfile.pdf -copy-font-page <n>
+     -copy-font-name <name> in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -missing-fonts in.pdf
+```
+cpdf -remove-fonts in.pdf -o out.pdf
+```
 
-    cpdf -embed-missing-fonts -gs <path to gs> in.pdf -o out.pdf
+```
+cpdf -missing-fonts in.pdf
+```
 
-    cpdf -extract-font <page number>,<pdf font name> in.pdf -o out.font
+```
+cpdf -embed-missing-fonts -gs <path to gs> in.pdf -o out.pdf
+```
+
+```
+cpdf -extract-font <page number>,<pdf font name> in.pdf -o out.font
+```
+
+</div>
 
 ## Listing Fonts
 

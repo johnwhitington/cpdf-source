@@ -1,25 +1,49 @@
 # Accessible PDFs with PDF/UA
 
-    cpdf -print-struct-tree in.pdf
+<div class="synopsis" markdown>
 
-    cpdf -extract-struct-tree in.pdf -o out.json
+```
+cpdf -print-struct-tree in.pdf
+```
 
-    cpdf -replace-struct-tree in.json in.pdf -o out.pdf
+```
+cpdf -extract-struct-tree in.pdf -o out.json
+```
 
-    cpdf -remove-struct-tree in.pdf -o out.pdf
+```
+cpdf -replace-struct-tree in.json in.pdf -o out.pdf
+```
 
-    cpdf -mark-as-artifact in.pdf -o out.pdf
+```
+cpdf -remove-struct-tree in.pdf -o out.pdf
+```
 
-    cpdf -verify "PDF/UA-1(matterhorn)" [-json] in.pdf
+```
+cpdf -mark-as-artifact in.pdf -o out.pdf
+```
 
-    cpdf -verify "PDF/UA-1(matterhorn)" -verify-single <test> [-json] in.pdf
+```
+cpdf -verify "PDF/UA-1(matterhorn)" [-json] in.pdf
+```
 
-    cpdf -mark-as ["PDF/UA-1" | "PDF/UA-2"] in.pdf -o out.pdf
+```
+cpdf -verify "PDF/UA-1(matterhorn)" -verify-single <test> [-json] in.pdf
+```
 
-    cpdf -remove-mark ["PDF/UA-1" | "PDF/UA-2"] in.pdf -o out.pdf
+```
+cpdf -mark-as ["PDF/UA-1" | "PDF/UA-2"] in.pdf -o out.pdf
+```
 
-    cpdf -create-pdf-ua-<1|2> <title> [-create-pdf-pages <n>]
-          [-create-pdf-papersize <paper size>] -o out.pdf
+```
+cpdf -remove-mark ["PDF/UA-1" | "PDF/UA-2"] in.pdf -o out.pdf
+```
+
+```
+cpdf -create-pdf-ua-<1|2> <title> [-create-pdf-pages <n>]
+      [-create-pdf-papersize <paper size>] -o out.pdf
+```
+
+</div>
 
 PDF/UA (Universal Accessibility) is a PDF subformat whose rules consist
 of a set of machine-checkable and human-checkable-only requirements to

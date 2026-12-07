@@ -1,21 +1,37 @@
 # Merging and Splitting
 
-    cpdf -merge in1.pdf [<range>] in2.pdf [<range>] [<more names/ranges>]
-         [-collate] [-collate-n <n>] [-retain-numbering]
-         [-merge-add-bookmarks [-merge-add-bookmarks-use-titles]]
-         [-remove-duplicate-fonts] [-process-struct-trees] [-subformat <subformat>]
-         -o out.pdf
+<div class="synopsis" markdown>
 
-    cpdf -portfolio in.pdf -pf <filename>
-         [-pfd <string>] [-pfr <relationship>] [-pf ...] -o out.pdf
+```
+cpdf -merge in1.pdf [<range>] in2.pdf [<range>] [<more names/ranges>]
+     [-collate] [-collate-n <n>] [-retain-numbering]
+     [-merge-add-bookmarks [-merge-add-bookmarks-use-titles]]
+     [-remove-duplicate-fonts] [-process-struct-trees] [-subformat <subformat>]
+     -o out.pdf
+```
 
-    cpdf -split in.pdf [-chunk <chunksize>] [-process-struct-trees] [-utf8] -o <format>
+```
+cpdf -portfolio in.pdf -pf <filename>
+     [-pfd <string>] [-pfr <relationship>] [-pf ...] -o out.pdf
+```
 
-    cpdf -split-bookmarks <level> in.pdf [-utf8] [-process-struct-trees] -o <format>
+```
+cpdf -split in.pdf [-chunk <chunksize>] [-process-struct-trees] [-utf8] -o <format>
+```
 
-    cpdf -split-max <file size> in.pdf [-utf8] [-process-struct-trees] -o <format>
+```
+cpdf -split-bookmarks <level> in.pdf [-utf8] [-process-struct-trees] -o <format>
+```
 
-    cpdf -spray in.pdf [-utf8] [-process-struct-trees] -o a.pdf [-o b.pdf [-o ...]]
+```
+cpdf -split-max <file size> in.pdf [-utf8] [-process-struct-trees] -o <format>
+```
+
+```
+cpdf -spray in.pdf [-utf8] [-process-struct-trees] -o a.pdf [-o b.pdf [-o ...]]
+```
+
+</div>
 
 ## Merging
 

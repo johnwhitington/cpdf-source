@@ -1,11 +1,17 @@
 # Drawing on PDFs
 
-## Summary
+<div class="synopsis" markdown>
 
-    cpdf in.pdf [<range>] [-draw-struct-tree] [-underneath]
-         -draw <draw operations> -o out.pdf
+```
+cpdf in.pdf [<range>] [-draw-struct-tree] [-underneath]
+     -draw <draw operations> -o out.pdf
+```
 
-    cpdf -text-width <text> [-font <font>] [-font-size <fontsize>]
+```
+cpdf -text-width <text> [-font <font>] [-font-size <fontsize>]
+```
+
+</div>
 
 Building and showing paths:
 

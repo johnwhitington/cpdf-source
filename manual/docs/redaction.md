@@ -1,65 +1,81 @@
 # Redaction
 
-    cpdf -redact
-         [-redact-structure remove,all] [-redact-bookmarks remove,page]
-         [-redact-links remove,page] in.pdf [<range>] -o out.pdf
+<div class="synopsis" markdown>
 
-    cpdf -redact-shape <rectangle> [application options]
-         in.pdf [<range>] -o out.pdf
+```
+cpdf -redact
+     [-redact-structure remove,all] [-redact-bookmarks remove,page]
+     [-redact-links remove,page] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -redact-apply [application options] in.pdf [<range>] -o out.pdf
-    cpdf -redact-apply-type <type> [application options] in.pdf [<range>] -o out.pdf
+```
+cpdf -redact-shape <rectangle> [application options]
+     in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -annotate <rectangle> [annotation options] in.pdf -o out.pdf
+```
+cpdf -redact-apply [application options] in.pdf [<range>] -o out.pdf
+cpdf -redact-apply-type <type> [application options] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -remove-search-index in.pdf -o out.pdf
-    cpdf -remove-marked-content in.pdf [<range>] -o out.pdf
-    cpdf -remove-acroform in.pdf -o out.pdf
-    cpdf -remove-struct-tree in.pdf -o out.pdf
-    cpdf -ocg-remove in.pdf -o out.pdf
+```
+cpdf -annotate <rectangle> [annotation options] in.pdf -o out.pdf
+```
 
-    Document Sanitization:
+```
+cpdf -remove-search-index in.pdf -o out.pdf
+cpdf -remove-marked-content in.pdf [<range>] -o out.pdf
+cpdf -remove-acroform in.pdf -o out.pdf
+cpdf -remove-struct-tree in.pdf -o out.pdf
+cpdf -ocg-remove in.pdf -o out.pdf
+```
 
-    cpdf -sanitize in.pdf -o out.pdf
+**Document sanitization:**
 
-    Redaction application options:
+```
+cpdf -sanitize in.pdf -o out.pdf
+```
 
-    -color <color> (see Text and Stamps for color specifications)
-    -opacity <n> (see Text and Stamps)
-    -linewidth <n> (see Text and Stamps)
-    -underneath (see Text and Stamps)
-    -outline (see Text and Stamps)
-    -jbig2dec <path> when chopping images only
-    -jbig2enc <path> when chopping images only
-    -im <path> when chopping images only
-    -redact-no-show
-    -redact-text [remove|leave],[touches|encloses|covers<n>]
-    -redact-images [remove|chop|leave],[touches|encloses|covers<n>]
-    -redact-inline-images [remove|leave],[touches|encloses| covers<n>]
-    -redact-vectors [remove|leave],[touches|encloses|covers<n>]
-    -redact-annotations [remove|leave],[touches|encloses|covers<n>]
-    -redact-bookmarks [remove|leave],[page|touches]
-    -redact-links [remove|leave],[page|touches]
-    -redact-structure [remove|leave],[all|innermost|containing]
-    -redact-apply-appearance
-    -redact-invert
-    -redact-sanitize
+**Redaction application options:**
 
-    Redaction annotation creation options:
+- `-color <color>` — See [Text and Stamps](text-and-stamps.md) for color specifications
+- `-opacity <n>` — See [Text and Stamps](text-and-stamps.md)
+- `-linewidth <n>` — See [Text and Stamps](text-and-stamps.md)
+- `-underneath` — See [Text and Stamps](text-and-stamps.md)
+- `-outline` — See [Text and Stamps](text-and-stamps.md)
+- `-jbig2dec <path>` — When chopping images only
+- `-jbig2enc <path>` — When chopping images only
+- `-im <path>` — When chopping images only
+- `-redact-no-show`
+- `-redact-text [remove|leave],[touches|encloses|covers<n>]`
+- `-redact-images [remove|chop|leave],[touches|encloses|covers<n>]`
+- `-redact-inline-images [remove|leave],[touches|encloses|covers<n>]`
+- `-redact-vectors [remove|leave],[touches|encloses|covers<n>]`
+- `-redact-annotations [remove|leave],[touches|encloses|covers<n>]`
+- `-redact-bookmarks [remove|leave],[page|touches]`
+- `-redact-links [remove|leave],[page|touches]`
+- `-redact-structure [remove|leave],[all|innermost|containing]`
+- `-redact-apply-appearance`
+- `-redact-invert`
+- `-redact-sanitize`
 
-    -redact-color <color> (see Text and Stamps for color specifications)
-    -redact-outline-color <color> (see Text and Stamps)
-    -redact-text-color <color> (see Text and Stamps)
-    -redact-opacity Opacity for redaction fill and outline (see below for text opacity)
-    -redact-overlay <text>
-    -redact-repeat
-    -redact-auto-size
-    -font <font>
-    -font-size <n>
-    -opacity <n>
-    -line-spacing <n>
-    -outline
-    -linewidth <n>
+**Redaction annotation creation options:**
+
+- `-redact-color <color>` — See [Text and Stamps](text-and-stamps.md) for color specifications
+- `-redact-outline-color <color>` — See [Text and Stamps](text-and-stamps.md)
+- `-redact-text-color <color>` — See [Text and Stamps](text-and-stamps.md)
+- `-redact-opacity` — Opacity for redaction fill and outline (see below for text opacity)
+- `-redact-overlay <text>`
+- `-redact-repeat`
+- `-redact-auto-size`
+- `-font <font>`
+- `-font-size <n>`
+- `-opacity <n>`
+- `-line-spacing <n>`
+- `-outline`
+- `-linewidth <n>`
+
+</div>
 
 Redaction removes content from a PDF, erasing it entirely rather than
 merely covering it up.

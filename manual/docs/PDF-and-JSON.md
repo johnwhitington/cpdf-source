@@ -1,13 +1,21 @@
 # PDF and JSON
 
-    cpdf in.pdf -output-json -o out.json
-         [-output-json-parse-content-streams]
-         [-output-json-no-stream-data]
-         [-output-json-decompress-streams]
-         [-output-json-clean-strings]
-         [-utf8]
+<div class="synopsis" markdown>
 
-    cpdf -j in.json -o out.pdf
+```
+cpdf in.pdf -output-json -o out.json
+     [-output-json-parse-content-streams]
+     [-output-json-no-stream-data]
+     [-output-json-decompress-streams]
+     [-output-json-clean-strings]
+     [-utf8]
+```
+
+```
+cpdf -j in.json -o out.pdf
+```
+
+</div>
 
 In addition to reading and writing PDF files in the original Adobe format, Cpdf
 can read and write them in its own CPDFJSON format, for somewhat easier

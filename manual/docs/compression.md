@@ -1,17 +1,29 @@
 # Compression
 
-    cpdf -decompress [-just-content] [-jbig2dec <path>] in.pdf -o out.pdf
+<div class="synopsis" markdown>
 
-    cpdf -compress in.pdf -o out.pdf
+```
+cpdf -decompress [-just-content] [-jbig2dec <path>] in.pdf -o out.pdf
+```
 
-    cpdf -squeeze in.pdf [-squeeze-log-to <filename>]  
-         [-squeeze-no-recompress] [-squeeze-no-pagedata] -o out.pdf
+```
+cpdf -compress in.pdf -o out.pdf
+```
 
-    cpdf -remove-article-threads in.pdf -o out.pdf 
-    cpdf -remove-page-piece in.pdf -o out.pdf  
-    cpdf -remove-web-capture in.pdf -o out.pdf  
-    cpdf -remove-procsets in.pdf -o out.pdf  
-    cpdf -remove-output-intents in.pdf -o out.pdf
+```
+cpdf -squeeze in.pdf [-squeeze-log-to <filename>]
+     [-squeeze-no-recompress] [-squeeze-no-pagedata] -o out.pdf
+```
+
+```
+cpdf -remove-article-threads in.pdf -o out.pdf
+cpdf -remove-page-piece in.pdf -o out.pdf
+cpdf -remove-web-capture in.pdf -o out.pdf
+cpdf -remove-procsets in.pdf -o out.pdf
+cpdf -remove-output-intents in.pdf -o out.pdf
+```
+
+</div>
 
 Cpdf provides facilities for decompressing and compressing PDF streams,
 and for losslessly reprocessing the whole file to 'squeeze' it. For

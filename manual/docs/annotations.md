@@ -1,18 +1,34 @@
 # Annotations
 
-    cpdf -list-annotations in.pdf [<range>]
+<div class="synopsis" markdown>
 
-    cpdf -list-annotations-json in.pdf [<range>] [-annot-type <subtypes>] [-annot-no-type <subtypes>]
+```
+cpdf -list-annotations in.pdf [<range>]
+```
 
-    cpdf -set-annotations <filename> [-underneath] in.pdf [<range>] -o out.pdf
+```
+cpdf -list-annotations-json in.pdf [<range>] [-annot-type <subtypes>] [-annot-no-type <subtypes>]
+```
 
-    cpdf -copy-annotations from.pdf to.pdf [<range>] -o out.pdf
+```
+cpdf -set-annotations <filename> [-underneath] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -remove-annotations in.pdf [<range>]
-         [-annot-type <subtypes> | -annot-no-type <subtypes>] -o out.pdf
+```
+cpdf -copy-annotations from.pdf to.pdf [<range>] -o out.pdf
+```
 
-    cpdf -flatten-annotations in.pdf [<range>]
-         [-annot-type <subtypes> | -annot-no-type <subtypes>] -o out.pdf
+```
+cpdf -remove-annotations in.pdf [<range>]
+     [-annot-type <subtypes> | -annot-no-type <subtypes>] -o out.pdf
+```
+
+```
+cpdf -flatten-annotations in.pdf [<range>]
+     [-annot-type <subtypes> | -annot-no-type <subtypes>] -o out.pdf
+```
+
+</div>
 
 ## Listing Annotations
 

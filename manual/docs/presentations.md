@@ -1,9 +1,15 @@
 # Presentations
 
-    cpdf -presentation in.pdf [<range>] -o out.pdf  
-                       [-trans <transition-name>] [-duration <float>]  
-                       [-vertical] [-outward] [-direction <int>]  
-                       [-effect-duration <float>]  
+<div class="synopsis" markdown>
+
+```
+cpdf -presentation in.pdf [<range>] -o out.pdf
+                   [-trans <transition-name>] [-duration <float>]
+                   [-vertical] [-outward] [-direction <int>]
+                   [-effect-duration <float>]
+```
+
+</div>
 
 The PDF file format, starting at Version 1.1, provides for simple
 slide-show presentations in the manner of Microsoft Powerpoint. These

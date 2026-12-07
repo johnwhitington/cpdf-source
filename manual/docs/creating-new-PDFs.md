@@ -1,27 +1,43 @@
 # Creating New PDFs
 
-    cpdf -create-pdf [-create-pdf-pages <n>]
-         [-create-pdf-papersize <paper size>] -o out.pdf
+<div class="synopsis" markdown>
 
-    cpdf -typeset <text file> [-create-pdf-papersize <size>]
-         [-font <font>] [-font-size <size>] [-color <color>] [-margin <n>]
-         [-opacity <n>] [-line-spacing <n>] [-outline] [-linewidth <n>]
-         [-subformat <subformat>] [-title <string>] -o out.pdf
+```
+cpdf -create-pdf [-create-pdf-pages <n>]
+     [-create-pdf-papersize <paper size>] -o out.pdf
+```
 
-    cpdf [-subformat <subformat>] [-title <string>] -jpeg <filename>
-         -o out.pdf
+```
+cpdf -typeset <text file> [-create-pdf-papersize <size>]
+     [-font <font>] [-font-size <size>] [-color <color>] [-margin <n>]
+     [-opacity <n>] [-line-spacing <n>] [-outline] [-linewidth <n>]
+     [-subformat <subformat>] [-title <string>] -o out.pdf
+```
 
-    cpdf [-subformat <subformat>] [-title <string>] -png <filename>
-         -o out.pdf
+```
+cpdf [-subformat <subformat>] [-title <string>] -jpeg <filename>
+     -o out.pdf
+```
 
-    cpdf [-subformat <subformat>] [-title <string>] -jpeg2000 <filename>
-         -o out.pdf
+```
+cpdf [-subformat <subformat>] [-title <string>] -png <filename>
+     -o out.pdf
+```
 
-    cpdf [-subformat <subformat>] [-title <string>]
-         [-jbig2-global <filename>] -jbig2 <filename>
-         [-jbig2-global | -jbig2-global-clear]
-         [-jbig2 <filename>] ...
-          -o out.pdf
+```
+cpdf [-subformat <subformat>] [-title <string>] -jpeg2000 <filename>
+     -o out.pdf
+```
+
+```
+cpdf [-subformat <subformat>] [-title <string>]
+     [-jbig2-global <filename>] -jbig2 <filename>
+     [-jbig2-global | -jbig2-global-clear]
+     [-jbig2 <filename>] ...
+      -o out.pdf
+```
+
+</div>
 
 ## A new blank PDF
 

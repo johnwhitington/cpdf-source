@@ -1,18 +1,36 @@
 # Optional Content Groups
 
-    cpdf -ocg-list in.pdf
+<div class="synopsis" markdown>
 
-    cpdf -ocg-list-json in.pdf
+```
+cpdf -ocg-list in.pdf
+```
 
-    cpdf -ocg-replace in.json in.pdf -o out.pdf
+```
+cpdf -ocg-list-json in.pdf
+```
 
-    cpdf -ocg-rename -ocg-rename-from <a> -ocg-rename-to <b> in.pdf -o out.pdf
+```
+cpdf -ocg-replace in.json in.pdf -o out.pdf
+```
 
-    cpdf -ocg-remove in.pdf -o out.pdf
+```
+cpdf -ocg-rename -ocg-rename-from <a> -ocg-rename-to <b> in.pdf -o out.pdf
+```
 
-    cpdf -ocg-coalesce-on-name in.pdf -o out.pdf
+```
+cpdf -ocg-remove in.pdf -o out.pdf
+```
 
-    cpdf -ocg-order-all in.pdf -o out.pdf
+```
+cpdf -ocg-coalesce-on-name in.pdf -o out.pdf
+```
+
+```
+cpdf -ocg-order-all in.pdf -o out.pdf
+```
+
+</div>
 
 In a PDF file, optional content groups are used to group graphical
 elements together, so they may appear or not, depending on the

@@ -1,18 +1,46 @@
 # Basic Usage
 
-    -help / --help          -summary                 -version
-    -o                      -i                       -idir <directory>
-    -idir-only-pdfs         -range                   -recrypt                
-    -decrypt-force          -stdout                  -stdin
-    -stdin-user <password>  -stdin-owner <password>  -producer <text>        
-    -creator <text>         -keep-version            -change-id
-    -l                      -cpdflin <filename>      -keep-l
-    -no-preserve-objstm     -create-objstm           -args <filename>
-    -args-json <filename>   -utf8                    -stripped
-    -raw                    -gs                      -gs-malformed
-    -gs-malformed-force     -gs-quiet                -error-on-malformed
-    -progress               -revision                -revisions
-    -update
+<div class="synopsis options" markdown>
+
+- `-help / --help`
+- `-summary`
+- `-version`
+- `-o`
+- `-i`
+- `-idir <directory>`
+- `-idir-only-pdfs`
+- `-range`
+- `-recrypt`
+- `-decrypt-force`
+- `-stdout`
+- `-stdin`
+- `-stdin-user <password>`
+- `-stdin-owner <password>`
+- `-producer <text>`
+- `-creator <text>`
+- `-keep-version`
+- `-change-id`
+- `-l`
+- `-cpdflin <filename>`
+- `-keep-l`
+- `-no-preserve-objstm`
+- `-create-objstm`
+- `-args <filename>`
+- `-args-json <filename>`
+- `-utf8`
+- `-stripped`
+- `-raw`
+- `-gs`
+- `-gs-malformed`
+- `-gs-malformed-force`
+- `-gs-quiet`
+- `-error-on-malformed`
+- `-progress`
+- `-revision`
+- `-revisions`
+- `-update`
+
+</div>
 
 ## Documentation
 

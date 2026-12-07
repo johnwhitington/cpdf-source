@@ -1,9 +1,17 @@
 # Encryption and Decryption
 
-    cpdf -encrypt <method> [-pw=]<owner> [-pw=]<user>  
-         [-no-encrypt-metadata] <permissions> in.pdf -o out.pdf
+<div class="synopsis" markdown>
 
-    cpdf -decrypt [-decrypt-force] in.pdf owner=<owner password> -o out.pdf
+```
+cpdf -encrypt <method> [-pw=]<owner> [-pw=]<user>
+     [-no-encrypt-metadata] <permissions> in.pdf -o out.pdf
+```
+
+```
+cpdf -decrypt [-decrypt-force] in.pdf owner=<owner password> -o out.pdf
+```
+
+</div>
 
 ## Introduction
 

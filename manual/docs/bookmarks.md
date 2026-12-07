@@ -1,21 +1,39 @@
 # Bookmarks
 
-    cpdf -list-bookmarks [-utf8] in.pdf
+<div class="synopsis" markdown>
 
-    cpdf -list-bookmarks-json [-preserve-actions] in.pdf
+```
+cpdf -list-bookmarks [-utf8] in.pdf
+```
 
-    cpdf -remove-bookmarks in.pdf -o out.pdf
+```
+cpdf -list-bookmarks-json [-preserve-actions] in.pdf
+```
 
-    cpdf -add-bookmarks <bookmark file> in.pdf -o out.pdf
+```
+cpdf -remove-bookmarks in.pdf -o out.pdf
+```
 
-    cpdf -add-bookmarks-json <bookmark file> in.pdf -o out.pdf
+```
+cpdf -add-bookmarks <bookmark file> in.pdf -o out.pdf
+```
 
-    cpdf -bookmarks-open-to-level <n> in.pdf -o out.pdf
+```
+cpdf -add-bookmarks-json <bookmark file> in.pdf -o out.pdf
+```
 
-    cpdf -table-of-contents [-toc-title <title>] [-toc-no-bookmark] [-toc-dot-leaders]  
-         [-font <font>] [-font-size <size>] [-embed-std14 /path/to/fonts]  
-         [-process-struct-trees] [-subformat <subformat>]  
-         in.pdf -o out.pdf
+```
+cpdf -bookmarks-open-to-level <n> in.pdf -o out.pdf
+```
+
+```
+cpdf -table-of-contents [-toc-title <title>] [-toc-no-bookmark] [-toc-dot-leaders]
+     [-font <font>] [-font-size <size>] [-embed-std14 /path/to/fonts]
+     [-process-struct-trees] [-subformat <subformat>]
+     in.pdf -o out.pdf
+```
+
+</div>
 
 PDF bookmarks (properly called the *document outline*) represent a tree
 of references to parts of the file, typically displayed at the side of

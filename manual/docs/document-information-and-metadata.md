@@ -1,52 +1,85 @@
 # Document Information and Metadata
 
-    cpdf -info[-json] [-utf8] [-in | -cm | -mm] in.pdf
+<div class="synopsis" markdown>
 
-    cpdf -page-info[-json] [-in | -cm | -mm] in.pdf [<range>]
+```
+cpdf -info[-json] [-utf8] [-in | -cm | -mm] in.pdf
+```
 
-    cpdf -pages in.pdf
+```
+cpdf -page-info[-json] [-in | -cm | -mm] in.pdf [<range>]
+```
 
-    cpdf -sig-info [-json] in.pdf
+```
+cpdf -pages in.pdf
+```
 
-    cpdf -set-title <title of document>
-         [-also-set-xmp] [-just-set-xmp] in.pdf -o out.pdf
-    (Also -set-author etc.)
+```
+cpdf -sig-info [-json] in.pdf
+```
 
-    cpdf -set-page-layout <layout> in.pdf -o out.pdf
+```
+cpdf -set-title <title of document>
+     [-also-set-xmp] [-just-set-xmp] in.pdf -o out.pdf
+```
 
-    cpdf -set-page-mode <mode> in.pdf -o out.pdf
-    cpdf -set-non-full-screen-page-mode <mode> in.pdf -o out.pdf
+(Also `-set-author` etc.)
 
-    cpdf -hide-toolbar <true | false> in.pdf -o out.pdf
-         -hide-menubar
-         -hide-window-ui
-         -fit-window
-         -center-window
-         -display-doc-title
+```
+cpdf -set-page-layout <layout> in.pdf -o out.pdf
+```
 
-    cpdf -open-at-page <page number> in.pdf -o out.pdf
-    cpdf -open-at-page-fit <page number> in.pdf -o out.pdf
-    cpdf -open-at-page-custom <destination> in.pdf -o out.pdf
+```
+cpdf -set-page-mode <mode> in.pdf -o out.pdf
+cpdf -set-non-full-screen-page-mode <mode> in.pdf -o out.pdf
+```
 
-    cpdf -set-language <language> in.pdf -o out.pdf
+```
+cpdf -hide-toolbar <true | false> in.pdf -o out.pdf
+     -hide-menubar
+     -hide-window-ui
+     -fit-window
+     -center-window
+     -display-doc-title
+```
 
-    cpdf -set-metadata <metadata-file> in.pdf -o out.pdf
-    cpdf -remove-metadata in.pdf -o out.pdf
-    cpdf -remove-all-metadata in.pdf -o out.pdf
-    cpdf -print-metadata in.pdf
-    cpdf -extract-all-metadata in.pdf -o <directory>
-    cpdf -create-metadata in.pdf -o out.pdf
-    cpdf -set-metadata-date <date> in.pdf -o out.pdf
+```
+cpdf -open-at-page <page number> in.pdf -o out.pdf
+cpdf -open-at-page-fit <page number> in.pdf -o out.pdf
+cpdf -open-at-page-custom <destination> in.pdf -o out.pdf
+```
 
-    cpdf -add-page-labels in.pdf [<range>] -o out.pdf
-         [-label-style <style>] [-label-prefix <string>]
-         [-label-startval <integer>] [-labels-progress]
-    cpdf -add-page-labels-json in.json in.pdf -o out.pdf
+```
+cpdf -set-language <language> in.pdf -o out.pdf
+```
 
-    cpdf -remove-page-labels in.pdf -o out.pdf
-    cpdf -print-page-labels[-json] in.pdf
+```
+cpdf -set-metadata <metadata-file> in.pdf -o out.pdf
+cpdf -remove-metadata in.pdf -o out.pdf
+cpdf -remove-all-metadata in.pdf -o out.pdf
+cpdf -print-metadata in.pdf
+cpdf -extract-all-metadata in.pdf -o <directory>
+cpdf -create-metadata in.pdf -o out.pdf
+cpdf -set-metadata-date <date> in.pdf -o out.pdf
+```
 
-    cpdf -composition[-json] in.pdf
+```
+cpdf -add-page-labels in.pdf [<range>] -o out.pdf
+     [-label-style <style>] [-label-prefix <string>]
+     [-label-startval <integer>] [-labels-progress]
+cpdf -add-page-labels-json in.json in.pdf -o out.pdf
+```
+
+```
+cpdf -remove-page-labels in.pdf -o out.pdf
+cpdf -print-page-labels[-json] in.pdf
+```
+
+```
+cpdf -composition[-json] in.pdf
+```
+
+</div>
 
 ## Reading Document Information
 

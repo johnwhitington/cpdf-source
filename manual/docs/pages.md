@@ -1,50 +1,91 @@
 # Pages
 
+<div class="synopsis" markdown>
 
-    cpdf -scale-page "<scale x> <scale y>" [-fast] [<position>]  
-         in.pdf [<range>] -o out.pdf
+```
+cpdf -scale-page "<scale x> <scale y>" [-fast] [<position>]
+     in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -scale-to-fit "<x size> <y size>" [-fast] [-prerotate] [<position>]  
-         [-scale-to-fit-scale <scale>]  
-         [-scale-to-fit-rotate-clockwise] [-scale-to-fit-rotate-anticlockwise]  
-         in.pdf [<range>] -o out.pdf
+```
+cpdf -scale-to-fit "<x size> <y size>" [-fast] [-prerotate] [<position>]
+     [-scale-to-fit-scale <scale>]
+     [-scale-to-fit-rotate-clockwise] [-scale-to-fit-rotate-anticlockwise]
+     in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -stretch "<x size> <y size>" [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -stretch "<x size> <y size>" [-fast] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -center-to-fit "<x size> <y size>" [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -center-to-fit "<x size> <y size>" [-fast] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -scale-contents <scale> [<position>] [-fast]  
-         in.pdf [<range>] -o out.pdf
+```
+cpdf -scale-contents <scale> [<position>] [-fast]
+     in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -shift "<shift x> <shift y>" [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -shift "<shift x> <shift y>" [-fast] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -shift-boxes "<shift x> <shift y>" in.pdf [<range>] -o out.pdf
+```
+cpdf -shift-boxes "<shift x> <shift y>" in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -rotate <angle> in.pdf [<range>] -o out.pdf
+```
+cpdf -rotate <angle> in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -rotateby <angle> in.pdf [<range>] -o out.pdf
+```
+cpdf -rotateby <angle> in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -upright [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -upright [-fast] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -rotate-contents <angle> [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -rotate-contents <angle> [-fast] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -hflip [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -hflip [-fast] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -vflip [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -vflip [-fast] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -[media|crop|art|trim|bleed]box <boxspec> in.pdf [<range>] -o out.pdf
+```
+cpdf -[media|crop|art|trim|bleed]box <boxspec> in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -remove-[crop|art|trim|bleed]box in.pdf [<range>] -o out.pdf
+```
+cpdf -remove-[crop|art|trim|bleed]box in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -frombox <boxname> -tobox <boxname> [-mediabox-if-missing]  
-         in.pdf [<range>] -o out.pdf
+```
+cpdf -frombox <boxname> -tobox <boxname> [-mediabox-if-missing]
+     in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -hard-box <boxname> [-fast] in.pdf [<range>]  
-         [-mediabox-if-missing] -o out.pdf
+```
+cpdf -hard-box <boxname> [-fast] in.pdf [<range>]
+     [-mediabox-if-missing] -o out.pdf
+```
 
-    cpdf -show-boxes [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -show-boxes [-fast] in.pdf [<range>] -o out.pdf
+```
 
-    cpdf -trim-marks [-fast] in.pdf [<range>] -o out.pdf
+```
+cpdf -trim-marks [-fast] in.pdf [<range>] -o out.pdf
+```
+
+</div>
 
 ## Page Sizes
 

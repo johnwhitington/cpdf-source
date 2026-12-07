@@ -1,6 +1,11 @@
 site_name: Cpdf
 markdown_extensions:
   - attr_list
+  - md_in_html
+extra_css:
+  - css/synopsis.css
+extra_javascript:
+  - js/synopsis.js
 theme:
   name: readthedocs
   highlightjs: false

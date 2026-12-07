@@ -1,0 +1,62 @@
+/* Command summaries at the top of each chapter */
+
+.synopsis {
+  background: #f5f8fb;
+  border: 1px solid #d9e2ec;
+  border-left: 4px solid #2980b9;
+  border-radius: 3px;
+  padding: 14px 18px 4px 18px;
+  margin: 0 0 28px 0;
+}
+
+.synopsis pre {
+  background: transparent;
+  border: none;
+  margin: 0 0 12px 0;
+  padding: 0;
+  overflow-x: auto;
+}
+
+.synopsis pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #2c3e50;
+  white-space: pre;
+}
+
+.synopsis p,
+.synopsis ul {
+  margin-bottom: 12px;
+}
+
+.synopsis ul li {
+  margin-left: 0;
+}
+
+.synopsis li code {
+  color: #2c3e50;
+}
+
+/* Basic Usage: a flowing grid of options rather than columns of spaces */
+.synopsis.options ul {
+  list-style: none;
+  margin: 0 0 10px 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 6px 14px;
+}
+
+.synopsis.options ul li {
+  list-style: none;
+  margin: 0;
+}
+
+/* Token colours, applied by js/synopsis.js */
+.synopsis .syn-cmd { color: #2c3e50; font-weight: bold; }
+.synopsis .syn-opt { color: #1f6fa8; }
+.synopsis .syn-arg { color: #a0522d; font-style: italic; }
+.synopsis .syn-meta { color: #8a96a3; }
