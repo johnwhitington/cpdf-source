@@ -210,7 +210,7 @@ let missing_fonts_return pdf range =
 let print_font_table pdf fontname pagenumber =
   let font =
     match font_from_name pdf fontname pagenumber with
-    | Pdf.Null -> failwith (Printf.sprintf "print_font_table: font %s not found" fontname)
+    | Pdf.Null -> raise (HardError (Printf.sprintf "print_font_table: font %s not found" fontname))
     | f -> f
   in
     let pdftextfont = Pdftext.read_font pdf font in
@@ -260,7 +260,7 @@ let print_font_table pdf fontname pagenumber =
 let extract_fontfile pagenumber fontname filename pdf =
   let font =
     match font_from_name pdf fontname pagenumber with
-    | Pdf.Null -> failwith (Printf.sprintf "extract_fontfile: font %s not found" fontname)
+    | Pdf.Null -> raise (HardError (Printf.sprintf "extract_fontfile: font %s not found" fontname))
     | f -> f
   in
   match Pdftext.read_font pdf font with
@@ -278,11 +278,11 @@ let extract_fontfile pagenumber fontname filename pdf =
                  let fh = open_out_bin filename in
                    for x = 0 to bytes_size bytes - 1 do output_byte fh (bget bytes x) done;
                    close_out fh
-            | _ -> failwith "extract_fontfile"
+            | _ -> raise (HardError "extract_fontfile: could not read font file")
             end
-        | _ -> failwith "extract_fontfile"
+        | _ -> raise (HardError "extract_fontfile: could not read font file")
       end
-  | _ -> failwith "unsupported or unfound font"
+  | _ -> raise (HardError "extract_fontfile: unsupported or unfound font")
 
 (* Remove Embedded fonts. This is done by removing the Font Descriptor. *)
 let remove_fontdescriptor pdf = function
