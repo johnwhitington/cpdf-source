@@ -1750,9 +1750,11 @@ let redact_jpeg pdf ~path_to_convert (minx, miny, maxx, maxy) ~color s dict refe
     begin match s with Pdf.Stream {contents = _, Pdf.Got d} -> Pdfio.bytes_to_output_channel fh d | _ -> () end;
     close_out fh;
     let retcode =
-      let command = 
+      (* Remove all metadata except any ICC profile: EXIF (which may contain a
+         thumbnail of the unredacted image), XMP, IPTC, and comments. *)
+      let command =
         Filename.quote_command path_to_convert
-          ([out; "-stroke"; "none"; "-fill"; magick_color color; "-draw"; (Printf.sprintf "rectangle %f,%f %f,%f" minx (float_of_int h -. miny) maxx (float_of_int h -. maxy))] @ (if components = 3 then ["-define"; "colorspace:auto-grayscale=false"; "-type"; "truecolor"] else []) @ [out2])
+          ([out; "+profile"; "!icc,*"; "+set"; "comment"; "-stroke"; "none"; "-fill"; magick_color color; "-draw"; (Printf.sprintf "rectangle %f,%f %f,%f" minx (float_of_int h -. miny) maxx (float_of_int h -. maxy))] @ (if components = 3 then ["-define"; "colorspace:auto-grayscale=false"; "-type"; "truecolor"] else []) @ [out2])
       in
         image_command command
     in
