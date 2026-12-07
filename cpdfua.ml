@@ -1548,8 +1548,20 @@ let all_tounicodes pdf =
       pdf;
       (setify !tus)
 
+(* True if any ToUnicode value contains the BMP non-surrogate codepoint [n].
+   We scan the UTF-16BE code units directly rather than decoding, so that
+   malformed values (e.g lone surrogates, which arise from Tesseract's
+   <0000> <FFFF> <0000> bfrange) do not cause an error. Since [n] is not a
+   surrogate, it can occur as a code unit only if it occurs as a codepoint. *)
 let check_unicode tu n =
-  mem n (flatten (map (fun x -> Pdftext.codepoints_of_utf16be (snd x)) tu))
+  let has_unit s =
+    let rec loop i =
+      i + 1 < String.length s &&
+      ((Char.code s.[i] lsl 8) lor Char.code s.[i + 1] = n || loop (i + 2))
+    in
+      loop 0
+  in
+    List.exists (fun (_, s) -> has_unit s) tu
 
 (* One or more Unicode values specified in the ToUnicode CMap are zero (0). *)
 let matterhorn_31_028 _ _ pdf =
