@@ -3544,6 +3544,15 @@ let mend_pdf_file_with_ghostscript filename =
 
 exception StdInBytes of bytes
 
+(* The string raised by Pdfread when the requested revision is not in the file. *)
+let bad_revision_string = "Requested revision does not exist."
+
+let bad_revision ?revision name =
+  Cpdferror.error
+    (match revision with
+     | Some r when r > 0 -> Printf.sprintf "Requested revision %i does not exist in %s" r name
+     | _ -> Printf.sprintf "Requested revision does not exist in %s" name)
+
 let pdf_of_stdin ?revision user_pw owner_pw =
   let rbytes = ref (mkbytes 0) in
   try 
@@ -3560,7 +3569,8 @@ let pdf_of_stdin ?revision user_pw owner_pw =
             let i = Pdfio.input_of_bytes thebytes in
               pdfread_pdf_of_input ?revision user_pw owner_pw i
    with
-     _ -> raise (StdInBytes !rbytes)
+   | Pdf.PDFError s when s = bad_revision_string -> bad_revision ?revision "standard input"
+   | _ -> raise (StdInBytes !rbytes)
 
 let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) op read_lazy =
   let failout () =
@@ -3597,6 +3607,7 @@ let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) op read_
         with
         | Cpdferror.SoftError _ as e -> raise e (* Bad owner or user password *)
         | Pdfread.Revisions n -> raise (Pdfread.Revisions n)
+        | Pdf.PDFError s when s = bad_revision_string -> bad_revision ?revision inname
         | _ ->
             if args.gs_malformed then
               begin
@@ -3704,6 +3715,7 @@ let rec get_pdf_from_input_kind ?(read_lazy=false) ?(decrypt=true) ?(fail=false)
                 pdfread_pdf_of_file ?revision (optstring u) (optstring o) s
             with
             | Cpdferror.SoftError _ as e -> raise e (* Bad owner or user password *)
+            | Pdf.PDFError e when e = bad_revision_string -> bad_revision ?revision s
             | e ->
                 Printf.printf "%s\n" (Printexc.to_string e);
                 if args.gs_malformed then
@@ -4385,9 +4397,13 @@ let rec go () =
   | Info ->
       let pdf, inname, input =
         match args.inputs with
-        | (InFile inname, _, u, o, _, _) as input::_ ->
-            pdfread_pdf_of_channel_lazy (optstring u) (optstring o) (open_in_bin inname), inname, input
-        | (StdIn, _, u, o, _, _) as input::_ -> pdf_of_stdin u o, "", input
+        | (InFile inname, _, u, o, _, revision) as input::_ ->
+            let pdf =
+              try pdfread_pdf_of_channel_lazy ?revision (optstring u) (optstring o) (open_in_bin inname) with
+                Pdf.PDFError s when s = bad_revision_string -> bad_revision ?revision inname
+            in
+              pdf, inname, input
+        | (StdIn, _, u, o, _, revision) as input::_ -> pdf_of_stdin ?revision u o, "", input
         | (AlreadyInMemory (pdf, _), _, _, _, _, _) as input::_ -> pdf, "", input
         | _ -> raise (Arg.Bad "cpdf: No input specified.\n")
       in
