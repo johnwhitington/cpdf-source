@@ -508,7 +508,11 @@ let collecting_cmaps = ref false
 let collected_cmaps = ref []
 
 let parse ~subset data encoding =
-  let mk_b byte_offset = bitbytes_of_input (let i = input_of_bytes data in i.seek_in byte_offset; i) in
+  let mk_b byte_offset =
+    if byte_offset < 0 || byte_offset > bytes_size data then
+      raise (Pdf.PDFError "Bad table offset in TrueType font");
+    bitbytes_of_input (let i = input_of_bytes data in i.seek_in byte_offset; i)
+  in
   let b = mk_b 0 in
   let major, minor = read_fixed b in
   let numTables = read_ushort b in

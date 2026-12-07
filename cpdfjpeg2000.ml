@@ -31,6 +31,7 @@ let jpeg2000_dimensions_inner bs =
           raise (Answer (i32toi w, i32toi h))
         end;
       (* Read words starting at each byte until we find ihdr. *)
+      if i.pos_in () >= i.in_channel_length then raise Exit;
       i.seek_in (i.pos_in () - 3)
     done
 
