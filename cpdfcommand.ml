@@ -4826,13 +4826,15 @@ let rec go () =
         soft_error "Cannot recrypt with copy id: an id is part of encryption information";
       begin match args.inputs with
       | [(k, _, u, o, _, _) as input] ->
-          let pdf =
-            Cpdfmetadata.copy_id
-              args.keepversion
-              (pdfread_pdf_of_file (optstring u) (optstring o) getfrom)
-              (get_pdf_from_input_kind input args.op k)
-          in
-            write_pdf false pdf
+          let copyfrom = pdfread_pdf_of_file (optstring u) (optstring o) getfrom in
+          let pdf = get_pdf_from_input_kind input args.op k in
+            begin match Pdf.lookup_direct copyfrom "/ID" copyfrom.Pdf.trailerdict with
+            | None ->
+                Pdfe.log "Warning: Source PDF file has no /ID entry to copy from\n";
+                write_pdf false pdf
+            | Some _ ->
+                write_pdf false (Cpdfmetadata.copy_id args.keepversion copyfrom pdf)
+            end
       | _ -> error "copy-id: No input file specified"
       end
   | ThinLines w ->

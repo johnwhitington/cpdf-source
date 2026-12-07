@@ -864,9 +864,7 @@ let set_metadata_date pdf date =
 (* Copy an /ID from one file to another *)
 let copy_id keepversion copyfrom copyto =
   match Pdf.lookup_direct copyfrom "/ID" copyfrom.Pdf.trailerdict with
-  | None ->
-      Pdfe.log "Warning: Source PDF file has no /ID entry to copy from";
-      copyto
+  | None -> copyto
   | Some id ->
       copyto.Pdf.trailerdict <-
         Pdf.add_dict_entry copyto.Pdf.trailerdict "/ID" id;
