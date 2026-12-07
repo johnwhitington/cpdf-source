@@ -986,6 +986,16 @@ let rec chop_image pdf ~helpers objnum ctm (x0, y0, x1, y1, x2, y2, x3, y3) =
       ~color:helpers.color
       ~path:(minx, miny, maxx, maxy)
   &&
+    begin
+      (* Alternate images would still show the unredacted image, so remove them. *)
+      begin match Pdf.lookup_obj pdf objnum with
+      | Pdf.Stream ({contents = (d, s)} as r) when Pdf.lookup_direct pdf "/Alternates" d <> None ->
+          r := (Pdf.remove_dict_entry d "/Alternates", s)
+      | _ -> ()
+      end;
+      true
+    end
+  &&
     match Pdf.lookup_immediate "/Mask" image, Pdf.lookup_immediate "/SMask" image with
     | Some (Pdf.Indirect i), _ | _, Some (Pdf.Indirect i) ->
         chop_image pdf ~helpers i ctm (x0, y0, x1, y1, x2, y2, x3, y3) 
