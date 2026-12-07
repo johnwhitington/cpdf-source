@@ -38,7 +38,7 @@ let remove_all_text_ops ?(only_invisible=false) trm pdf resources content =
       let ops' =
         option_map
           (function op ->
-            if is_textop op && !trm = 3 then None else
+            if is_textop op && (not only_invisible || !trm = 3) then None else
               match op with
               | Pdfops.Op_Tr n -> trm := n; Some op
               | op -> Some op)
@@ -74,7 +74,7 @@ let remove_all_text ?(only_invisible=false) range pdf =
           Cpdfutil.progress_page pagenum;
           let p', pdf' =
             if mem pagenum range
-              then remove_all_text_page !pdf p
+              then remove_all_text_page ~only_invisible !pdf p
               else p, !pdf
           in
             Cpdfutil.progress_endpage ();
