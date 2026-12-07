@@ -185,6 +185,13 @@ rectangle) to be redacted in the given page range. For example:
 
 > Redact rectangle on page 2 of `in.pdf`, writing to `out.pdf`
 
+Here is the result of `cpdf -redact-shape "200 300 200 420" -redact-images chop -outline in.pdf -o out.pdf`,
+which removes the text under the rectangle and overwrites the covered part of
+the image with the redaction color. The `-outline` option draws just the
+outline of the redaction rectangle, so we can see what has been removed:
+
+![redact](manualimages/redact.png){: style="width:500px"}
+
 The rectangle is given as "minx miny width height" as usual. What
 content is removed, and how it is detected and processed is defined by a
 number of options:

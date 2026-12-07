@@ -116,6 +116,8 @@ example:
 
 `cpdf -draft -boxes in.pdf -o out.pdf`
 
+![draft](manualimages/draft.png){: style="width:500px"}
+
 To remove a single image only, specify `-draft-remove-only`, giving the name of
 the image obtained by a call to `-list-images-used` as described in
 [Images](images.md) and giving the appropriate page or page range. For example:

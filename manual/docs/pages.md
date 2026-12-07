@@ -238,6 +238,10 @@ given relative value.
 > Rotate all the page contents in the input file by ninety degrees
 clockwise. Does not change the page dimensions.
 
+Any angle may be used. For example, `cpdf -rotate-contents 30 in.pdf -o out.pdf`:
+
+![rotate-contents](manualimages/rotatecontents.png){: style="width:500px"}
+
 The `-upright` operation does whatever
 combination of `-rotate` and `-rotate-contents` is required to change
 the rotation of the document to zero without altering its appearance. In
@@ -339,3 +343,9 @@ they overlap. The colours are:
 
 The `-trim-marks` operation adds trim marks to a PDF file. The trim box
 must be present.
+
+`cpdf -trim-marks in.pdf -o out.pdf`
+
+> Add trim marks to a file whose trim box is inset 40pt from the media box:
+
+![trim-marks](manualimages/trimmarks.png){: style="width:500px"}

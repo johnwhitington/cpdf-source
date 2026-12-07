@@ -1,0 +1,77 @@
+#!/bin/sh
+# Regenerate the before/after illustrations in docs/manualimages/.
+# Requires cpdf, pdftoppm (poppler) and ImageMagick's magick.
+# Run from the manual/ directory.
+set -e
+
+OUT=docs/manualimages
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+
+# 1. Build a sample four-page input with a heading, text, an image and shapes.
+magick docs/logo.png -background white -alpha remove -alpha off "$T/logo.png"
+P="Cpdf is a command line tool for manipulating PDF files. It can merge and split documents, add text and stamps, encrypt and decrypt, compress, and much more besides. This paragraph is here simply to fill the page with something which looks like text, so that we can see the effect of each operation."
+cpdf -create-pdf -create-pdf-pages 4 -create-pdf-papersize a4portrait AND -draw \
+  -draw-png L="$T/logo.png" \
+  -fillcol "0.15 0.3 0.6" -rect "0 742 595 100" -fill \
+  -fillcol black -font Times-Roman -font-size 18 -leading 24 -mtrans "50 680" \
+  -bt -para "L495pt=$P" -et -mtrans "-50 -680" \
+  -push -mtrans "97 330" -mscale "0 0 400 163" -image L -pop \
+  -fillcol "0.85 0.2 0.2" -circle "150 200 70" -fill \
+  -fillcol "0.2 0.65 0.3" -rect "250 130 140 140" -fill \
+  -fillcol "0.95 0.7 0.1" -to "420 130" -line "560 130" -line "490 270" -close -fill \
+  AND -draw -fillcol white -font Helvetica-Bold -font-size 40 -mtrans "50 775" \
+  -bt -stext "Chapter %Page" -et \
+  -o "$T/in.pdf"
+
+# render <pdf> <first> <last> <name>: render pages side by side at a height
+# proportional to the page size, so that differing page sizes compare fairly.
+render () {
+  pdftoppm -r 40 -png -f "$2" -l "$3" "$1" "$T/r"
+  magick "$T"/r-*.png -bordercolor '#999999' -border 1 \
+    -background white -gravity west -splice 12x0 +append -chop 12x0 "$T/$4.png"
+  rm -f "$T"/r-*.png
+}
+
+# pair <name> <inpdf> <infirst> <inlast> <outpdf> <outfirst> <outlast>
+pair () {
+  render "$2" "$3" "$4" a
+  render "$5" "$6" "$7" b
+  magick -size 70x40 xc:white -fill '#555555' \
+    -draw "polygon 10,16 45,16 45,6 62,20 45,34 45,24 10,24" "$T/arrow.png"
+  magick "$T/a.png" "$T/arrow.png" "$T/b.png" -background white -gravity center \
+    +append -bordercolor white -border 8 -strip \
+    -define png:compression-level=9 PNG8:"$OUT/$1.png"
+}
+
+# Pages: trim marks
+cpdf -trimbox "40 40 515 762" "$T/in.pdf" 1 -o "$T/trim.pdf"
+cpdf -trim-marks "$T/trim.pdf" 1 -o "$T/trimmarks.pdf"
+pair trimmarks "$T/in.pdf" 1 1 "$T/trimmarks.pdf" 1 1
+
+# Pages: rotate contents
+cpdf -rotate-contents 30 "$T/in.pdf" 1 -o "$T/rotcon.pdf"
+pair rotatecontents "$T/in.pdf" 1 1 "$T/rotcon.pdf" 1 1
+
+# Text and stamps: add text
+cpdf -add-text "CONFIDENTIAL" -diagonal -font Helvetica-Bold -font-size 80 \
+  -color red -opacity 0.4 "$T/in.pdf" 1 -o "$T/t1.pdf"
+cpdf -add-text "Page %Page of %EndPage" -bottom 30 -font-size 20 \
+  "$T/t1.pdf" 1 -o "$T/addtext.pdf"
+pair addtext "$T/in.pdf" 1 1 "$T/addtext.pdf" 1 1
+
+# Multipage: impose
+cpdf -impose-xy "2 2" -impose-margin 20 -impose-spacing 20 "$T/in.pdf" -o "$T/impose.pdf"
+pair impose "$T/in.pdf" 1 4 "$T/impose.pdf" 1 1
+
+# Multipage: chop
+cpdf -chop "2 2" "$T/in.pdf" 1 -o "$T/chop.pdf"
+pair chop "$T/in.pdf" 1 1 "$T/chop.pdf" 1 4
+
+# Redaction: redact a rectangle, chopping the image beneath it
+cpdf -redact-shape "200 300 200 420" -redact-images chop -outline "$T/in.pdf" 1 -o "$T/redact.pdf"
+pair redact "$T/in.pdf" 1 1 "$T/redact.pdf" 1 1
+
+# Miscellaneous: draft
+cpdf -draft -boxes "$T/in.pdf" 1 -o "$T/draft.pdf"
+pair draft "$T/in.pdf" 1 1 "$T/draft.pdf" 1 1

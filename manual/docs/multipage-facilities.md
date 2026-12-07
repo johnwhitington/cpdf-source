@@ -115,6 +115,11 @@ by Cpdf:
 > Impose 3 across and 4 down on to new pages of 3 times the width and 4
 times the height of the input ones.
 
+For example, `cpdf -impose-xy "2 2" -impose-margin 20 -impose-spacing 20 in.pdf -o out.pdf`
+on a four-page file gives:
+
+![impose](manualimages/impose.png){: style="width:700px"}
+
 The x value for `-impose-xy` may be set to zero to indicate an
 infinitely-wide page; the y-value to indicate an infinitely-long one.
 In both cases, the pages in the input file are assumed to be of the same
@@ -172,6 +177,10 @@ a sort of de-imposition. For example:
 `cpdf -chop "2 3" in.pdf -o out.pdf`
 
 > Chop each page into six.
+
+Here is the result of `-chop "2 2"` on a single page:
+
+![chop](manualimages/chop.png){: style="width:560px"}
 
 The crop box is used if present; if not, the media box. By default, the
 pieces are arranged in the output file row by row, and from left to

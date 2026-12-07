@@ -125,6 +125,15 @@ adding the `-underneath` option.
 Text previously added by Cpdf may be removed by the `-remove-text`
 operation.
 
+For example, here we add a semi-transparent diagonal watermark, and then
+a page number (see the following sections for details):
+
+`cpdf -add-text "CONFIDENTIAL" -diagonal -font Helvetica-Bold -font-size 80 -color red -opacity 0.4 in.pdf -o tmp.pdf`
+
+`cpdf -add-text "Page %Page of %EndPage" -bottom 30 -font-size 20 tmp.pdf -o out.pdf`
+
+![add-text](manualimages/addtext.png){: style="width:500px"}
+
 `cpdf -remove-text in.pdf -o out.pdf`
 
 NB: Cpdf can only use characters available in the font specified. If
