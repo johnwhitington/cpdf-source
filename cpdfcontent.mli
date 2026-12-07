@@ -86,7 +86,9 @@ type font_data =
   {mutable fontobj : Pdftext.font;
    mutable extra_metrics : float * float;
    mutable table : (int, string) Hashtbl.t;
-   mutable text_extractor : Pdftext.text_extractor option}
+   mutable text_extractor : Pdftext.text_extractor option;
+   mutable codespace : (string * string) list; (** CMap codespace ranges (low, high) for a CIDKeyed font. Empty for simple fonts. *)
+   mutable cidmap : (int * int * int * int) array list} (** Code-to-CID ranges (code length in bytes, low, high, first CID), in priority order, each array sorted. Empty means the identity mapping. *)
 
 type text_state =
   {mutable character_spacing : float;

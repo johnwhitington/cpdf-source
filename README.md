@@ -38,7 +38,7 @@ For commercial licenses, email
 visit [https://www.coherentpdf.com/](https://www.coherentpdf.com/)
 
 See also original copyright and/or license statements in cpdfxmlm.ml*,
-cpdfyojson.ml*, cpdfua.ml, cpdfunicodedata.*, and compressor. Copyright Coherent Graphics Ltd 2026.
+cpdfyojson.ml*, cpdfua.ml, cpdfunicodedata.*, cpdfcmapdata.*, and compressor. Copyright Coherent Graphics Ltd 2026.
 
 This code builds two things:
 
@@ -76,6 +76,12 @@ The file [cpdfyojson.ml](cpdfyojson.ml) was written by Martin Jambon and others.
 The files [gpc.c](gpc.c) and [gpc.h](gpc.h) were written by Alan Murta.
 
 Unicode Data Files are under the Unicode Inc. License agreement.
+
+The predefined CMaps in [compressor/cmaps](compressor/cmaps), compiled into
+cpdfcmapdata.ml, are from Adobe's
+[cmap-resources](https://github.com/adobe-type-tools/cmap-resources), Copyright
+1990-2023 Adobe, and are distributed under the BSD 3-clause licence in
+[compressor/cmaps/LICENSE.md](compressor/cmaps/LICENSE.md).
 
 The error descriptions for -verify "PDF/UA-1(matterhorn)" come from the PDF
 Association, and are licensed under the Creative Commons Attribution 4.0

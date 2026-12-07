@@ -1,1 +1,2 @@
 ./compressor ../cpdfunicodedata.source.ml ../cpdfunicodedata.ml
+./compressor ../cpdfcmapdata.source.ml ../cpdfcmapdata.ml

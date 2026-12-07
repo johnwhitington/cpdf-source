@@ -77,7 +77,9 @@ type font_data =
   {mutable fontobj : Pdftext.font;
    mutable extra_metrics : float * float;
    mutable table : (int, string) Hashtbl.t;
-   mutable text_extractor : Pdftext.text_extractor option}
+   mutable text_extractor : Pdftext.text_extractor option;
+   mutable codespace : (string * string) list;
+   mutable cidmap : (int * int * int * int) array list}
 
 type text_state =
   {mutable character_spacing : float;
@@ -174,7 +176,9 @@ let initial_text_state () =
      {fontobj = Pdftext.StandardFont (Pdftext.TimesRoman, Pdftext.WinAnsiEncoding);
       extra_metrics = (0., 0.);
       table = null_hash ();
-      text_extractor = Some (Pdftext.text_extractor_of_font_real (Pdftext.StandardFont (Pdftext.TimesRoman, Pdftext.WinAnsiEncoding)))};
+      text_extractor = Some (Pdftext.text_extractor_of_font_real (Pdftext.StandardFont (Pdftext.TimesRoman, Pdftext.WinAnsiEncoding)));
+      codespace = [];
+      cidmap = []};
    font_cache = null_hash ();
    font_size = 12.;
    rendering_mode = 0;
@@ -310,16 +314,24 @@ let rec initial_colour pdf resources = function
       Pdfe.logf "Unknown colourspace %s" (Pdfwrite.string_of_pdf p);
       Floats [0.]
 
+(* The predefined vertical CMaps of ISO 32000 (Table 118) are exactly those
+   whose names end in -V, together with V itself. *)
 let vertical = function
-  | Pdftext.CIDKeyedFont (_, _, Pdftext.Predefined "/Identity-V") -> true
-  | Pdftext.CIDKeyedFont (_, _, Pdftext.Predefined "/Identity-H") -> false
+  | Pdftext.CIDKeyedFont (_, _, Pdftext.Predefined n) ->
+      let l = String.length n in
+        n = "/V" || (l >= 2 && String.sub n (l - 2) 2 = "-V")
   | Pdftext.CIDKeyedFont (_, _, Pdftext.CMap {wmode}) -> wmode = 1
-  | Pdftext.CIDKeyedFont _ as f ->
-      Pdfe.logf "Cannot determine font direction for font %s\n" (Pdftext.string_of_font f);
-      false
   | _ ->
       false
 
+(* Glyph metrics in glyph space: (advance, horizontal width, position vector
+   x, position vector y). The advance is along the writing direction. For a
+   vertical font, it is the vertical displacement w1y (normally negative), the
+   horizontal width w0 is used for the glyph's bounding box, and the glyph is
+   drawn with its horizontal-mode origin displaced from the current point by
+   minus the position vector (ISO 32000 9.7.4.3). For other fonts, the advance
+   and horizontal width are the same, and the position vector is zero. For a
+   CIDKeyed font, [charcode] is the CID. *)
 let width_of_charcode font charcode table =
   match font with
   | Pdftext.SimpleFont {Pdftext.fontmetrics = Some fontmetrics} ->
@@ -328,36 +340,35 @@ let width_of_charcode font charcode table =
         | Pdftext.SimpleFont {Pdftext.fonttype = Pdftext.Type3 {fontmatrix}} -> fontmatrix
         | _ -> Pdftransform.i_matrix
       in
-      begin try (fst (Pdftransform.transform_matrix matrix (fontmetrics.(charcode), 0.)), 0., 0.) with
+      begin try let w = fst (Pdftransform.transform_matrix matrix (fontmetrics.(charcode), 0.)) in (w, w, 0., 0.) with
         e ->
           Pdfe.log (Printf.sprintf "Unable to get width (%s, %s, %i)\n" (Printexc.to_string e) (Pdftext.string_of_font font) charcode);
-          (0., 0., 0.)
+          (0., 0., 0., 0.)
       end
   | Pdftext.StandardFont (f, encoding) ->
-      begin try (float_of_int (Pdfstandard14.charwidth encoding table f charcode), 0., 0.) with
+      begin try let w = float_of_int (Pdfstandard14.charwidth encoding table f charcode) in (w, w, 0., 0.) with
         e ->
           Pdfe.log (Printf.sprintf "Unable to get width - StandardFont (%s, %s, %i)\n" (Printexc.to_string e) (Pdftext.string_of_font font) charcode);
-          (0., 0., 0.)
+          (0., 0., 0., 0.)
       end
   | Pdftext.CIDKeyedFont (_, {cid_widths; cid_widths2; cid_default_width; cid_default_width2}, _) ->
-      if vertical font then
-        begin match Hashtbl.find_opt cid_widths2 charcode with
-        | Some (w1, pvx, pvy) -> (w1, pvx, pvy)
-        | None ->
-            match Hashtbl.find_opt cid_widths charcode with
-            | Some w0 -> (w0 /. 2., fst cid_default_width2, snd cid_default_width2)
-            | None ->
-                Pdfe.log (Printf.sprintf "Unable to get width for font (%s, %i)\n" (Pdftext.string_of_font font) charcode);
-                (0., 0., 0.)
-        end
-      else
-        begin match Hashtbl.find_opt cid_widths charcode with
-        | Some f -> (f, 0., 0.)
-        | None -> (cid_default_width, 0., 0.)
-        end
+      let w0 =
+        match Hashtbl.find_opt cid_widths charcode with
+        | Some f -> f
+        | None -> cid_default_width
+      in
+        if vertical font then
+          match Hashtbl.find_opt cid_widths2 charcode with
+          | Some (w1y, vx, vy) -> (w1y, w0, vx, vy)
+          | None ->
+              (* /DW2 [vy w1y], with default position vector x of half the horizontal width. *)
+              let vy, w1y = cid_default_width2 in
+                (w1y, w0, w0 /. 2., vy)
+        else
+          (w0, w0, 0., 0.)
   | _ ->
     Pdfe.log (Printf.sprintf "Unable to get width for font (%s, %i)\n" (Pdftext.string_of_font font) charcode);
-    (0., 0., 0.)
+    (0., 0., 0., 0.)
 
 let extract_num header s =
   match Pdfgenlex.lex_string (Hashtbl.find header s) with
@@ -400,14 +411,235 @@ let extra_metrics = function
       Pdfe.log "Missing fontdescriptor in SimpleFont";
       (0., 0.)
 
-let charcodes_of_string s = function
-    Pdftext.StandardFont _ | Pdftext.SimpleFont _ -> map int_of_char (explode s)
-  | Pdftext.CIDKeyedFont _ ->
-      try map (fun (a, b) -> int_of_char a lsl 8 lor int_of_char b) (pairs_of_list (explode s)) with Invalid_argument _ -> []
+(* Decoding strings in CIDKeyed fonts (ISO 32000 9.7.6.2). A string is split
+   into codes of one to four bytes using the codespace ranges of the font's
+   CMap, and each code is mapped to a CID, by which the glyph's width is looked
+   up. The predefined CMaps are in Cpdfcmapdata. Codespace ranges are pairs of
+   byte strings of equal length. Code-to-CID mappings are a list, in priority
+   order, of arrays of ranges (code length in bytes, low code, high code, first
+   CID), sorted for binary search. An empty list means the identity mapping.
+   A notdef range, which maps all its codes to the one CID c, is stored with
+   first CID -c - 1, in tables of lower priority than all ordinary ones. *)
+type cidmap = (int * int * int * int) array list
 
-let string_of_charcodes cc = function 
-    Pdftext.StandardFont _ | Pdftext.SimpleFont _ -> implode (map char_of_int cc)
-  | Pdftext.CIDKeyedFont _ -> implode (flatten (map (fun x -> [char_of_int (x lsr 8); char_of_int (x land 0xFF)]) cc))
+let range lo hi =
+  let bytes_of_hex h = implode (map (fun p -> char_of_int (int_of_string ("0x" ^ implode p))) (splitinto 2 (explode h))) in
+    (bytes_of_hex lo, bytes_of_hex hi)
+
+let two_byte = [range "0000" "FFFF"]
+
+(* Tokens of a CMap: hex strings, integers and names / keywords. Anything else
+   is skipped. *)
+type cmap_token = CMapHex of string | CMapInt of int | CMapWord of string
+
+let lex_cmap s =
+  let n = String.length s in
+  let toks = ref [] in
+  let i = ref 0 in
+    while !i < n do
+      match s.[!i] with
+      | '<' when !i + 1 < n && s.[!i + 1] = '<' -> i := !i + 2
+      | '<' ->
+          let j = try String.index_from s !i '>' with Not_found -> n in
+          let hex = implode (keep (function '0'..'9' | 'a'..'f' | 'A'..'F' -> true | _ -> false) (explode (String.sub s (!i + 1) (max 0 (j - !i - 1))))) in
+          let hex = if odd (String.length hex) then hex ^ "0" else hex in
+            toks =| CMapHex (implode (map (fun p -> char_of_int (int_of_string ("0x" ^ implode p))) (splitinto 2 (explode hex))));
+            i := j + 1
+      | '%' -> while !i < n && s.[!i] <> '\n' && s.[!i] <> '\r' do incr i done
+      | '/' ->
+          (* A name: keep the slash, so we can find "/Name usecmap". *)
+          let j = ref (!i + 1) in
+            while !j < n && not (Pdf.is_whitespace s.[!j] || Pdf.is_delimiter s.[!j]) do incr j done;
+            toks =| CMapWord (String.sub s !i (!j - !i));
+            i := !j
+      | c when Pdf.is_whitespace c || Pdf.is_delimiter c -> incr i
+      | _ ->
+          let j = ref !i in
+            while !j < n && not (Pdf.is_whitespace s.[!j] || Pdf.is_delimiter s.[!j]) do incr j done;
+            let w = String.sub s !i (!j - !i) in
+              toks =| (match int_of_string_opt w with Some x -> CMapInt x | None -> CMapWord w);
+              i := !j
+    done;
+    rev !toks
+
+let int_of_code s = fold_left (fun a c -> a * 256 + int_of_char c) 0 (explode s)
+
+let sorted_cidmap l =
+  let a = Array.of_list l in
+    Array.sort (fun (n, lo, _, _) (n', lo', _, _) -> compare (n, lo) (n', lo')) a;
+    a
+
+(* Parse CMap text, giving its own codespace ranges and code-to-CID ranges, and
+   the name of any CMap it uses, from "/Name usecmap". *)
+let parse_cmap_text data =
+  let codespace = ref [] and cidmap = ref [] and notdefmap = ref [] and usecmap = ref None in
+  let rec scan = function
+    | CMapWord "begincodespacerange"::t -> codespace_entries t
+    | CMapWord "begincidrange"::t -> cidrange_entries t
+    | CMapWord "begincidchar"::t -> cidchar_entries t
+    | CMapWord "beginnotdefrange"::t -> notdefrange_entries t
+    | CMapWord "beginnotdefchar"::t -> notdefchar_entries t
+    | CMapWord n::CMapWord "usecmap"::t when String.length n > 1 && n.[0] = '/' ->
+        usecmap := Some (String.sub n 1 (String.length n - 1)); scan t
+    | _::t -> scan t
+    | [] -> ()
+  and codespace_entries = function
+    | CMapHex lo::CMapHex hi::t when String.length lo = String.length hi && lo <> "" ->
+        codespace =| (lo, hi); codespace_entries t
+    | t -> scan t
+  and cidrange_entries = function
+    | CMapHex lo::CMapHex hi::CMapInt cid::t ->
+        cidmap =| (String.length lo, int_of_code lo, int_of_code hi, cid); cidrange_entries t
+    | t -> scan t
+  and cidchar_entries = function
+    | CMapHex c::CMapInt cid::t ->
+        let n = int_of_code c in cidmap =| (String.length c, n, n, cid); cidchar_entries t
+    | t -> scan t
+  and notdefrange_entries = function
+    | CMapHex lo::CMapHex hi::CMapInt cid::t ->
+        notdefmap =| (String.length lo, int_of_code lo, int_of_code hi, ~-cid - 1); notdefrange_entries t
+    | t -> scan t
+  and notdefchar_entries = function
+    | CMapHex c::CMapInt cid::t ->
+        let n = int_of_code c in notdefmap =| (String.length c, n, n, ~-cid - 1); notdefchar_entries t
+    | t -> scan t
+  in
+    scan (lex_cmap data);
+    (rev !codespace, rev !cidmap, rev !notdefmap, !usecmap)
+
+(* Combine a CMap's own data with that of the CMap it uses, giving codespace
+   ranges, and the code-to-CID tables in priority order: ordinary mappings
+   before notdef mappings, the CMap's own before the used CMap's. *)
+let table l = if l = [] then [] else [sorted_cidmap l]
+
+let combine_cmaps (codespace, cidmap, notdefmap) (used_codespace, used_cidmap, used_notdefmap) =
+  let codespace = codespace @ used_codespace in
+    ((if codespace = [] then two_byte else codespace), table cidmap @ used_cidmap, table notdefmap @ used_notdefmap)
+
+(* A predefined CMap, by name without the leading slash. Parsed once. If we
+   don't have it (e.g Identity-H), it is two-byte with the identity mapping. *)
+let predefined_cmaps = Hashtbl.create 16
+
+let rec predefined_cmap seen name =
+  match Hashtbl.find_opt predefined_cmaps name with
+  | Some x -> x
+  | None ->
+      let r =
+        match Cpdfcmapdata.find name with
+        | Some data when not (mem name seen) ->
+            let codespace, cidmap, notdefmap, usecmap = parse_cmap_text data in
+            let used =
+              match usecmap with
+              | Some n -> predefined_cmap (name::seen) n
+              | None -> ([], [], [])
+            in
+              combine_cmaps (codespace, cidmap, notdefmap) used
+        | _ -> (two_byte, [], [])
+      in
+        Hashtbl.replace predefined_cmaps name r;
+        r
+
+(* An embedded CMap. If it uses another CMap, by /UseCMap or "usecmap", that
+   one's codespace ranges and mappings are included, at lower priority. *)
+let rec embedded_cmap pdf seen cmap =
+  let data =
+    try
+      Pdf.getstream cmap;
+      Pdfcodec.decode_pdfstream pdf cmap;
+      match cmap with Pdf.Stream {contents = (_, Pdf.Got b)} -> Pdfio.string_of_bytes b | _ -> ""
+    with _ -> ""
+  in
+  let codespace, cidmap, notdefmap, usecmap = parse_cmap_text data in
+  let used =
+    match Pdf.lookup_direct pdf "/UseCMap" cmap, usecmap with
+    | Some (Pdf.Name n), _ when String.length n > 1 -> predefined_cmap [] (String.sub n 1 (String.length n - 1))
+    | Some (Pdf.Stream _ as s), _ when not (mem s seen) -> embedded_cmap pdf (s::seen) s
+    | _, Some n -> predefined_cmap [] n
+    | _ -> ([], [], [])
+  in
+    combine_cmaps (codespace, cidmap, notdefmap) used
+
+(* Codespace and code-to-CID mapping for a font. Codespace ranges are sorted
+   shortest first, for [code_length]. *)
+let codespace_of_font pdf fontdict = function
+  | Pdftext.CIDKeyedFont _ ->
+      let codespace, cidmap, notdefmap =
+        match Pdf.lookup_direct pdf "/Encoding" fontdict with
+        | Some (Pdf.Name n) when String.length n > 1 -> predefined_cmap [] (String.sub n 1 (String.length n - 1))
+        | Some (Pdf.Stream _ as s) -> embedded_cmap pdf [] s
+        | _ -> (two_byte, [], [])
+      in
+        (List.stable_sort (fun (a, _) (b, _) -> compare (String.length a) (String.length b)) codespace, cidmap @ notdefmap)
+  | _ -> ([], [])
+
+let make_font_data pdf fontdict fontobj =
+  let codespace, cidmap = codespace_of_font pdf fontdict fontobj in
+    {fontobj;
+     extra_metrics = extra_metrics fontobj;
+     table =
+       begin match fontobj with
+       | Pdftext.StandardFont (_, encoding) -> Pdftext.table_of_encoding encoding
+       | _ -> null_hash ()
+       end;
+     text_extractor = Some (Pdftext.text_extractor_of_font_real fontobj);
+     codespace;
+     cidmap}
+
+(* The length of the code at position [pos] in [s]. A full match against a
+   codespace range is preferred, shortest first. Failing that, we use the
+   length of a range whose first byte matches, or the shortest range. *)
+let code_length codespace s pos =
+  let remaining = String.length s - pos in
+  let full_match (lo, hi) =
+    let n = String.length lo in
+      n <= remaining &&
+        let rec check i = i >= n || (s.[pos + i] >= lo.[i] && s.[pos + i] <= hi.[i] && check (i + 1)) in check 0
+  in
+    match List.find_opt full_match codespace with
+    | Some (lo, _) -> String.length lo
+    | None ->
+        match List.find_opt (fun (lo, hi) -> s.[pos] >= lo.[0] && s.[pos] <= hi.[0]) codespace with
+        | Some (lo, _) -> min remaining (String.length lo)
+        | None -> min remaining (match codespace with (lo, _)::_ -> String.length lo | [] -> 1)
+
+(* Split a string into its codes, each with its bytes. For simple fonts, every
+   code is one byte. *)
+let codes_of_string font_data s =
+  if font_data.codespace = [] then
+    map (fun c -> (int_of_char c, String.make 1 c)) (explode s)
+  else
+    let rec split pos =
+      if pos >= String.length s then [] else
+        let n = code_length font_data.codespace s pos in
+        let b = String.sub s pos n in
+          (int_of_code b, b)::split (pos + n)
+    in
+      split 0
+
+(* Find the range containing a code of the given length, by binary search. *)
+let find_cid_range (a : (int * int * int * int) array) nbytes code =
+  let rec search lo hi =
+    (* Invariant: the answer, if any, is in a.(lo .. hi - 1). *)
+    if lo >= hi then None else
+      let mid = (lo + hi) / 2 in
+      let (n, l, h, cid) = a.(mid) in
+        if (nbytes, code) < (n, l) then search lo mid
+        else if n = nbytes && code <= h then Some (if cid < 0 then ~-cid - 1 else cid + code - l)
+        else search (mid + 1) hi
+  in
+    search 0 (Array.length a)
+
+(* The CID of a code. With no mapping (identity), the code is the CID. If
+   there is a mapping, but the code is not in it, the CID is 0 (.notdef). *)
+let cid_of_code font_data code nbytes =
+  match font_data.cidmap with
+  | [] -> code
+  | tables ->
+      let rec find = function
+        | [] -> 0
+        | t::ts -> match find_cid_range t nbytes code with Some cid -> cid | None -> find ts
+      in
+        find tables
 
 let rec optimise_capital_tj l =
   match cleavewhile (function Pdf.String _ -> true | _ -> false) l with
@@ -438,41 +670,50 @@ let process_tj ~f ~stack ~state ~resources s =
   let vertical = vertical fontobj in
   let debug = false in
   if debug then Printf.printf "process_tj %S\n" s;
-  let chars = charcodes_of_string s fontobj in
-  if debug then begin flprint "CHARS: "; iter (Printf.printf "%i ") chars; flprint "\n" end;
+  let codes = codes_of_string !state.text_state.font_data s in
+  if debug then begin flprint "CODES: "; iter (fun (c, _) -> Printf.printf "%i " c) codes; flprint "\n" end;
   let divisor =
     match fontobj with
     | Pdftext.SimpleFont {fonttype = Pdftext.Type3 _ } -> 1.
     | _ -> 1000.
   in
-  let widths = map (fun x -> let w, pvx, pvy = width_of_charcode fontobj x !state.text_state.font_data.table in w /. divisor, pvx /. divisor, pvy /. divisor) chars in
+  let widths =
+    map
+      (fun (code, b) ->
+         let cid = match fontobj with Pdftext.CIDKeyedFont _ -> cid_of_code !state.text_state.font_data code (String.length b) | _ -> code in
+         let w, w0, pvx, pvy = width_of_charcode fontobj cid !state.text_state.font_data.table in
+           w /. divisor, w0 /. divisor, pvx /. divisor, pvy /. divisor)
+      codes
+  in
   let ascent, descent = let a, b = !state.text_state.font_data.extra_metrics in (a /. divisor, b /. divisor) in
     if debug then
       begin
-        flprint "WIDTHS: "; iter (fun (a, b, c) -> Printf.printf "%f (%f %f) " a b c) widths; flprint "\n";
+        flprint "WIDTHS: "; iter (fun (a, b, c, d) -> Printf.printf "%f %f (%f %f) " a b c d) widths; flprint "\n";
         Printf.printf "ascent = %f, descent = %f\n" ascent descent
       end;
+    (* Word spacing applies only to the single-byte code 32 (ISO 32000 9.3.3). *)
+    let is_space b = b = " " in
     let op_of_triples triples =
-      if List.for_all (function (_, _, true) -> true | _ -> false) triples then
+      if List.for_all (function (_, _, _, true) -> true | _ -> false) triples then
         let total_width =
-          ~-.(fold_left ( +. ) 0. (map (fun (c, w, _) -> w +. character_spacing /. !state.text_state.font_size +. (if c = 32 then 1. else 0.) *. word_spacing /. !state.text_state.font_size) triples) *. 1000.)
+          ~-.(fold_left ( +. ) 0. (map (fun (_, b, w, _) -> w +. character_spacing /. !state.text_state.font_size +. (if is_space b then 1. else 0.) *. word_spacing /. !state.text_state.font_size) triples) *. 1000.)
         in
           Pdfops.Op_TJ [Pdf.Real total_width]
-      else if List.for_all (function (_, _, false) -> true | _ -> false) triples then
+      else if List.for_all (function (_, _, _, false) -> true | _ -> false) triples then
         Pdfops.Op_Tj s
       else
         let compose_tj_group = function
           | [] -> assert false
-          | (_, _, false)::_ as l -> Pdf.String (string_of_charcodes (map (fun (c, _, _) -> c) l) fontobj)
-          | (_, _, true)::_ as l ->
-              Pdf.Real (~-.(fold_left ( +. ) 0. (map (fun (c, w, _) -> w +. character_spacing /. !state.text_state.font_size +. (if c = 32 then 1. else 0.) *. word_spacing /. !state.text_state.font_size) l)) *. 1000.)
+          | (_, _, _, false)::_ as l -> Pdf.String (String.concat "" (map (fun (_, b, _, _) -> b) l))
+          | (_, _, _, true)::_ as l ->
+              Pdf.Real (~-.(fold_left ( +. ) 0. (map (fun (_, b, w, _) -> w +. character_spacing /. !state.text_state.font_size +. (if is_space b then 1. else 0.) *. word_spacing /. !state.text_state.font_size) l)) *. 1000.)
         in
-          let groups = split_around_two (fun (_, _, f_result) (_, _, f_result') -> f_result <> f_result') triples in
+          let groups = split_around_two (fun (_, _, _, f_result) (_, _, _, f_result') -> f_result <> f_result') triples in
             Pdfops.Op_TJ (map compose_tj_group groups)
     in
     let triples =
       map2
-        (fun c (w, pvx, pvy) ->
+        (fun (c, b) (w, w0, pvx, pvy) ->
           let t_params =
             {Pdftransform.a = font_size *. !state.text_state.horizontal_scaling;
              Pdftransform.b = 0.;
@@ -482,27 +723,28 @@ let process_tj ~f ~stack ~state ~resources s =
              Pdftransform.f = !state.text_state.rise}
           in
           let t_rm = Pdftransform.matrix_compose !state.ctm (Pdftransform.matrix_compose !state.text_state.t_m t_params) in
-          let (x0, y0) = Pdftransform.transform_matrix t_rm (0. +. pvx, descent -. pvy) in
-          let (x1, y1) = Pdftransform.transform_matrix t_rm (0. +. pvx, ascent -. pvy) in
-          let (x2, y2) = Pdftransform.transform_matrix t_rm (w +. pvx, ascent -. pvy) in
-          let (x3, y3) = Pdftransform.transform_matrix t_rm (w +. pvx, descent -. pvy) in
+          (* The glyph's horizontal-mode origin is at the current point minus the position vector. *)
+          let (x0, y0) = Pdftransform.transform_matrix t_rm (0. -. pvx, descent -. pvy) in
+          let (x1, y1) = Pdftransform.transform_matrix t_rm (0. -. pvx, ascent -. pvy) in
+          let (x2, y2) = Pdftransform.transform_matrix t_rm (w0 -. pvx, ascent -. pvy) in
+          let (x3, y3) = Pdftransform.transform_matrix t_rm (w0 -. pvx, descent -. pvy) in
             if debug then begin flprint "BOX: "; Printf.printf "%f %f %f %f %f %f %f %f\n" x0 y0 x1 y1 x2 y2 x3 y3 end;
             let f_result = f {state = copystate !state; content = Glyph c; bounding_box = Quad (x0, y0, x1, y1, x2, y2, x3, y3)} in
             if f_result then set tj_we_deleted;
             let tx =
               if vertical then 0. else
                 (w *. font_size +. character_spacing +.
-                (if c = 32 then 1. else 0.) *. word_spacing) *. !state.text_state.horizontal_scaling
+                (if is_space b then 1. else 0.) *. word_spacing) *. !state.text_state.horizontal_scaling
             in
             let ty =
               if vertical then
-                w *. font_size +. character_spacing +. word_spacing
+                w *. font_size +. character_spacing +. (if is_space b then 1. else 0.) *. word_spacing
               else
                 0.
             in
               !state.text_state.t_m <- Pdftransform.matrix_compose !state.text_state.t_m (Pdftransform.mktranslate tx ty);
-              (c, w, f_result))
-        chars
+              (c, b, w, f_result))
+        codes
         widths
       in
         op_of_triples triples
@@ -999,16 +1241,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
               begin match Pdf.lookup_direct pdf s fontdict with
               | Some font ->
                   let fontobj = Pdftext.read_font pdf font in
-                  let font_data =
-                    {fontobj;
-                     extra_metrics = extra_metrics fontobj;
-                     table =
-                       begin match fontobj with
-                       | Pdftext.StandardFont (_, encoding) -> Pdftext.table_of_encoding encoding
-                       | _ -> null_hash ()
-                       end;
-                     text_extractor = Some (Pdftext.text_extractor_of_font_real fontobj)}
-                  in
+                  let font_data = make_font_data pdf font fontobj in
                     !state.text_state.font_data <- font_data;
                     Hashtbl.add !state.text_state.font_cache s font_data
               | None -> Pdfe.log "Font not found\n"
@@ -1348,16 +1581,7 @@ and read_graphics_state_dictionary ~pdf ~helpers ~f ~stack ~state ~resources s =
         !state.text_state.font <- "__EXTGSTATE__" ^ string_of_int font;
         let font = Pdf.direct pdf (Pdf.Indirect font) in
         let fontobj = Pdftext.read_font pdf font in
-        let font_data =
-          {fontobj;
-           extra_metrics = extra_metrics fontobj;
-           table =
-             begin match fontobj with
-             | Pdftext.StandardFont (_, encoding) -> Pdftext.table_of_encoding encoding
-             | _ -> null_hash ()
-             end;
-           text_extractor = Some (Pdftext.text_extractor_of_font_real fontobj)}
-        in
+        let font_data = make_font_data pdf font fontobj in
           !state.text_state.font_data <- font_data;
     | _ -> ()
     end;

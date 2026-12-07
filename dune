@@ -14,7 +14,7 @@
   (public_name cpdf)
   (wrapped false)
   (modules
-   cpdfutil cpdfunicodedata cpdferror cpdfdebug cpdfjson cpdfstrftime
+   cpdfutil cpdfunicodedata cpdfcmapdata cpdferror cpdfdebug cpdfjson cpdfstrftime
    cpdfcoord cpdfattach cpdfpagespec cpdfposition cpdfpresent cpdfmetadata
    cpdfbookmarks cpdfpage cpdftruetype cpdfremovetext
    cpdfembed cpdffont cpdftype cpdfaddtext cpdfpad cpdfocg
