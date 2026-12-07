@@ -19,6 +19,11 @@
 - -remove-acroform now removes widget annotations too *
 - Default text redaction is now covers25 rather than touching *
 - Redaction now removes bookmarks and structure tree content *
+- Whole page redaction now removes form fields of widgets *
+- Redaction now removes metadata from redacted JPEGs *
+- Chopped images now have their alternate images removed *
+- Lossy JBIG2 images are made lossless when removing images, so
+  shared JBIG2Globals from removed images do not remain *
 
 ### Fixes
 
@@ -28,6 +33,7 @@
   transforming pages
 - Flattened annotations are now removed from the page properly *
 - Malformed CMaps (e.g from tesseract) are now handled
+- Redaction now works on files using Adobe's predefined CJK CMaps *
 
 \* = Supported by a grant from NLnet
 
