@@ -5,6 +5,8 @@
 \usepackage{listings}
 \usepackage{microtype}
 \usepackage{graphicx}
+\graphicspath{{manual/docs/manualimages/}}
+\newcommand{\manualimage}[2]{\begin{center}\includegraphics[width=#1\textwidth]{#2}\end{center}}
 \usepackage{upquote}
 \PassOptionsToPackage{hyphens}{url}\usepackage[plainpages=false,pdfpagelabels,pdfborder=0 0 0,draft=false,hidelinks,bookmarksnumbered]{hyperref}
 \usepackage{framed}
@@ -1492,6 +1494,14 @@ given pages by the relative value given.
 ninety degrees clockwise. Does not change the page dimensions.
   \end{framed}
 
+\noindent Any angle may be used. For example:
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -rotate-contents 30 in.pdf -o out.pdf!
+  \end{framed}
+
+\manualimage{0.7}{rotatecontents.png}
+
   \label{upright}
    \noindent The \texttt{-upright} operation does whatever combination of
 \texttt{-rotate} and \texttt{-rotate-contents} is required to change the
@@ -1603,6 +1613,15 @@ The \texttt{-show-boxes} operation displays the boxes present on each page as me
 \medskip
 
 \noindent  The \texttt{-trim-marks} operation adds trim marks to a PDF file. The trim box must be present.
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -trim-marks in.pdf -o out.pdf!
+
+    \vspace{2.5mm}
+    \noindent Add trim marks to a file whose trim box is inset 40pt from the media box:
+  \end{framed}
+
+\manualimage{0.7}{trimmarks.png}
 \thispagestyle{fancy}
 
 \chapter{Encryption and Decryption}\label{chap:4}
@@ -2213,6 +2232,19 @@ font size and color.
 
   \noindent The default is black 12pt Times Roman text in the top left of each page. The text can be placed underneath rather than over the page by adding the \texttt{-underneath} option.
   
+  For example, here we add a semi-transparent diagonal watermark, and then a page number (see the following sections for details):
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -add-text "CONFIDENTIAL" -diagonal -font Helvetica-Bold!\\
+    \verb!     -font-size 80 -color red -opacity 0.4 in.pdf -o tmp.pdf!
+
+    \vspace{2.5mm}
+    \noindent\small\verb!cpdf -add-text "Page %Page of %EndPage" -bottom 30!\\
+    \verb!     -font-size 20 tmp.pdf -o out.pdf!
+  \end{framed}
+
+\manualimage{0.7}{addtext.png}
+
   Text previously added by Cpdf may be removed by the \texttt{-remove-text} operation.
 \index{removing text}
 
@@ -2618,6 +2650,15 @@ Imposition is the act of putting two or more pages of an input document onto eac
     \noindent Impose 3 across and 4 down on to new pages of 3 times the width and 4 times the height of the input ones. 
   \end{framed}
 
+\noindent For example, on a four-page file:
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -impose-xy "2 2" -impose-margin 20 -impose-spacing 20!\\
+    \verb!     in.pdf -o out.pdf!
+  \end{framed}
+
+\manualimage{1.0}{impose.png}
+
 \noindent The $x$ value for \texttt{-impose-xy} may be set to zero to indicate an infinitely-wide page; the $y$ value to indicate an infinitely-long one. In both cases, the pages in the input file are assumed to be of the same dimensions.
 
 The following options may be used to modify the output:
@@ -2665,6 +2706,10 @@ The \texttt{-chop} operation cuts up a page into multiple pages, according to th
     \vspace{2.5mm}
     \noindent Chop each page into six.
   \end{framed}
+
+\noindent Here is the result of \texttt{-chop "2 2"} on a single page:
+
+\manualimage{0.8}{chop.png}
 
 \noindent The crop box is used if present; if not, the media box. By default, the pieces are arranged in the output file row by row, and from left to right on each row. To alter this, add one or more of \texttt{-chop-columns}, \texttt{-chop-rtl} (right to left), and \texttt{-chop-btt} (bottom to top).
 
@@ -5773,6 +5818,17 @@ The \texttt{-redact-shape} operation allows a shape (presently just a rectangle)
     \noindent Redact rectangle on page 2 of \texttt{in.pdf}, writing to \texttt{out.pdf}
   \end{framed}
 
+\noindent Here is the result of
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -redact-shape "200 300 200 420" -redact-images chop -outline!\\
+    \verb!     in.pdf -o out.pdf!
+  \end{framed}
+
+\noindent which removes the text under the rectangle and overwrites the covered part of the image with the redaction color. The \texttt{-outline} option draws just the outline of the redaction rectangle, so we can see what has been removed:
+
+\manualimage{0.7}{redact.png}
+
 \noindent The rectangle is given as "minx miny width height" as usual. What content is removed, and how it is detected and processed is defined by a number of options:
 
 \medskip
@@ -6098,6 +6154,8 @@ objects or clipped in the original). For example:
   \begin{framed}
     \noindent\small\verb!cpdf -draft -boxes in.pdf -o out.pdf!
   \end{framed}
+
+\manualimage{0.7}{draft.png}
 
 \noindent To remove a single image only, specify \texttt{-draft-remove-only}, giving the name of the image obtained by a call to \texttt{-list-images-used} as described in Section \ref{imageres} and giving the appropriate page or page range. For example:
 
