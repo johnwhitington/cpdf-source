@@ -476,15 +476,19 @@ let redact_page
    could introduce new losses, and we don't know the settings that were used
    upon the first compression.  So it's too dangerous. Therefore, we convert
    all JBIG2Lossy to lossless JBIG2 (if possible) or CCITTG4 (if not) before
-   embarking upon redaction. *)
-let preprocess_jbig2lossy_to_jbig2lossless ?jbig2dec ~path_to_jbig2enc pdf =
+   embarking upon redaction. This also removes the shared JBIG2Globals, which
+   may contain glyph shapes from images we go on to remove. Since recompression
+   silently leaves an image as it is if it cannot be decoded, we insist upon
+   jbig2dec as well as jbig2enc. *)
+let preprocess_jbig2lossy_to_jbig2lossless ~path_to_jbig2dec ~path_to_jbig2enc pdf =
   Pdf.objiter
     (fun objnum s ->
        match s with
        | Pdf.Stream ({contents = dict, _} as reference) ->
          begin match Pdf.lookup_chain pdf dict ["/DecodeParms"; "/JBIG2Globals"] with
          | Some _ ->
-             Cpdfimage.recompress_1bpp_jbig2_lossless ?jbig2dec ~force:true ~pixel_threshold:0 ~length_threshold:0 ~path_to_jbig2enc pdf s dict reference
+             if path_to_jbig2dec = "" then Cpdferror.error "Specify jbig2dec location with -jbig2dec";
+             Cpdfimage.recompress_1bpp_jbig2_lossless ~jbig2dec:path_to_jbig2dec ~force:true ~pixel_threshold:0 ~length_threshold:0 ~path_to_jbig2enc pdf s dict reference
          | _ -> ()
          end
        | _ -> ())
@@ -703,7 +707,9 @@ let redact
   (* Normalise, since rectangles may be given with negative width or height. *)
   let paths = map (fun (x0, y0, x1, y1) -> (fmin x0 x1, fmin y0 y1, fmax x0 x1, fmax y0 y1)) paths in
   Hashtbl.clear forms_needing_outer;
-  preprocess_jbig2lossy_to_jbig2lossless ~jbig2dec:path_to_jbig2dec ~path_to_jbig2enc pdf;
+  (* Lossy JBIG2 must be made lossless before chopping, and its shared globals
+     removed before removing images. Redacting text alone needs neither. *)
+  if fst image_spec <> Leave then preprocess_jbig2lossy_to_jbig2lossless ~path_to_jbig2dec ~path_to_jbig2enc pdf;
   Cpdfutil.progress_line "Redacting content...";
   let pdf =
     Cpdfpage.process_pages
@@ -766,7 +772,9 @@ let apply
 =
   let show = if appearance then false else show in
   Hashtbl.clear forms_needing_outer;
-  preprocess_jbig2lossy_to_jbig2lossless ~jbig2dec:path_to_jbig2dec ~path_to_jbig2enc pdf;
+  (* Lossy JBIG2 must be made lossless before chopping, and its shared globals
+     removed before removing images. Redacting text alone needs neither. *)
+  if fst image_spec <> Leave then preprocess_jbig2lossy_to_jbig2lossless ~path_to_jbig2dec ~path_to_jbig2enc pdf;
   let rectangles = ref [] in
   let apply_page pnum page =
     match Pdf.lookup_direct pdf "/Annots" page.Pdfpage.rest with

@@ -2368,11 +2368,15 @@ Apply annotations as if they were redaction annotations. See options below.
 
 **-jbig2dec** \<path>
 
-: Supply path to JBIG2 decoder. Only required when chopping images.
+: Supply path to JBIG2 decoder. Only required when chopping images in a file
+containing JBIG2 images, or removing images in a file containing lossy JBIG2
+images.
 
 **-jbig2enc** \<path>
 
-: Supply path to JBIG2 encoder. Only required when chopping images.
+: Supply path to JBIG2 encoder. Only required when chopping images in a file
+containing JBIG2 images, or removing images in a file containing lossy JBIG2
+images.
 
 **-im** \<path>
 

@@ -5790,7 +5790,7 @@ Option & Values & Default value \\\hline
 
 The appearance of the redaction is governed by the options \texttt{-color} (default black, format described in Chapter 8), \texttt{-outline} (default filled), \texttt{-linewidth}, \texttt{-underneath}, \texttt{-opacity}, and in the alternative \texttt{-redact-no-show} (omit the redaction appearance entirely).
 
-The options \texttt{-jbig2enc}, \texttt{-jbig2dec}, and \texttt{-im} may be required when \texttt{-redact-images} is in \texttt{chop} mode. The ImageMagick program is always required; \texttt{-jbig2dec} and \texttt{-jbig2enc} only where the file contains JBIG2 images.
+The options \texttt{-jbig2enc}, \texttt{-jbig2dec}, and \texttt{-im} may be required when \texttt{-redact-images} is in \texttt{chop} mode. The ImageMagick program is always required; \texttt{-jbig2dec} and \texttt{-jbig2enc} only where the file contains JBIG2 images. In \texttt{remove} mode, \texttt{-jbig2dec} and \texttt{-jbig2enc} are required where the file contains lossy JBIG2 images (those sharing JBIG2Globals data), which are first converted to lossless JBIG2, so that no shared data from removed images remains in the file.
 
 \section{Applying redaction annotations}
 
