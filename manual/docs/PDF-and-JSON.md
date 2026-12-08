@@ -35,7 +35,7 @@ special ones:
   format number, and flags used when writing (which may be required when
   reading):
 
-      - `/CPDFJSONformatversion` (CPDFJSON integer (see below), currently 3)
+      - `/CPDFJSONformatversion` (CPDFJSON integer (see below), currently 4)
 
       - `/CPDFJSONcontentparsed` (boolean, true if content streams have been
         parsed)
@@ -77,7 +77,7 @@ Here is an example of the output for a small PDF:
     [
       [
         -1,
-        { "/CPDFJSONformatversion": { "I": 3 },
+        { "/CPDFJSONformatversion": { "I": 4 },
           "/CPDFJSONcontentparsed": false,
           "/CPDFJSONstreamdataincluded": true,
           "/CPDFJSONmajorpdfversion": { "I": 1 },

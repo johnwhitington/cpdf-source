@@ -1,5 +1,6 @@
 (* Read and write PDF files in JSON format.
 
+Format version 4: inline images may carry their original /DecodeParms
 Format version 3: adds UTF8 option for strings for easier editing
 Format version 2: adds object -1 with format data, roundtripping
 Format version 1: no format specifier, output only
@@ -10,7 +11,7 @@ object, one for each object in the file and two special ones:
 Object -1: CPDF's own data with the PDF version number, CPDF JSON format
 number, and flags used when writing (which may be required when reading):
 
-  o /CPDFJSONformatversion (CPDFJSON integer (see below), currently 3)
+  o /CPDFJSONformatversion (CPDFJSON integer (see below), currently 4)
   o /CPDFJSONcontentparsed (boolean, true if content streams have been parsed)
   o /CPDFJSONstreamdataincluded (boolean, true if stream data included. Cannot
   round-trip if false).
@@ -95,7 +96,9 @@ Alternative object number 2 when parsing of object streams in operation:
 When parsing content streams:
 
   o Each operation is an array
-  o The 'operation' for inline images is "InlineImage"
+  o The 'operation' for inline images is "InlineImage". The operands are the
+    image dictionary and the (decoded) image data, optionally followed by the
+    image's original /DecodeParms, so a predictor can be re-instated on output.
 
 CPDF currently never preserves object streams, and only outputs unencrypted files.
 
@@ -195,6 +198,8 @@ let rec op_of_json = function
   | `List [`String s; obj; `String "DP"] -> O.Op_DP (s, object_of_json obj)
   | `List [a; `String b; `String "InlineImage"] ->
       O.InlineImage (object_of_json a, None, Pdfio.bytes_of_string b)
+  | `List [a; `String b; dp; `String "InlineImage"] ->
+      O.InlineImage (object_of_json a, Some (object_of_json dp), Pdfio.bytes_of_string b)
   | `List torev ->
       begin match rev torev with
       | `String "SCN"::ns -> O.Op_SCN (map opf (rev ns))
@@ -459,7 +464,11 @@ let json_of_op utf8 pdf no_stream_data = function
   | O.Op_scnName (s, fs) ->
       `List (map (fun x -> mkfloat x) fs @ [`String s; `String "scnName"])
   | O.InlineImage (dict, dp, data) ->
-      `List [json_of_object ~utf8 pdf (fun _ -> ()) ~no_stream_data ~parse_content:false dict; `String (Pdfio.string_of_bytes data); `String "InlineImage"]
+      let json_of_object = json_of_object ~utf8 pdf (fun _ -> ()) ~no_stream_data ~parse_content:false in
+        `List
+          ([json_of_object dict; `String (Pdfio.string_of_bytes data)] @
+           (match dp with Some dp -> [json_of_object dp] | None -> []) @
+           [`String "InlineImage"])
   | O.Op_DP (s, obj) ->
       `List [`String s; json_of_object ~utf8 pdf (fun _ -> ()) ~no_stream_data ~parse_content:false obj; `String "DP"]
 
@@ -516,7 +525,7 @@ let json_of_pdf
   let trailerdict = (0, json_of_object ~utf8 pdf (fun x -> ()) ~no_stream_data ~parse_content:false pdf.P.trailerdict) in
   let parameters =
     (-1, json_of_object ~utf8 pdf (fun x -> ()) ~no_stream_data:false ~parse_content:false
-      (Pdf.Dictionary [("/CPDFJSONformatversion", Pdf.Integer 3);
+      (Pdf.Dictionary [("/CPDFJSONformatversion", Pdf.Integer 4);
                        ("/CPDFJSONcontentparsed", Pdf.Boolean parse_content);
                        ("/CPDFJSONstreamdataincluded", Pdf.Boolean (not no_stream_data));
                        ("/CPDFJSONmajorpdfversion", Pdf.Integer pdf.Pdf.major);
