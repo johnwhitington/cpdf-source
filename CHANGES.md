@@ -1,5 +1,11 @@
 # Changes
 
+## 3.0 (unreleased)
+
+### Extended features
+
+- -1bpp-method CCITTG4 no longer requires ImageMagick
+
 ## 2.9.4 (December 2026)
 
 ### New features
