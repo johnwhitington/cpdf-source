@@ -7,28 +7,28 @@ Coherent PDF Command Line Tools Source
 
 Cpdf is a command line tool for processing PDFs:
 
-* Quality Split and Merge, keeping bookmarks. Extract pages. Split on Bookmarks.
-* Encrypt and Decrypt (including AES 128 and AES 256 encryption)
+* Quality split and merge, keeping bookmarks. Extract pages. Split on bookmarks.
+* Encrypt and decrypt (including AES 128 and AES 256)
 * Scale, rotate, crop and flip pages. Scale pages to fit.
-* Copy, Remove and Add bookmarks
+* Impose multiple pages on one, chop pages into pieces, pad documents
+* Add, copy, remove and list bookmarks
+* List, copy, set, flatten or remove annotations
+* Add and remove file attachments to document or page
 * Stamp logos, watermarks, page numbers and multiline text. Transparency.
-* Embed TrueType fonts when adding text
-* Supports Unicode UTF8 text input and output
-* Make PDF-based presentations
-* Put multiple pages on a single page
-* List, copy, set, or remove annotations
-* Read and set document information and metadata
-* Add and remove file attachments to document or page.
+* Embed TrueType fonts. Unicode UTF8 text input and output.
+* Redact text, images and regions, and sanitize documents
+* Compress and optimise files
+* Process images, e.g. to reduce resolution. Extract images and fonts.
+* Read and set document information, metadata and page labels
 * Thicken hairlines, blacken text, make draft documents
-* Reconstruct malformed files
-* Detect missing fonts, low resolution images
+* Reconstruct malformed files. Detect missing fonts and low resolution images
 * Export and import PDF files in JSON format
-* Build table of contents
-* Convert text to PDF
+* Build tables of contents, convert text to PDF, make presentations
 * Draw on PDF files with graphics and text
 * Create and process PDF/UA-1 and PDF/UA-2 files
-* Process images to, for example, reduce resolution
 * Rasterize PDF files
+
+Full documentation: [https://coherentpdf.com/cpdfmanual/](https://coherentpdf.com/cpdfmanual/)
 
 CPDF is distributed under the AGPL - see LICENSE.md. If you are unable to abide
 by the terms of the AGPL, you will need a commercial license.
@@ -60,8 +60,9 @@ https://groups.google.com/g/cpdf-announce/
 Documentation
 -------------
 
-The file [cpdfmanual.pdf](cpdfmanual.pdf) in this folder is the user manual for
-the command line tools. The documentation for the cpdf OCaml library is in
+The user manual for the command line tools is online at
+[https://coherentpdf.com/cpdfmanual/](https://coherentpdf.com/cpdfmanual/), and
+as [cpdfmanual.pdf](cpdfmanual.pdf) in this folder. The documentation for the cpdf OCaml library is in
 `doc/html/cpdf/` in this folder once the library has been built or can be found
 online at [https://coherentpdf.com/cpdf](https://coherentpdf.com/cpdf).
 
