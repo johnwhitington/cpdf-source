@@ -22,6 +22,9 @@ let combine_with_spaces strs =
 
 let tempfiles = ref []
 
+(* The names of all files read as input, so that we can detect output to the same file. *)
+let input_filenames = ref []
+
 let exit n =
   begin try iter Sys.remove !tempfiles with _ -> exit n end;
   exit n
@@ -3546,6 +3549,7 @@ let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) op read_
   match args.inputs with
   | (InFile inname, x, u, o, y, revision) as input::more ->
       let revision = if revisions then Some ~-1 else revision in
+      input_filenames := inname :: !input_filenames;
       Cpdfutil.progress_line (Printf.sprintf "<<< Reading %s" inname);
       if args.squeeze then
         Printf.printf "Initial file size is %i bytes\n" (filesize inname);
@@ -3645,6 +3649,7 @@ let rec get_pdf_from_input_kind ?(read_lazy=false) ?(decrypt=true) ?(fail=false)
   match ik with
   | AlreadyInMemory (pdf, _) -> pdf
   | InFile s ->
+      input_filenames := s :: !input_filenames;
       Cpdfutil.progress_line (Printf.sprintf "<<< Reading %s" s);
       if args.squeeze then
         begin
@@ -3726,6 +3731,74 @@ let set_producer s pdf =
 let set_creator s pdf =
   ignore (Cpdfmetadata.set_pdf_info ("/Creator", Pdf.String (process s), 0) pdf)
 
+(* Are two filenames the same file? If the files can be found, we compare device
+and inode, so that differently-written names for the same file are caught. *)
+let same_file a b =
+  a = b ||
+    try
+      let sa = Unix.stat a and sb = Unix.stat b in
+        sa.Unix.st_dev = sb.Unix.st_dev && sa.Unix.st_ino = sb.Unix.st_ino
+    with _ -> false
+
+(* Is the output filename the same file as one of the files we read input from? *)
+let output_clashes_with_input outname =
+  let innames =
+    !input_filenames
+    @ option_map (function (InFile s, _, _, _, _, _) -> Some s | _ -> None) args.inputs
+  in
+    List.exists (same_file outname) innames
+
+(* Write output to a file with [write], which takes a filename. If the output
+file is also an input file, we must not overwrite it while writing, since the
+input may still be being read from (lazily). Even if not, a failure part way
+through would destroy the input. So we write to a temporary file in the same
+directory, and copy it over the output file only once it is complete. We copy
+rather than rename so that the output file keeps its permissions and links, and
+because on Windows a file which is open (here, for reading) cannot be replaced
+by renaming, but can be overwritten. Incremental updates (-update) append to the
+input file, and so write directly. *)
+let write_output_file outname write =
+  if args.update || not (output_clashes_with_input outname) then write outname else
+    let temp =
+      Filename.temp_file ~temp_dir:(Filename.dirname outname) "cpdf" ".tmp"
+    in
+      (* Register it, so that it is removed if we exit early *)
+      tempfiles := temp :: !tempfiles;
+      begin try write temp with e -> (try Sys.remove temp with _ -> ()); raise e end;
+      begin try
+        let ic = open_in_bin temp in
+          begin try
+            let oc = open_out_bin outname in
+              begin try
+                let buf = Bytes.create 65536 in
+                let rec copy () =
+                  let n = input ic buf 0 65536 in
+                    if n > 0 then (output oc buf 0 n; copy ())
+                in
+                  copy ();
+                  close_out oc
+              with e -> close_out_noerr oc; raise e end
+          with e -> close_in_noerr ic; raise e end;
+          close_in ic
+      with e ->
+        (* Keep the temporary file, since the output file may be damaged. *)
+        tempfiles := List.filter (( <> ) temp) !tempfiles;
+        Pdfe.log
+          (Printf.sprintf
+             "Failed to copy output to %s (%s). The complete output is in %s\n"
+             outname (Printexc.to_string e) temp);
+        raise e
+      end;
+      tempfiles := List.filter (( <> ) temp) !tempfiles;
+      try Sys.remove temp with _ -> ()
+
+(* The same, but for writing to an output channel. *)
+let write_output_channel ?(binary = true) outname write =
+  write_output_file outname
+    (fun filename ->
+       let ch = if binary then open_out_bin filename else open_out filename in
+         try write ch; close_out ch with e -> close_out_noerr ch; raise e)
+
 let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outname =
   if args.producer <> None then set_producer (unopt args.producer) pdf;
   if args.creator <> None then set_creator (unopt args.creator) pdf;
@@ -3738,7 +3811,7 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
   (* Write a linearized file, returning true. If linearization fails, return
   false, so that the file is written without linearization instead. *)
   let linearization_failed = ref false in
-  let linearize ?recrypt () =
+  let linearize ?recrypt outname =
     (* Object streams are used in the same circumstances as for ordinary
     output: if asked for, or if the input had them and they are preserved. *)
     let object_streams =
@@ -3751,7 +3824,7 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
     will_linearize &&
       try
         Pdflinearize.pdf_to_file
-          ~mk_id ~object_streams
+          ~mk_id:false ~object_streams
           ~compress_objstm:(not is_decompress || args.decompress_just_content)
           ?encrypt ?recrypt pdf outname;
         true
@@ -3764,7 +3837,11 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
     if args.debugcrypt then
       Printf.printf "args.recrypt = %b, args.was_encrypted = %b\n"
         args.recrypt args.was_encrypted;
-    begin
+    (* Generate the /ID from the real output name, since we may write to a
+    temporary file first. *)
+    if mk_id then Pdf.change_id pdf outname;
+    let mk_id = false in
+    write_output_file outname (fun outname ->
       if args.recrypt && args.was_encrypted then
         begin
           if args.debugcrypt then
@@ -3775,7 +3852,7 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
               let best_password =
                 if owner_pw <> "" then owner_pw else user_pw
               in
-                if not (linearize ~recrypt:best_password ()) then
+                if not (linearize ~recrypt:best_password outname) then
                   Pdfwrite.pdf_to_file_options
                     ~update:args.update
                     ~preserve_objstm:args.preserve_objstm
@@ -3790,7 +3867,7 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
             begin
               if args.debugcrypt then
                 Printf.printf "Pdf to file in really_write_pdf\n";
-              if not (linearize ()) then
+              if not (linearize outname) then
                 Pdfwrite.pdf_to_file_options
                   ~update:args.update
                   ~preserve_objstm:args.preserve_objstm
@@ -3801,8 +3878,7 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
           else
             soft_error
               "You must supply -recrypt here (to make output encrypted), or add -decrypt-force (to decrypt anyway), or provide the owner password (to decrypt)."
-        end
-    end;
+        end);
     if !linearization_failed then
       soft_error "File written without linearization.";
     if args.squeeze then
@@ -3999,16 +4075,16 @@ let write_json output pdf =
         ~clean_strings:args.jsoncleanstrings
         pdf
   | File filename ->
-      let f = open_out filename in
-        Cpdfjson.to_output
-          (Pdfio.output_of_channel f)
-          ~utf8:(args.encoding = Cpdfmetadata.UTF8)
-          ~parse_content:args.jsonparsecontentstreams
-          ~no_stream_data:args.jsonnostreamdata
-          ~decompress_streams:args.jsondecompressstreams
-          ~clean_strings:args.jsoncleanstrings
-          pdf;
-        close_out f
+      write_output_channel ~binary:false filename
+        (fun f ->
+           Cpdfjson.to_output
+             (Pdfio.output_of_channel f)
+             ~utf8:(args.encoding = Cpdfmetadata.UTF8)
+             ~parse_content:args.jsonparsecontentstreams
+             ~no_stream_data:args.jsonnostreamdata
+             ~decompress_streams:args.jsondecompressstreams
+             ~clean_strings:args.jsoncleanstrings
+             pdf)
 
 let json_to_output json = function
   | NoOutputSpecified ->
@@ -4016,9 +4092,8 @@ let json_to_output json = function
   | Stdout ->
       output_string stdout (Cpdfyojson.Safe.pretty_to_string json);
   | File filename ->
-      let f = open_out filename in
-        output_string f (Cpdfyojson.Safe.pretty_to_string json);
-        close_out f
+      write_output_channel ~binary:false filename
+        (fun f -> output_string f (Cpdfyojson.Safe.pretty_to_string json))
 
 let collate n (names, pdfs, ranges) =
   let ois = map ref (combine3 names pdfs ranges) in
@@ -4055,13 +4130,6 @@ let prerotate range pdf =
 let check_bookmarks_mistake () =
   if args.merge_add_bookmarks_use_titles && not args.merge_add_bookmarks then
     Pdfe.log "Warning: -merge-add-bookmarks-use-titles is for use with -merge-add-bookmarks\n"
-
-let check_clashing_output_name () =
-  match args.out with
-  | File s ->
-      if (List.exists (function (InFile s', _, _, _, _, _) when s = s' -> true | _ -> false) args.inputs) && not args.update then
-        Pdfe.log "Warning: output file name clashes with input file name. Malformed file may result. Did you mean to use -update?\n"
-  | _ -> ()
 
 let build_enc () =
   match args.crypt_method with
@@ -4104,9 +4172,8 @@ let extract_stream pdf decomp objspec =
     | NoOutputSpecified ->
         raise (Pdf.PDFError "No output specified. Use -o or -stdout.")
     | File outname ->
-        let fh = open_out_bin outname in
-          output_string fh (Pdfio.string_of_bytes data);
-          close_out fh
+        write_output_channel outname
+          (fun fh -> output_string fh (Pdfio.string_of_bytes data))
     | Stdout ->
         output_string stdout (Pdfio.string_of_bytes data)
 
@@ -4228,7 +4295,6 @@ let sanitize pdf =
 (* Main function *)
 let rec go () =
   check_bookmarks_mistake ();
-  check_clashing_output_name ();
   begin match args.op with None -> () | Some op -> Cpdfutil.progress_line (Printf.sprintf "*** Operation %s" (string_of_op op)) end;
   match args.op with
   | Some Version -> print_version ()
@@ -5633,24 +5699,25 @@ let rec go () =
             (Pdfpage.pages_of_pagetree pdf)
             (ilist 1 (Pdfpage.endpage pdf))
         in
-        let channel =
-          match args.out with
-          | File outname -> open_out_bin outname
-          | Stdout -> stdout
+          begin match args.out with
+          | File outname ->
+              write_output_channel outname
+                (fun channel -> Cpdfyojson.Safe.pretty_to_channel channel (`List jsons))
+          | Stdout -> Cpdfyojson.Safe.pretty_to_channel stdout (`List jsons)
           | _ -> error "Unknown output type"
-        in
-          Cpdfyojson.Safe.pretty_to_channel channel (`List jsons);
+          end;
           Cpdfutil.progress_done ()
   | TestExtractText ->
-      let channel =
-        match args.out with
-        | File outname -> open_out_bin outname
-        | Stdout -> stdout
-        | _ -> error "Unknown output type"
-      in
+      (* Read the input before opening the output, which may be the same file. *)
       let pdf = get_single_pdf args.op true in
       let range = parse_pagespec pdf (get_pagespec ()) in
-        Cpdfcontent.test_extract_text pdf range channel
+        begin match args.out with
+        | File outname ->
+            write_output_channel outname
+              (fun channel -> Cpdfcontent.test_extract_text pdf range channel)
+        | Stdout -> Cpdfcontent.test_extract_text pdf range stdout
+        | _ -> error "Unknown output type"
+        end
   | AddAnnotation ->
       let pdf = get_single_pdf args.op true in
       let range = parse_pagespec pdf (get_pagespec ()) in
