@@ -306,10 +306,13 @@ let make_annotations pdf annots =
     Pdf.Dictionary ["/Annots", Pdf.Array (map (function a -> Pdf.Indirect (Pdf.addobj pdf a)) annots);
                     "/Tabs", Pdf.Name "/S"]
 
-let rec number_tags n = function
-  | Tag (s, _)::t -> Tag (s, n)::number_tags (n + 1) t
-  | h::t -> h::number_tags n t
-  | [] -> []
+let number_tags n l =
+  let rec number_tags a n = function
+    | Tag (s, _)::t -> number_tags (Tag (s, n)::a) (n + 1) t
+    | h::t -> number_tags (h::a) n t
+    | [] -> rev a
+  in
+    number_tags [] n l
 
 (* TODO: We calculate the total width between newlines (include doc beginning and
    list end as newlines) by summing widths of text and hglue then add hglue at
