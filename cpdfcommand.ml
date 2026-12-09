@@ -3746,12 +3746,14 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
       || args.preserve_objstm
          && Hashtbl.length pdf.Pdf.objects.Pdf.object_stream_ids > 0
     in
+    (* As for ordinary output, recryption takes precedence over -encrypt. *)
+    let encrypt = if recrypt = None then encryption else None in
     will_linearize &&
       try
         Pdflinearize.pdf_to_file
           ~mk_id ~object_streams
           ~compress_objstm:(not is_decompress || args.decompress_just_content)
-          ?encrypt:encryption ?recrypt pdf outname;
+          ?encrypt ?recrypt pdf outname;
         true
       with
         Pdf.PDFError e ->
