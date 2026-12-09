@@ -804,16 +804,9 @@ option to the command line, in addition to any other command being used. For exa
 \noindent Linearize the file \texttt{in.pdf}, writing to \texttt{out.pdf}.
 \end{framed}
 
-\noindent This requires the existence of an external linearize such as \texttt{qpdf}. If you are unable to install the linearizer, you must use \texttt{-cpdflin} to let Cpdf know where to find it:
+\noindent Linearized files contain object streams in the same circumstances as other output files (see below). The \texttt{-l} option is ignored when \texttt{-update} is used, since an incremental update cannot be linearized. If a file cannot be linearized, it is written without linearization, and an error is reported.
 
-\begin{framed}
-\noindent\small\verb!cpdf.exe -cpdflin "C:\\qpdf.exe" -l in.pdf -o out.pdf!
-
-\vspace{2.5mm}
-\noindent Linearize the file \texttt{in.pdf}, writing to \texttt{out.pdf}.
-\end{framed}
-
-\noindent In extremis, you may place the linearizer and its resources in the current working directory, though this is not recommended.
+\noindent Linearization used to require an external program, given with \texttt{-cpdflin}. It is now built in, and \texttt{-cpdflin} is deprecated and does nothing.
 
 To keep the existing linearization status of a file (produce linearized output if the input is linearized and the reverse), use \texttt{-keep-l} instead of \texttt{-l}.
 
@@ -1028,7 +1021,7 @@ We can incrementally update a PDF by adding \texttt{-update} to a Cpdf command:
  \noindent\small\verb?cpdf in.pdf -rotate 90 -update -o in.pdf?
 \end{framed}
 
-\noindent Note the filename is specified twice.
+\noindent Note the filename is specified twice. An incremental update is never linearized: \texttt{-l} and \texttt{-keep-l} are ignored when \texttt{-update} is used.
 
 \pagestyle{empty}
 \thispagestyle{fancy}

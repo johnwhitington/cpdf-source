@@ -111,16 +111,14 @@ Change the PDF\(cqs ID field when writing the output file.
 .TP
 \f[B]\-l\f[R]
 Linearize the PDF when writing.
-Requires a linearizer to be supplied with \f[B]\-cpdflin\f[R].
+Ignored when \f[B]\-update\f[R] is used.
 .TP
 \f[B]\-cpdflin\f[R] <path>
-Give the path of an external linearizer.
-For example, Qpdf.
+Deprecated, and does nothing: linearization is now built in.
 .TP
 \f[B]\-keep\-l\f[R]
 Keep the linearization status (either linearized or not) of the input
 file upon output.
-Requires a linearizer to be supplied with \f[B]\-cpdflin\f[R].
 .TP
 \f[B]\-no\-preserve\-objstm\f[R]
 Do not preserve existing object streams when writing the output file.
@@ -184,6 +182,8 @@ Must come after file name.
 Update a file incrementally.
 As in \f[B]cpdf\f[R] \f[B]in.pdf\f[R] \&...
 \-update \f[B]\-o in.pdf\f[R].
+Linearization (\f[B]\-l\f[R], \f[B]\-keep\-l\f[R]) is not done for
+incremental updates.
 .SH 2. MERGING AND SPLITTING
 .SS Merging
 \f[B]cpdf \-merge in1.pdf\f[R] [<range>] \f[B]in2.pdf\f[R] [<range>]

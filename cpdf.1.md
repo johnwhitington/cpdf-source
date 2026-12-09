@@ -127,17 +127,16 @@ otherwise prevent it.
 
 **-l**
 
-: Linearize the PDF when writing. Requires a linearizer to be supplied with
-**-cpdflin**.
+: Linearize the PDF when writing. Ignored when **-update** is used.
 
 **-cpdflin** \<path>
 
-: Give the path of an external linearizer. For example, Qpdf.
+: Deprecated, and does nothing: linearization is now built in.
 
 **-keep-l**
 
 : Keep the linearization status (either linearized or not) of the input file
-upon output. Requires a linearizer to be supplied with **-cpdflin**.
+upon output.
 
 **-no-preserve-objstm**
 
@@ -209,6 +208,7 @@ error.
 **-update**
 
 : Update a file incrementally. As in **cpdf** **in.pdf** ... -update **-o in.pdf**.
+Linearization (**-l**, **-keep-l**) is not done for incremental updates.
 
 # 2. MERGING AND SPLITTING
 

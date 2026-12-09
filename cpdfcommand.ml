@@ -626,7 +626,6 @@ type args =
    mutable squeeze_reprocess: bool;
    mutable original_filename : string;
    mutable was_encrypted : bool;
-   mutable cpdflin : string option;
    mutable recrypt : bool;
    mutable was_decrypted_with_owner : bool;
    mutable creator : string option;
@@ -816,7 +815,6 @@ let args =
    squeeze_reprocess = false;
    original_filename = "";
    was_encrypted = false;
-   cpdflin = None;
    recrypt = false;
    was_decrypted_with_owner = false;
    producer = None;
@@ -920,7 +918,7 @@ let args =
    only_invisible = false;
    redact_sanitize = false}
 
-(* Do not reset original_filename or cpdflin or was_encrypted or
+(* Do not reset original_filename or was_encrypted or
 was_decrypted_with_owner or recrypt or producer or creator or path_to_* or
 gs_malformed or gs_quiet or no-warn-rotate, since we want these to work
 across ANDs. Or squeeze options: a little odd, but we want it to happen on
@@ -1093,49 +1091,6 @@ let reset_arguments () =
   args.rast_remake <- false;
   args.only_invisible <- false;
   args.redact_sanitize <- false
-
-(* Prefer a) the one given with -cpdflin b) a local cpdflin, c) otherwise assume
-installed at a system place *)
-let find_cpdflin provided =
-  match provided with
-    Some x -> x
-  | None ->
-      let dotslash = match Sys.os_type with "Win32" -> "" | _ -> "./" in
-      if Sys.file_exists "cpdflin" then (dotslash ^ "cpdflin") else
-      if Sys.file_exists "cpdflin.exe" then (dotslash ^ "cpdflin.exe") else
-        match Sys.os_type with
-          "Win32" -> "cpdflin.exe"
-        | _ -> "cpdflin"
-
-(* Call cpdflin, given the (temp) input name, the output name, and the location
-of the cpdflin binary. Returns the exit code. *)
-let call_cpdflin cpdflin temp output best_password =
-  Cpdfutil.check_injectible output;
-  Cpdfutil.check_injectible best_password;
-  let command =
-    Filename.quote_command cpdflin
-      ["--linearize"; ("--password=" ^ best_password); temp; output]
-  in
-    match Sys.os_type with
-      "Win32" ->
-        (* On windows, don't use LD_LIBRARY_PATH - it will happen automatically *)
-        if args.debug then Pdfe.log (command ^ "\n");
-        Sys.command command
-    | _ ->
-        (* On other platforms, if -cpdflin was provided, or cpdflin was in the
-        current folder, set up LD_LIBRARY_PATH: *)
-        match cpdflin with
-          "cpdflin" ->
-            if args.debug then Pdfe.log (command ^ "\n");
-            Sys.command command
-        | _ ->
-            let command = 
-              "DYLD_FALLBACK_LIBRARY_PATH=" ^ Filename.quote (Filename.dirname cpdflin) ^ " " ^
-              "LD_LIBRARY_PATH=" ^ Filename.quote (Filename.dirname cpdflin) ^ " " ^
-              command
-            in
-              if args.debug then Pdfe.log (command ^ "\n");
-              Sys.command command
 
 let get_pagespec () =
   match args.inputs with
@@ -1933,10 +1888,6 @@ let setlabelstartval i =
 let setlabelsprogress () =
   args.labelsprogress <- true
 
-let setcpdflin s =
-  Cpdfutil.check_injectible s;
-  args.cpdflin <- Some s
-
 let setrecrypt () =
   args.recrypt <- true
 
@@ -2387,8 +2338,8 @@ let specs =
        Arg.Unit (fun () -> args.keeplinearize <- true),
        " Linearize if the input file was linearized");
    ("-cpdflin",
-       Arg.String setcpdflin,
-       " Set location of 'cpdflin'");
+       Arg.String (fun _ -> ()),
+       " Deprecated: does nothing. Linearization is built in.");
    ("-recrypt",
        Arg.Unit setrecrypt,
        " Keep this file's encryption when writing");
@@ -3779,11 +3730,34 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
   if args.producer <> None then set_producer (unopt args.producer) pdf;
   if args.creator <> None then set_creator (unopt args.creator) pdf;
   if args.debugcrypt then Printf.printf "really_write_pdf\n";
+  (* Incremental updates are never linearized: -l is ignored with -update. *)
   let will_linearize =
-    args.linearize || args.keeplinearize && pdf.Pdf.was_linearized
+    not args.update
+    && (args.linearize || args.keeplinearize && pdf.Pdf.was_linearized)
   in
-  let outname' =
-    if will_linearize then Filename.temp_file "cpdflin" ".pdf" else outname
+  (* Write a linearized file, returning true. If linearization fails, return
+  false, so that the file is written without linearization instead. *)
+  let linearization_failed = ref false in
+  let linearize ?recrypt () =
+    (* Object streams are used in the same circumstances as for ordinary
+    output: if asked for, or if the input had them and they are preserved. *)
+    let object_streams =
+      args.create_objstm
+      || args.preserve_objstm
+         && Hashtbl.length pdf.Pdf.objects.Pdf.object_stream_ids > 0
+    in
+    will_linearize &&
+      try
+        Pdflinearize.pdf_to_file
+          ~mk_id ~object_streams
+          ~compress_objstm:(not is_decompress || args.decompress_just_content)
+          ?encrypt:encryption ?recrypt pdf outname;
+        true
+      with
+        Pdf.PDFError e ->
+          Pdfe.log (Printf.sprintf "Linearization failed: %s\n" e);
+          linearization_failed := true;
+          false
   in
     if args.debugcrypt then
       Printf.printf "args.recrypt = %b, args.was_encrypted = %b\n"
@@ -3799,13 +3773,14 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
               let best_password =
                 if owner_pw <> "" then owner_pw else user_pw
               in
-                Pdfwrite.pdf_to_file_options
-                  ~update:args.update
-                  ~preserve_objstm:args.preserve_objstm
-                  ~generate_objstm:args.create_objstm
-                  ~compress_objstm:(not is_decompress || args.decompress_just_content)
-                  ~recrypt:(Some best_password)
-                  None mk_id pdf outname'
+                if not (linearize ~recrypt:best_password ()) then
+                  Pdfwrite.pdf_to_file_options
+                    ~update:args.update
+                    ~preserve_objstm:args.preserve_objstm
+                    ~generate_objstm:args.create_objstm
+                    ~compress_objstm:(not is_decompress || args.decompress_just_content)
+                    ~recrypt:(Some best_password)
+                    None mk_id pdf outname
         end
       else
         begin
@@ -3813,41 +3788,21 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
             begin
               if args.debugcrypt then
                 Printf.printf "Pdf to file in really_write_pdf\n";
-              Pdfwrite.pdf_to_file_options
-                ~update:args.update
-                ~preserve_objstm:args.preserve_objstm
-                ~generate_objstm:args.create_objstm
-                ~compress_objstm:(not is_decompress || args.decompress_just_content)
-                encryption mk_id pdf outname'
+              if not (linearize ()) then
+                Pdfwrite.pdf_to_file_options
+                  ~update:args.update
+                  ~preserve_objstm:args.preserve_objstm
+                  ~generate_objstm:args.create_objstm
+                  ~compress_objstm:(not is_decompress || args.decompress_just_content)
+                  encryption mk_id pdf outname
             end
           else
             soft_error
               "You must supply -recrypt here (to make output encrypted), or add -decrypt-force (to decrypt anyway), or provide the owner password (to decrypt)."
         end
     end;
-    begin
-      if will_linearize then
-        let cpdflin = find_cpdflin args.cpdflin in
-          match args.inputs with
-            [] -> raise (Pdf.PDFError "no input in recryption")
-          | (_, _, user_pw, owner_pw, _, _)::_ ->
-              let best_password =
-                if owner_pw <> "" then owner_pw else user_pw
-              in
-                let code =
-                  call_cpdflin cpdflin outname' outname best_password
-                in
-                  if code > 0 then
-                    begin
-                      begin try Sys.remove outname with _ -> () end;
-                      Sys.rename outname' outname;
-                      soft_error
-                        "Linearizer failed with above error. \
-                        File written without linearization."
-                    end
-                  else
-                    begin try Sys.remove outname' with _ -> () end;
-    end;
+    if !linearization_failed then
+      soft_error "File written without linearization.";
     if args.squeeze then
       let s = filesize outname in
         begin
@@ -3966,7 +3921,7 @@ let split_at_bookmarks
 
 let split_pdf
   enc original_filename
-  chunksize linearize ~cpdflin ~squeeze
+  chunksize ~squeeze
   spec pdf
 =
   let pdf_pages = Pdfpage.pages_of_pagetree pdf in
@@ -4759,7 +4714,7 @@ let rec go () =
             let enc = build_enc () in
               if args.preserve_objstm then args.create_objstm <- true; (* For split, always create if preserving *)
               split_pdf
-                enc args.original_filename args.chunksize args.linearize ~cpdflin:args.cpdflin
+                enc args.original_filename args.chunksize
                 ~squeeze:args.squeeze output_spec pdf
         | [_], Stdout -> error "Split: Can't split to standard output"
         | [_], NoOutputSpecified -> error "Split: No output format specified"

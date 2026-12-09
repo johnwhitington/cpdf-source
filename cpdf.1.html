@@ -315,18 +315,17 @@ input.</p>
 </dd>
 <dt><strong>-l</strong></dt>
 <dd>
-<p>Linearize the PDF when writing. Requires a linearizer to be supplied
-with <strong>-cpdflin</strong>.</p>
+<p>Linearize the PDF when writing. Ignored when <strong>-update</strong>
+is used.</p>
 </dd>
 <dt><strong>-cpdflin</strong> &lt;path&gt;</dt>
 <dd>
-<p>Give the path of an external linearizer. For example, Qpdf.</p>
+<p>Deprecated, and does nothing: linearization is now built in.</p>
 </dd>
 <dt><strong>-keep-l</strong></dt>
 <dd>
 <p>Keep the linearization status (either linearized or not) of the input
-file upon output. Requires a linearizer to be supplied with
-<strong>-cpdflin</strong>.</p>
+file upon output.</p>
 </dd>
 <dt><strong>-no-preserve-objstm</strong></dt>
 <dd>
@@ -402,7 +401,9 @@ next back and so on. Must come after file name.</p>
 <dt><strong>-update</strong></dt>
 <dd>
 <p>Update a file incrementally. As in <strong>cpdf</strong>
-<strong>in.pdf</strong> … -update <strong>-o in.pdf</strong>.</p>
+<strong>in.pdf</strong> … -update <strong>-o in.pdf</strong>.
+Linearization (<strong>-l</strong>, <strong>-keep-l</strong>) is not
+done for incremental updates.</p>
 </dd>
 </dl>
 <h1 id="merging-and-splitting">2. MERGING AND SPLITTING</h1>

@@ -5,6 +5,12 @@
 ### Extended features
 
 - -1bpp-method CCITTG4 no longer requires ImageMagick
+- Linearization (-l, -keep-l) is built in, including with -encrypt and
+  -recrypt. An external linearizer is no longer used, and -cpdflin is
+  deprecated and does nothing. If a file cannot be linearized, it is written
+  without linearization and an error is reported. Linearized files use
+  object streams in the same circumstances as other output files.
+- -l and -keep-l are ignored with -update (incompatible change)
 
 ## 2.9.4 (December 2026)
 

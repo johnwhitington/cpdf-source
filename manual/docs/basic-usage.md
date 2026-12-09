@@ -360,16 +360,14 @@ command being used. For example:
 
 > Linearize the file `in.pdf`, writing to `out.pdf`.
 
-This requires the existence of an external linearize such as `qpdf`. If
-you are unable to install the linearizer, you must use `-cpdflin` to let
-Cpdf know where to find it:
+Linearized files contain object streams in the same circumstances as
+other output files (see below). The `-l` option is ignored when `-update` is used, since an incremental update cannot be
+linearized. If a file cannot be linearized, it is written without
+linearization, and an error is reported.
 
-`cpdf.exe -cpdflin "C:\\qpdf.exe" -l in.pdf -o out.pdf`
-
-> Linearize the file `in.pdf`, writing to `out.pdf`.
-
-In extremis, you may place the linearizer and its resources in the
-current working directory, though this is not recommended.
+Linearization used to require an external program, given with
+`-cpdflin`. It is now built in, and `-cpdflin` is deprecated and does
+nothing.
 
 To keep the existing linearization status of a file (produce linearized
 output if the input is linearized and the reverse), use `-keep-l`
@@ -590,4 +588,5 @@ We can incrementally update a PDF by adding `-update` to a Cpdf command:
 
 `cpdf in.pdf -rotate 90 -update -o in.pdf`
 
-Note the filename is specified twice.
+Note the filename is specified twice. An incremental update is never
+linearized: `-l` and `-keep-l` are ignored when `-update` is used.
