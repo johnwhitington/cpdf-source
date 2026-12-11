@@ -4601,17 +4601,27 @@ let rec go () =
       in
         let jbig2dec = match args.path_to_jbig2dec with "" -> None | s -> Some s in
           begin if args.decompress_just_content then
+            begin
+            (* Do the Flate stage in parallel first. Results are unchanged. *)
+            Pdfcodec.predecode_flate pdf
+              (map
+                (fun (i, _) -> try Pdf.direct pdf (Pdf.Indirect i) with _ -> Pdf.Null)
+                (list_of_hashtbl content_stream_object_numbers));
             iter
               (fun (i, _) ->
                  try Pdfcodec.decode_pdfstream_until_unknown ?jbig2dec pdf (Pdf.Indirect i) with
                    e -> Pdfe.log (Printf.sprintf "Decode failure: %s. Carrying on...\n" (Printexc.to_string e)))
               (list_of_hashtbl content_stream_object_numbers)
+            end
           else
+            begin
+            Pdfcodec.predecode_flate pdf (Cpdfsqueeze.streams_of_pdf pdf);
             Pdf.iter_stream
               (function stream ->
                  try Pdfcodec.decode_pdfstream_until_unknown ?jbig2dec pdf stream with
                    e -> Pdfe.log (Printf.sprintf "Decode failure: %s. Carrying on...\n" (Printexc.to_string e)); ())
               pdf
+            end
           end;
           write_pdf ~is_decompress:true false pdf
   | Compress ->

@@ -14,33 +14,51 @@ let report_pdf_size pdf =
 
 (* Recompress anything which isn't compressed (or compressed with old-fashioned
    mechanisms), unless it's metadata. *)
-let recompress_stream pdf = function
-  (* If there is no compression, or bad compression with /FlateDecode *)
+(* If there is no compression, or bad compression with /FlateDecode, decode the
+stream and return true: it is to be compressed. *)
+let prepare_recompress_stream pdf = function
   | Pdf.Stream {contents = (dict, _)} as stream ->
       begin match
         Pdf.lookup_direct pdf "/Filter" dict, 
         Pdf.lookup_direct pdf "/Type" dict
       with
-      | _, Some (Pdf.Name "/Metadata") -> ()
+      | _, Some (Pdf.Name "/Metadata") -> false
       | (  None
          | Some (Pdf.Name ("/ASCIIHexDecode" | "/ASCII85Decode" | "/LZWDecode" | "/RunLengthDecode"))
          | Some (Pdf.Array []
          | Pdf.Array (Pdf.Name ("/ASCIIHexDecode" | "/ASCII85Decode" | "/LZWDecode" | "/RunLengthDecode")::_)
         )), _ ->
            begin try Pdfcodec.decode_pdfstream_until_unknown pdf stream with _ -> Pdfe.log "Warning: Skipping re-encoding of a stream\n" end;
-           Pdfcodec.encode_pdfstream ~only_if_smaller:true pdf Pdfcodec.Flate stream
-      | _ -> ()
+           true
+      | _ -> false
       end
   | _ -> assert false
 
+(* Decode the streams to be compressed, then compress them all together, which
+may be done in parallel. *)
 let recompress_pdf pdf =
   if not (Pdfcrypt.is_encrypted pdf) then
-    Pdf.iter_stream (recompress_stream pdf) pdf;
+    begin
+      let to_compress = ref [] in
+        Pdf.iter_stream
+          (fun stream -> if prepare_recompress_stream pdf stream then to_compress := stream :: !to_compress)
+          pdf;
+        Pdfcodec.encode_pdfstreams ~only_if_smaller:true pdf Pdfcodec.Flate (rev !to_compress)
+    end;
     pdf
+
+(* The streams of a PDF, in the order Pdf.iter_stream visits them. *)
+let streams_of_pdf pdf =
+  let streams = ref [] in
+    Pdf.iter_stream (fun s -> streams := s :: !streams) pdf;
+    rev !streams
 
 let decompress_pdf pdf =
   if not (Pdfcrypt.is_encrypted pdf) then
-    (Pdf.iter_stream (Pdfcodec.decode_pdfstream_until_unknown pdf) pdf);
+    begin
+      Pdfcodec.predecode_flate pdf (streams_of_pdf pdf);
+      Pdf.iter_stream (Pdfcodec.decode_pdfstream_until_unknown pdf) pdf
+    end;
     pdf
 
 (* Equality on PDF objects *)
