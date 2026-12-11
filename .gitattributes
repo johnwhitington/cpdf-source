@@ -1,0 +1,5 @@
+# Shell scripts must keep LF line endings, even on Windows checkouts
+doublemkinstall text eol=lf
+dunedoublemkinstall text eol=lf
+mkinstall text eol=lf
+manual/mkimages text eol=lf

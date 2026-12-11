@@ -1,4 +1,9 @@
 #!/bin/bash
+# On Windows (Git Bash / MSYS) the opam environment may not be set up, so
+# fall back to the default opam switch. Does nothing if dune is already found.
+if ! command -v dune >/dev/null 2>&1 && [ -n "$LOCALAPPDATA" ] && command -v cygpath >/dev/null 2>&1; then
+  PATH="$(cygpath -u "$LOCALAPPDATA")/opam/default/bin:$PATH"
+fi
 # Remove build products left by the OCamlMakefile build, which confuse dune
 cleanmake () {
   rm -rf ._bcdi ._d ._ncdi *.cm[ioxa] *.cmt *.cmti *.cmxa *.o *.a *.so
