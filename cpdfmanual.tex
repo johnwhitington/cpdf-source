@@ -1021,7 +1021,9 @@ We can incrementally update a PDF by adding \texttt{-update} to a Cpdf command:
  \noindent\small\verb?cpdf in.pdf -rotate 90 -update -o in.pdf?
 \end{framed}
 
-\noindent Note the filename is specified twice. An incremental update is never linearized: \texttt{-l} and \texttt{-keep-l} are ignored when \texttt{-update} is used.
+\noindent Here the filename is specified twice, and the update is appended to the input file. If a different output file is given, it is overwritten with a copy of the input file with the update appended, and the input file is left unchanged. The input must be a file, not standard input.
+
+\noindent Only operations which add to or alter a document in place may be used with \texttt{-update}: for example, adding text, rotating or cropping pages, setting metadata, viewer preferences, page labels or bookmarks, adding annotations, and attaching files. Cpdf refuses the others with an error. These are operations which remove data, such as redaction or removing metadata, since an incremental update cannot remove anything: the data would remain in the earlier revision, which \texttt{-revision} can recover. Also refused are operations which change encryption, and those which build a new document, such as merging or splitting. With \texttt{AND}, every operation in the chain must be one which may be used with \texttt{-update}. The \texttt{-squeeze} option cannot be used with \texttt{-update}. An incremental update is never linearized: \texttt{-l} and \texttt{-keep-l} are ignored when \texttt{-update} is used.
 
 \pagestyle{empty}
 \thispagestyle{fancy}

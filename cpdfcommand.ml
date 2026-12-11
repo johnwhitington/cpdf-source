@@ -40,20 +40,25 @@ problem occurs. This happens when object streams are in an encrypted document
 and so it can't be read without the right password... The existing error
 handling only dealt with the case where the document couldn't be decrypted once
 it had been loaded. *)
-let pdfread_pdf_of_input ?revision a b c =
-  try Pdfread.pdf_of_input ?revision a b c with
-    Pdf.PDFError s when String.length s >=10 && String.sub s 0 10 = "Encryption" ->
+(* Likewise, if an earlier revision than the latest was asked for, but it is
+malformed, camlpdf refuses to read it, since only the latest revision can be
+reconstructed. Reconstructing with gs would not help either, for the same
+reason, so this is a soft error too. *)
+let soften_read_error = function
+  | Pdf.PDFError s when String.length s >=10 && String.sub s 0 10 = "Encryption" ->
       raise (Cpdferror.SoftError "Bad owner or user password when reading document")
+  | Pdf.PDFError s when String.starts_with ~prefix:"Cannot read revision " s ->
+      raise (Cpdferror.SoftError s)
+  | e -> raise e
+
+let pdfread_pdf_of_input ?revision a b c =
+  try Pdfread.pdf_of_input ?revision a b c with e -> soften_read_error e
 
 let pdfread_pdf_of_channel_lazy ?revision ?source b c d =
-  try Pdfread.pdf_of_channel_lazy ?revision ?source b c d with
-    Pdf.PDFError s when String.length s >=10 && String.sub s 0 10 = "Encryption" ->
-      raise (Cpdferror.SoftError "Bad owner or user password when reading document")
+  try Pdfread.pdf_of_channel_lazy ?revision ?source b c d with e -> soften_read_error e
 
 let pdfread_pdf_of_file ?revision a b c =
-  try Pdfread.pdf_of_file ?revision a b c with
-    Pdf.PDFError s when String.length s >=10 && String.sub s 0 10 = "Encryption" ->
-      raise (Cpdferror.SoftError "Bad owner or user password when reading document")
+  try Pdfread.pdf_of_file ?revision a b c with e -> soften_read_error e
 
 let optstring = function
   | "" -> None
@@ -3524,6 +3529,7 @@ let pdf_of_stdin ?revision user_pw owner_pw =
               pdfread_pdf_of_input ?revision user_pw owner_pw i
    with
    | Pdf.PDFError s when s = bad_revision_string -> bad_revision ?revision "standard input"
+   | Cpdferror.SoftError _ as e -> raise e (* Bad password, or malformed earlier revision *)
    | _ -> raise (StdInBytes !rbytes)
 
 let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) op read_lazy =
@@ -3560,7 +3566,7 @@ let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) op read_
           else
             pdfread_pdf_of_file ?revision (optstring u) (optstring o) inname
         with
-        | Cpdferror.SoftError _ as e -> raise e (* Bad owner or user password *)
+        | Cpdferror.SoftError _ as e -> raise e (* Bad password, or malformed earlier revision *)
         | Pdfread.Revisions n -> raise (Pdfread.Revisions n)
         | Pdf.PDFError s when s = bad_revision_string -> bad_revision ?revision inname
         | _ ->
@@ -3670,7 +3676,7 @@ let rec get_pdf_from_input_kind ?(read_lazy=false) ?(decrypt=true) ?(fail=false)
               else
                 pdfread_pdf_of_file ?revision (optstring u) (optstring o) s
             with
-            | Cpdferror.SoftError _ as e -> raise e (* Bad owner or user password *)
+            | Cpdferror.SoftError _ as e -> raise e (* Bad password, or malformed earlier revision *)
             | Pdf.PDFError e when e = bad_revision_string -> bad_revision ?revision s
             | e ->
                 Printf.printf "%s\n" (Printexc.to_string e);
@@ -3748,6 +3754,23 @@ let output_clashes_with_input outname =
   in
     List.exists (same_file outname) innames
 
+(* Copy the file [src] to the file [dst], truncating [dst] first. *)
+let copy_file src dst =
+  let ic = open_in_bin src in
+    begin try
+      let oc = open_out_bin dst in
+        begin try
+          let buf = Bytes.create 65536 in
+          let rec copy () =
+            let n = input ic buf 0 65536 in
+              if n > 0 then (output oc buf 0 n; copy ())
+          in
+            copy ();
+            close_out oc
+        with e -> close_out_noerr oc; raise e end
+    with e -> close_in_noerr ic; raise e end;
+    close_in ic
+
 (* Write output to a file with [write], which takes a filename. If the output
 file is also an input file, we must not overwrite it while writing, since the
 input may still be being read from (lazily). Even if not, a failure part way
@@ -3755,32 +3778,34 @@ through would destroy the input. So we write to a temporary file in the same
 directory, and copy it over the output file only once it is complete. We copy
 rather than rename so that the output file keeps its permissions and links, and
 because on Windows a file which is open (here, for reading) cannot be replaced
-by renaming, but can be overwritten. Incremental updates (-update) append to the
-input file, and so write directly. *)
+by renaming, but can be overwritten.
+
+Incremental updates (-update) append to the file they are given. When the
+output is the input file, we write directly. Otherwise, the temporary file
+starts as a copy of the input file, so that the output is the input with the
+update appended, rather than the update appended to whatever the output file
+held before. *)
 let write_output_file outname write =
-  if args.update || not (output_clashes_with_input outname) then write outname else
+  let clashes = output_clashes_with_input outname in
+  if args.update && clashes || not args.update && not clashes then write outname else
+    let input_to_update =
+      if not args.update then None else
+        match
+          option_map (function (InFile s, _, _, _, _, _) -> Some s | _ -> None) args.inputs
+        with
+        | s::_ -> Some s
+        | [] -> error "-update requires the input to be a file"
+    in
     let temp =
       Filename.temp_file ~temp_dir:(Filename.dirname outname) "cpdf" ".tmp"
     in
       (* Register it, so that it is removed if we exit early *)
       tempfiles := temp :: !tempfiles;
-      begin try write temp with e -> (try Sys.remove temp with _ -> ()); raise e end;
       begin try
-        let ic = open_in_bin temp in
-          begin try
-            let oc = open_out_bin outname in
-              begin try
-                let buf = Bytes.create 65536 in
-                let rec copy () =
-                  let n = input ic buf 0 65536 in
-                    if n > 0 then (output oc buf 0 n; copy ())
-                in
-                  copy ();
-                  close_out oc
-              with e -> close_out_noerr oc; raise e end
-          with e -> close_in_noerr ic; raise e end;
-          close_in ic
-      with e ->
+        begin match input_to_update with Some s -> copy_file s temp | None -> () end;
+        write temp
+      with e -> (try Sys.remove temp with _ -> ()); raise e end;
+      begin try copy_file temp outname with e ->
         (* Keep the temporary file, since the output file may be damaged. *)
         tempfiles := List.filter (( <> ) temp) !tempfiles;
         Pdfe.log
@@ -3909,12 +3934,16 @@ let write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf =
         Cpdfutil.progress_line (Printf.sprintf ">>> Writing %s" outname);
         begin match encryption with
           None ->
-            if not is_decompress then
+            if not is_decompress && not args.update then
               begin
                 ignore (Cpdfsqueeze.recompress_pdf pdf);
                 if args.squeeze then Cpdfsqueeze.squeeze ~pagedata:args.squeeze_pagedata ~reprocess:args.squeeze_reprocess ?logto:!logto pdf;
               end;
-            Pdf.remove_unreferenced pdf;
+            (* Not for an incremental update: an object unreferenced in memory
+            may still be referenced by unchanged objects in the file (for
+            example an indirect /Length, which is made direct when read), and
+            the update would free it. *)
+            if not args.update then Pdf.remove_unreferenced pdf;
             really_write_pdf ~is_decompress mk_id pdf outname
         | Some _ ->
             really_write_pdf ~encryption ~is_decompress mk_id pdf outname
@@ -3924,7 +3953,7 @@ let write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf =
         let temp = Filename.temp_file "cpdfstdout" ".pdf" in
           begin match encryption with
             None -> 
-              if not is_decompress then
+              if not is_decompress && not args.update then
                 begin
                   ignore (Cpdfsqueeze.recompress_pdf pdf);
                   if args.squeeze then Cpdfsqueeze.squeeze ~pagedata:args.squeeze_pagedata ~reprocess:args.squeeze_reprocess ?logto:!logto pdf;
@@ -4293,8 +4322,60 @@ let sanitize pdf =
     pdf
 
 (* Main function *)
+(* Operations which may be written as an incremental update (-update). An update
+can only add to the file, so it is refused for operations whose result it cannot
+represent correctly:
+ - those which remove data, such as redaction, since the data would remain in
+   the earlier revision, recoverable with -revision;
+ - those which change encryption, since earlier revisions would keep the old;
+ - those which change streams in a way not visible to the update writer, or
+   change parts of the file an update cannot, such as its header;
+ - those which build a new document, such as merging or splitting.
+Each operation here has been tested to give, with -update, the same document as
+without. Add a new one only after testing it the same way. *)
+let allowed_with_update = function
+  | None -> true
+  | Some op ->
+      match op with
+      | Rotate _ | Rotateby _ | RotateContents _ | Upright | VFlip | HFlip
+      | Shift | ShiftBoxes | Scale | ScaleToFit | ScaleContents _ | Stretch
+      | CenterToFit | Crop | Trim | Bleed | Art | MediaBox | CopyBox | HardBox _
+      | RemoveCrop | RemoveArt | RemoveTrim | RemoveBleed
+      | AddText _ | AddRectangle | ThinLines _ | BlackText | BlackLines | BlackFills
+      | PadBefore | PadAfter | PadEvery _ | PadMultiple _ | PadMultipleBefore _
+      | SetAuthor _ | SetTitle _ | SetSubject _ | SetKeywords _ | SetCreate _
+      | SetModify _ | SetCreator _ | SetProducer _ | SetTrapped | SetUntrapped
+      | SetMetadata _ | SetMetadataDate _ | CreateMetadata | SetLanguage _
+      | SetPageLayout _ | SetPageMode _ | SetNonFullScreenPageMode _
+      | HideToolbar _ | HideMenubar _ | HideWindowUI _ | FitWindow _
+      | CenterWindow _ | DisplayDocTitle _ | Presentation
+      | OpenAtPage _ | OpenAtPageFit _ | OpenAtPageCustom _
+      | AddPageLabels | AddPageLabelsJSON _ | RemovePageLabels
+      | AddBookmarks _ | BookmarksOpenToLevel _
+      | AddAnnotation | AttachFile _ | AddAttachedFilesJSON _ -> true
+      | _ -> false
+
+(* The operations of each part of an AND chain so far. Every one must be allowed
+for a final -update, since the document is passed along in memory. *)
+let ops_in_chain = ref []
+
+let check_update () =
+  ops_in_chain := args.op :: !ops_in_chain;
+  if args.update then
+    begin
+      if args.squeeze then error "-squeeze cannot be used with -update";
+      match List.find_opt (fun op -> not (allowed_with_update op)) !ops_in_chain with
+      | Some (Some op) ->
+          error
+            (Printf.sprintf
+               "-update cannot be used with operation %s. Incremental updates are allowed only for operations which add to or alter a document in place. Not for those which remove data (it would remain in the earlier revision), change encryption, or build a new document."
+               (string_of_op op))
+      | _ -> ()
+    end
+
 let rec go () =
   check_bookmarks_mistake ();
+  check_update ();
   begin match args.op with None -> () | Some op -> Cpdfutil.progress_line (Printf.sprintf "*** Operation %s" (string_of_op op)) end;
   match args.op with
   | Some Version -> print_version ()
@@ -5849,6 +5930,7 @@ let go_withargv argv =
     exit 0
   | _ -> 
   Hashtbl.clear filenames;
+  ops_in_chain := [];
   try
     (* Pre-expand -args *)
     let argv = expand_args argv in

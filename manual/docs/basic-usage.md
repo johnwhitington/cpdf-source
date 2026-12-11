@@ -588,5 +588,20 @@ We can incrementally update a PDF by adding `-update` to a Cpdf command:
 
 `cpdf in.pdf -rotate 90 -update -o in.pdf`
 
-Note the filename is specified twice. An incremental update is never
-linearized: `-l` and `-keep-l` are ignored when `-update` is used.
+Here the filename is specified twice, and the update is appended to the
+input file. If a different output file is given, it is overwritten with a
+copy of the input file with the update appended, and the input file is left
+unchanged. The input must be a file, not standard input.
+
+Only operations which add to or alter a document in place may be used with
+`-update`: for example, adding text, rotating or cropping pages, setting
+metadata, viewer preferences, page labels or bookmarks, adding annotations,
+and attaching files. Cpdf refuses the others with an error. These are
+operations which remove data, such as redaction or removing metadata, since
+an incremental update cannot remove anything: the data would remain in the
+earlier revision, which `-revision` can recover. Also refused are operations
+which change encryption, and those which build a new document, such as
+merging or splitting. With `AND`, every operation in the chain must be one
+which may be used with `-update`. The `-squeeze` option cannot be used with
+`-update`. An incremental update is never linearized: `-l` and `-keep-l` are
+ignored when `-update` is used.

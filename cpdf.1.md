@@ -208,6 +208,13 @@ error.
 **-update**
 
 : Update a file incrementally. As in **cpdf** **in.pdf** ... -update **-o in.pdf**.
+If the output file differs from the input, it receives a copy of the input
+with the update appended, and the input is left unchanged. The input must be a
+file. Only operations which add to or alter a document in place are allowed
+(e.g. adding text, rotating or cropping pages, setting metadata, page labels or
+bookmarks, adding annotations, attaching files); those which remove data,
+change encryption or build a new document are refused, as is **-squeeze**. With
+**AND**, every operation in the chain must be allowed.
 Linearization (**-l**, **-keep-l**) is not done for incremental updates.
 
 # 2. MERGING AND SPLITTING
