@@ -3934,16 +3934,22 @@ let write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf =
         Cpdfutil.progress_line (Printf.sprintf ">>> Writing %s" outname);
         begin match encryption with
           None ->
+            (* Remove unreferenced objects first, so that we don't recompress
+            streams which are not to be written. Not for an incremental update:
+            an object unreferenced in memory may still be referenced by
+            unchanged objects in the file (for example an indirect /Length,
+            which is made direct when read), and the update would free it. *)
+            if not args.update then Pdf.remove_unreferenced pdf;
             if not is_decompress && not args.update then
               begin
                 ignore (Cpdfsqueeze.recompress_pdf pdf);
-                if args.squeeze then Cpdfsqueeze.squeeze ~pagedata:args.squeeze_pagedata ~reprocess:args.squeeze_reprocess ?logto:!logto pdf;
+                if args.squeeze then
+                  begin
+                    Cpdfsqueeze.squeeze ~pagedata:args.squeeze_pagedata ~reprocess:args.squeeze_reprocess ?logto:!logto pdf;
+                    (* Squeezing may leave objects unreferenced. *)
+                    Pdf.remove_unreferenced pdf
+                  end
               end;
-            (* Not for an incremental update: an object unreferenced in memory
-            may still be referenced by unchanged objects in the file (for
-            example an indirect /Length, which is made direct when read), and
-            the update would free it. *)
-            if not args.update then Pdf.remove_unreferenced pdf;
             really_write_pdf ~is_decompress mk_id pdf outname
         | Some _ ->
             really_write_pdf ~encryption ~is_decompress mk_id pdf outname
@@ -3953,11 +3959,17 @@ let write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf =
         let temp = Filename.temp_file "cpdfstdout" ".pdf" in
           begin match encryption with
             None -> 
+              (* As above. *)
+              if not args.update then Pdf.remove_unreferenced pdf;
               if not is_decompress && not args.update then
                 begin
                   ignore (Cpdfsqueeze.recompress_pdf pdf);
-                  if args.squeeze then Cpdfsqueeze.squeeze ~pagedata:args.squeeze_pagedata ~reprocess:args.squeeze_reprocess ?logto:!logto pdf;
-                  Pdf.remove_unreferenced pdf
+                  if args.squeeze then
+                    begin
+                      Cpdfsqueeze.squeeze ~pagedata:args.squeeze_pagedata ~reprocess:args.squeeze_reprocess ?logto:!logto pdf;
+                      (* Squeezing may leave objects unreferenced. *)
+                      Pdf.remove_unreferenced pdf
+                    end
                 end;
                 really_write_pdf ~encryption ~is_decompress mk_id pdf temp;
           | Some _ ->
