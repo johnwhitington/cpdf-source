@@ -47,9 +47,10 @@ val addrectangle :
     string -> bool -> int list -> Pdf.t -> Pdf.t
 
 (**/**)
+val bookmark_info : Pdf.t -> (Pdfmarks.t list * (int, int) Hashtbl.t) Lazy.t
+
 val replace_pairs :
-  Pdfmarks.t list ->
-  (int, int) Hashtbl.t ->
+  (Pdfmarks.t list * (int, int) Hashtbl.t) Lazy.t ->
   Pdf.t ->
   int ->
   string ->

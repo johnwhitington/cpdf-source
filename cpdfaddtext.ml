@@ -224,7 +224,16 @@ let pagelabel pdf num =
    chapter.  Do this by reversing, then keeping everything up to any higher
    level. Then re-reverse and filter to only the level required.  Then, We want
    the first which is on the target page or, if none, the last available. *)
-let bookmark marks fastrefnums level pdf num =
+(* Bookmarks and a fast page-reference lookup, computed only if a %Bookmark
+   special is actually used, and then only once per document. *)
+let bookmark_info pdf =
+  lazy
+    (let refnums = Pdf.page_reference_numbers pdf in
+     let fastrefnums = hashtable_of_dictionary (combine refnums (indx refnums)) in
+       (Pdfmarks.read_bookmarks ~preserve_actions:false pdf, fastrefnums))
+
+let bookmark info level pdf num =
+  let marks, fastrefnums = Lazy.force info in
   let before = takewhile (fun mark -> Pdfpage.pagenumber_of_target ~fastrefnums pdf mark.Pdfmarks.target <= num) marks in
   let pickfrom = keep (fun mark -> mark.Pdfmarks.level = level) (rev (fst (cleavewhile (fun mark -> mark.Pdfmarks.level >= level) (rev before)))) in
   let on_target_page, before_target_page = List.partition (fun mark -> Pdfpage.pagenumber_of_target ~fastrefnums pdf mark.Pdfmarks.target = num) pickfrom in
@@ -235,7 +244,7 @@ let bookmark marks fastrefnums level pdf num =
         | _::_ -> Pdftext.utf8_of_pdfdocstring (last before_target_page).Pdfmarks.text
         | [] -> ""
 
-let replace_pairs marks fastrefnums pdf endpage filename bates batespad num page =
+let replace_pairs info pdf endpage filename bates batespad num page =
     [
      "%PageDiv2", (fun () -> string_of_int ((num + 1) / 2));
      "%Page", (fun () -> string_of_int num);
@@ -245,11 +254,11 @@ let replace_pairs marks fastrefnums pdf endpage filename bates batespad num page
      "%Label", (fun () -> pagelabel pdf num);
      "%EndPage", (fun () -> string_of_int endpage);
      "%EndLabel", (fun () -> pagelabel pdf endpage);
-     "%Bookmark0", (fun () -> bookmark marks fastrefnums 0 pdf num);
-     "%Bookmark1", (fun () -> bookmark marks fastrefnums 1 pdf num);
-     "%Bookmark2", (fun () -> bookmark marks fastrefnums 2 pdf num);
-     "%Bookmark3", (fun () -> bookmark marks fastrefnums 3 pdf num);
-     "%Bookmark4", (fun () -> bookmark marks fastrefnums 4 pdf num);
+     "%Bookmark0", (fun () -> bookmark info 0 pdf num);
+     "%Bookmark1", (fun () -> bookmark info 1 pdf num);
+     "%Bookmark2", (fun () -> bookmark info 2 pdf num);
+     "%Bookmark3", (fun () -> bookmark info 3 pdf num);
+     "%Bookmark4", (fun () -> bookmark info 4 pdf num);
      "%Bates",
         (fun () ->
           (let numstring = string_of_int (bates + num - 1) in
@@ -260,14 +269,11 @@ let replace_pairs marks fastrefnums pdf endpage filename bates batespad num page
                  then numstring
                  else implode (many '0' (w - String.length numstring)) ^ numstring))]
 
-let expand_lines text time pdf endpage filename bates batespad num page lines =
-  let refnums = Pdf.page_reference_numbers pdf in
-  let fastrefnums = hashtable_of_dictionary (combine refnums (indx refnums)) in
-  let marks = Pdfmarks.read_bookmarks ~preserve_actions:false pdf in
+let expand_lines info text time pdf endpage filename bates batespad num page lines =
   let expanded_lines =
     map
       (function text ->
-         process_text time text (replace_pairs marks fastrefnums pdf endpage filename bates batespad num page))
+         process_text time text (replace_pairs info pdf endpage filename bates batespad num page))
       lines
   in
     (* process URLs for justification too *)
@@ -279,6 +285,7 @@ let addtext
   relative_to_box opacity justification filename shift raw url_border rotation pdf
 =
   let endpage = Pdfpage.endpage pdf in
+  let info = bookmark_info pdf in
   let shifts = Cpdfcoord.parse_coordinates pdf shift in
   let addtext_page num page =
     let shift_x, shift_y = List.nth shifts (num - 1) in
@@ -356,13 +363,10 @@ let addtext
               (indx0 (fst fontpack))
         in
           let ops, urls, x, y, hoffset, voffset, text, joffset, rot, rot_h_offset, rot_v_offset, rotate =
-          let refnums = Pdf.page_reference_numbers pdf in
-          let fastrefnums = hashtable_of_dictionary (combine refnums (indx refnums)) in
-          let marks = Pdfmarks.read_bookmarks ~preserve_actions:false pdf in
-            let text = process_text time text (replace_pairs marks fastrefnums pdf endpage filename bates batespad num page) in
+            let text = process_text time text (replace_pairs info pdf endpage filename bates batespad num page) in
             let text, urls = get_urls_line text in
             let lines = map (fun text -> if raw || fontpack <> None then text else charcodes_of_utf8 (Pdftext.read_font pdf fontpdfobj) text) lines in
-            let expanded_lines = expand_lines text time pdf endpage filename bates batespad num page lines in
+            let expanded_lines = expand_lines info text time pdf endpage filename bates batespad num page lines in
             let textwidth = calc_textwidth text
             and allwidths = map calc_textwidth expanded_lines in
               let longest_w = last (sort compare allwidths) in
@@ -615,9 +619,10 @@ let
   let ps = Pdfpage.pages_of_pagetree pdf in
   let used = null_hash () in
   let lines = map unescape_string (split_at_newline text) in
+  let info = bookmark_info pdf in
   iter2
     (fun num page ->
-       let expanded_lines = expand_lines text time pdf endpage filename bates batespad num page lines in
+       let expanded_lines = expand_lines info text time pdf endpage filename bates batespad num page lines in
          let codepoints = map Pdftext.codepoints_of_utf8 expanded_lines in
          iter (iter (fun x -> Hashtbl.replace used x ())) codepoints)
     pages
