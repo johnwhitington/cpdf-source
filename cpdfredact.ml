@@ -459,7 +459,7 @@ let redact_page
   let ops =
     Cpdfcontent.filter
       ~pdf
-      ~helpers: {path_to_jbig2dec; path_to_convert; path_to_jbig2enc; color}
+      ~helpers: {path_to_jbig2dec; path_to_convert; path_to_jbig2enc; color; process_patterns = true}
       ~f
       ~mediabox:(Pdf.parse_rectangle pdf page.Pdfpage.mediabox)
       ~resources:page.Pdfpage.resources

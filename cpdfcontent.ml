@@ -26,7 +26,7 @@ type partial =
   | NoPartial
   | PartialPath of fpoint * fpoint * segment list * subpath list 
 
-type tiling = Tiling
+type tiling = {tiling_objnum : int}
 
 type function_shading =
   {funshading_domain : float * float * float * float;
@@ -78,8 +78,8 @@ type font_data =
    mutable extra_metrics : float * float;
    mutable table : (int, string) Hashtbl.t;
    mutable text_extractor : Pdftext.text_extractor option;
-   mutable codespace : (string * string) list;
-   mutable cidmap : (int * int * int * int) array list}
+   mutable codespace : (string * string) list; (** CMap codespace ranges (low, high) for a CIDKeyed font. Empty for simple fonts. *)
+   mutable cidmap : (int * int * int * int) array list} (** Code-to-CID ranges (code length in bytes, low, high, first CID), in priority order, each array sorted. Empty means the identity mapping. *)
 
 type text_state =
   {mutable character_spacing : float;
@@ -103,6 +103,7 @@ type mode =
 type state =
   {mutable mode : mode;
    mutable ctm : Pdftransform.transform_matrix;
+   mutable pattern_base : Pdftransform.transform_matrix; (* Pattern space for patterns used here: the page's, or the form's. *)
    mutable partial_path : partial;
    mutable path : drawn_path;
    mutable clipping_path : path list;
@@ -158,13 +159,15 @@ type helpers =
   {path_to_jbig2dec : string;
    path_to_convert : string;
    path_to_jbig2enc : string;
-   color : Cpdfutil.colour}
+   color : Cpdfutil.colour;
+   process_patterns : bool}
 
 let empty_helpers =
   {path_to_jbig2dec = "";
    path_to_convert = "";
    path_to_jbig2enc = "";
-   color = Cpdfutil.Grey 0.}
+   color = Cpdfutil.Grey 0.;
+   process_patterns = false}
 
 let initial_text_state () =
   {character_spacing = 0.;
@@ -190,6 +193,7 @@ let initial_text_state () =
 let initial_state (minx, miny, maxx, maxy) =
   {mode = Graphics;
    ctm = Pdftransform.i_matrix;
+   pattern_base = Pdftransform.i_matrix;
    clipping_path =
      [(EvenOdd, [(Not_hole, Closed,
                  [Straight ((minx, miny), (minx, maxy));
@@ -766,8 +770,14 @@ let process_capital_tj ~f ~stack ~state ~resources elts =
        | _ -> [])
       elts)
 
-let read_tiling_pattern _ =
-  ColouredTilingPattern Tiling
+let read_tiling_pattern pdf patterndict name pattern =
+  match Pdf.indirect_number pdf name patterndict with
+  | Some tiling_objnum ->
+      Some
+        (if Pdf.lookup_direct pdf "/PaintType" pattern = Some (Pdf.Integer 2)
+           then UncolouredTilingPattern {tiling_objnum}
+           else ColouredTilingPattern {tiling_objnum})
+  | None -> None
 
 let read_function_shading pdf shading =
   let funshading_domain =
@@ -895,7 +905,7 @@ let read_pattern pdf resources name =
       | None -> None
       | Some pattern ->
           match Pdf.lookup_direct pdf "/PatternType" pattern with
-          | Some (Pdf.Integer 1) -> Some (read_tiling_pattern pattern)
+          | Some (Pdf.Integer 1) -> read_tiling_pattern pdf patterndict name pattern
           | Some (Pdf.Integer 2) -> Some (read_shading_pattern pdf pattern)
           | _ -> None
 
@@ -925,31 +935,29 @@ let clip_bbox paths =
   let bboxes = option_map bbox_of_path paths in
     Some (hd bboxes)
 
+(* The area (minx, maxx, miny, maxy) painted by the current path, allowing for the line width if stroking. *)
+let painted_area ~stroking ~state =
+  match bbox_of_path (transform_path !state.ctm !state.path.path) with
+  | None -> None
+  | Some (minx, maxx, miny, maxy) ->
+      if stroking then
+         let dx0, dy0 = Pdftransform.transform_matrix !state.ctm (0., 0.) in
+         let dx1, dy1 = Pdftransform.transform_matrix !state.ctm (!state.line_width, !state.line_width) in
+         let dx, dy = fabs (dx1 -. dx0), fabs (dy1 -. dy0) in
+           Some (minx -. dx /. 2., maxx +. dx /. 2., miny -. dy /. 2., maxy +. dy /. 2.)
+      else
+        Some (minx, maxx, miny, maxy)
+
 let emit_path_bounding_box ~content ~stroking ~f ~state =
-  let debug = ref false in
   let bbox =
     match content with
-    | Clip | Shading _ ->
-        (*begin match content with Shading _ -> set debug | _ -> () end;*)
-        clip_bbox !state.clipping_path
-    | _ -> bbox_of_path (transform_path !state.ctm !state.path.path)
+    | Clip | Shading _ -> clip_bbox !state.clipping_path
+    | _ -> painted_area ~stroking ~state
   in
     match bbox with
-    | None -> 
-        if !debug then flprint "No bbox found in emit_path_bounding_box\n";
-        false
+    | None -> false
     | Some (minx, maxx, miny, maxy) ->
-        if !debug then Printf.printf "found bbox in emit_path_bounding_box: %f %f %f %f\n" minx maxx miny maxy;
-        let minx, maxx, miny, maxy =
-          if stroking then
-             let dx0, dy0 = Pdftransform.transform_matrix !state.ctm (0., 0.) in
-             let dx1, dy1 = Pdftransform.transform_matrix !state.ctm (!state.line_width, !state.line_width) in
-             let dx, dy = fabs (dx1 -. dx0), fabs (dy1 -. dy0) in
-               (minx -. dx /. 2., maxx +. dx /. 2., miny -. dy /. 2., maxy +. dy /. 2.)
-          else
-            (minx, maxx, miny, maxy)
-        in
-          f ({state = copystate !state; content; bounding_box = Quad (minx, miny, minx, maxy, maxx, maxy, maxx, miny)})
+        f ({state = copystate !state; content; bounding_box = Quad (minx, miny, minx, maxy, maxx, maxy, maxx, miny)})
 
 (* Given an image object number and coordinates within that image, call out to imagemagick to redact the given rectangle. *)
 let rec chop_image pdf ~helpers objnum ctm (x0, y0, x1, y1, x2, y2, x3, y3) =
@@ -1003,6 +1011,9 @@ let rec chop_image pdf ~helpers objnum ctm (x0, y0, x1, y1, x2, y2, x3, y3) =
 
 (* Storage for images to remove. *)
 let to_remove = ref []
+
+(* Tiling patterns being processed, to stop a pattern which uses itself looping. *)
+let patterns_in_progress = null_hash ()
 
 (* TODO Allow this to expand operations, optionally e.g for -remove-xobjects.
    TODO Allow filtering on object, but also on ops (only one of these options at a time though).
@@ -1111,6 +1122,8 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
           (* segs is empty, due to [Op_h] *)
           !state.partial_path <- PartialPath (sp, cp, [], []);
           !state.path <- {filled = true; stroked = false; path = (NonZero, rev subpaths)};
+          (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
+          paint_with_patterns ~pdf ~helpers ~f ~state ~fill:!state.path.filled ~stroke:!state.path.stroked (painted_area ~stroking:false ~state);
           if emit_path_bounding_box ~content:(Path !state.path) ~stroking:false ~f ~state then [Pdfops.Op_n; Pdfops.Op_MP "/CPDF_REMOVED_PATH"] else [op]
       | _ -> [op]
       end
@@ -1127,6 +1140,8 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
               !state.partial_path <- PartialPath (sp, cp, [], []);
               !state.path <- {filled = false; stroked = true; path = (EvenOdd, rev ((Not_hole, Open, rev segs)::subpaths))}
             end;
+          (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
+          paint_with_patterns ~pdf ~helpers ~f ~state ~fill:!state.path.filled ~stroke:!state.path.stroked (painted_area ~stroking:true ~state);
           if emit_path_bounding_box ~content:(Path !state.path) ~stroking:true ~f ~state then [Pdfops.Op_n; Pdfops.Op_MP "/CPDF_REMOVED_PATH"] else [op]
       | _ -> [op]
       end
@@ -1143,6 +1158,8 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
               !state.partial_path <- PartialPath (sp, cp, [], []);
               !state.path <- {filled = true; stroked = true; path = (NonZero, rev ((Not_hole, Open, rev segs)::subpaths))}
             end;
+          (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
+          paint_with_patterns ~pdf ~helpers ~f ~state ~fill:!state.path.filled ~stroke:!state.path.stroked (painted_area ~stroking:true ~state);
           if emit_path_bounding_box ~content:(Path !state.path) ~stroking:true ~f ~state then [Pdfops.Op_n; Pdfops.Op_MP "/CPDF_REMOVED_PATH"] else [op]
       | _ -> [op]
       end
@@ -1160,6 +1177,8 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
               !state.partial_path <- PartialPath (sp, cp, [], []);
               !state.path <- {filled = true; stroked = true; path = (EvenOdd, rev ((Not_hole, Open, rev segs)::subpaths))}
             end;
+          (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
+          paint_with_patterns ~pdf ~helpers ~f ~state ~fill:!state.path.filled ~stroke:!state.path.stroked (painted_area ~stroking:true ~state);
           if emit_path_bounding_box ~content:(Path !state.path) ~stroking:true ~f ~state then [Pdfops.Op_n; Pdfops.Op_MP "/CPDF_REMOVED_PATH"] else [op]
       | _ -> [op]
       end
@@ -1176,6 +1195,8 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
               !state.partial_path <- PartialPath (sp, cp, [], []);
               !state.path <- {filled = true; stroked = false; path = (EvenOdd, rev ((Not_hole, Open, rev segs)::subpaths))}
             end;
+          (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
+          paint_with_patterns ~pdf ~helpers ~f ~state ~fill:!state.path.filled ~stroke:!state.path.stroked (painted_area ~stroking:false ~state);
           if emit_path_bounding_box ~content:(Path !state.path) ~stroking:false ~f ~state then [Pdfops.Op_n; Pdfops.Op_MP "/CPDF_REMOVED_PATH"] else [op]
       | _ -> [op]
       end
@@ -1284,11 +1305,13 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       clear tj_we_deleted;
       let op = optimise_tj (process_tj ~f ~stack ~state ~resources s) in
       let marker = if !tj_we_deleted then [Pdfops.Op_MP "/CPDF_REMOVED_TEXT"] else [] in
+        paint_text_with_patterns ~pdf ~helpers ~f ~state;
         marker @ [op]
   | Pdfops.Op_TJ l ->
       clear tj_we_deleted;
       let op = Pdfops.Op_TJ (optimise_capital_tj (process_capital_tj ~f ~stack ~state ~resources l)) in
       let marker = if !tj_we_deleted then [Pdfops.Op_MP "/CPDF_REMOVED_TEXT"] else [] in
+        paint_text_with_patterns ~pdf ~helpers ~f ~state;
         marker @ [op]
   | Pdfops.Op_' s ->
       ignore (map (process_op ~pdf ~helpers ~f ~stack ~state ~resources) [Pdfops.Op_T']);
@@ -1444,6 +1467,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
                   let saved_font_cache = Hashtbl.copy !state.text_state.font_cache in
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources Pdfops.Op_q);
                     !state.ctm <- Pdftransform.matrix_compose !state.ctm matrix;
+                    !state.pattern_base <- !state.ctm;
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_re (minx, miny, maxx -. minx, maxy -. miny)));
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_W));
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_n));
@@ -1498,6 +1522,103 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       [op]
   | Pdfops.Op_Comment _ ->
       [op]
+
+(* Tiling patterns. When something is painted with a tiling pattern, we filter
+   the pattern's content stream, like a form's. An object in it appears once
+   in each tile, so it is taken to be hit if any of its copies within the
+   painted area is. It is then removed from the pattern, so from every tile,
+   and from every other use of the pattern, as for forms. Images in patterns
+   are removed rather than chopped. *)
+and paint_with_patterns ~pdf ~helpers ~f ~state ~fill ~stroke area =
+  match area with
+  | Some area when helpers.process_patterns ->
+      let process = function
+        | Pattern (ColouredTilingPattern t | UncolouredTilingPattern t) ->
+            process_tiling_pattern ~pdf ~helpers ~f ~state t.tiling_objnum area
+        | _ -> ()
+      in
+        if fill then process !state.colour_non_stroke;
+        if stroke then process !state.colour_stroke
+  | _ -> ()
+
+(* Text painted with a pattern. We do not have the glyph's area, so use the
+   clipping area. As for paths, this is done whether or not the text is removed. *)
+and paint_text_with_patterns ~pdf ~helpers ~f ~state =
+  if helpers.process_patterns then
+    let mode = !state.text_state.rendering_mode in
+      paint_with_patterns
+        ~pdf ~helpers ~f ~state ~fill:(mem mode [0; 2; 4; 6]) ~stroke:(mem mode [1; 2; 5; 6])
+        (clip_bbox !state.clipping_path)
+
+and process_tiling_pattern ~pdf ~helpers ~f ~state objnum (aminx, amaxx, aminy, amaxy) =
+  if not (Hashtbl.mem patterns_in_progress objnum) then
+    match Pdf.lookup_obj pdf objnum with
+    | Pdf.Stream ({contents = (dict, _)} as r) ->
+        Hashtbl.add patterns_in_progress objnum ();
+        Fun.protect ~finally:(fun () -> Hashtbl.remove patterns_in_progress objnum) (fun () ->
+          let pctm = Pdftransform.matrix_compose !state.pattern_base (Pdf.parse_matrix pdf "/Matrix" dict) in
+          let step name = match Pdf.lookup_direct pdf name dict with Some x -> fabs (Pdf.getnum pdf x) | None -> 0. in
+          let xstep, ystep = step "/XStep", step "/YStep" in
+          let resources = match Pdf.lookup_direct pdf "/Resources" dict with Some (Pdf.Dictionary _ as d) -> d | _ -> Pdf.Dictionary [] in
+          (* Tile offsets in page space *)
+          let ox, oy = Pdftransform.transform_matrix pctm (0., 0.) in
+          let ux, uy = let x, y = Pdftransform.transform_matrix pctm (xstep, 0.) in (x -. ox, y -. oy) in
+          let vx, vy = let x, y = Pdftransform.transform_matrix pctm (0., ystep) in (x -. ox, y -. oy) in
+          (* Bounds, in pattern space, of points given in page space *)
+          let inverse = Pdftransform.matrix_invert pctm in
+          let pattern_bounds points =
+            let points = map (Pdftransform.transform_matrix inverse) points in
+              fold_left fmin max_float (map fst points), fold_left fmax (~-. max_float) (map fst points),
+              fold_left fmin max_float (map snd points), fold_left fmax (~-. max_float) (map snd points)
+          in
+          let pminx, pmaxx, pminy, pmaxy = pattern_bounds [(aminx, aminy); (aminx, amaxy); (amaxx, amaxy); (amaxx, aminy)] in
+          (* Tiles i whose copy of [lo, hi] meets [amin, amax] *)
+          let tiles step lo hi amin amax =
+            if step = 0. then [0] else
+              let a, b = ceil ((amin -. hi) /. step), floor ((amax -. lo) /. step) in
+                if b < a then [] else if b -. a > 1e6 then [max_int] else ilist (int_of_float a) (int_of_float b)
+          in
+          let hit = ref false in
+          let f' c =
+            let r =
+              match c.content with
+              | Clip -> f c
+              | Image (_, true, _) -> false (* Never chop *)
+              | _ ->
+                  let Quad (x0, y0, x1, y1, x2, y2, x3, y3) = c.bounding_box in
+                  let bminx, bmaxx, bminy, bmaxy = pattern_bounds [(x0, y0); (x1, y1); (x2, y2); (x3, y3)] in
+                  let is = tiles xstep bminx bmaxx pminx pmaxx and js = tiles ystep bminy bmaxy pminy pmaxy in
+                    if is = [max_int] || js = [max_int] || length is * length js > 100000 then
+                      (* Too many copies: treat the object as being anywhere in the painted area. *)
+                      f {c with bounding_box = Quad (aminx, aminy, aminx, amaxy, amaxx, amaxy, amaxx, aminy)}
+                    else
+                      List.exists
+                        (fun i ->
+                           List.exists
+                             (fun j ->
+                                let dx = float i *. ux +. float j *. vx and dy = float i *. uy +. float j *. vy in
+                                  f {c with bounding_box = Quad (x0 +. dx, y0 +. dy, x1 +. dx, y1 +. dy, x2 +. dx, y2 +. dy, x3 +. dx, y3 +. dy)})
+                             js)
+                        is
+            in
+              if r then set hit;
+              r
+          in
+          let pstate = initial_state (aminx, aminy, amaxx, amaxy) in
+            pstate.ctm <- pctm;
+            pstate.pattern_base <- pctm;
+            (* Parse a copy, since parsing decodes the stream in place, and the pattern may not change. *)
+            let ops = Pdfops.parse_operators pdf resources [Pdf.Stream (ref !r)] in
+            let ops = flatten (map (process_op ~pdf ~helpers ~f:f' ~stack:(ref []) ~state:(ref pstate) ~resources) ops) in
+              if !hit then
+                (* Write back the pattern, uncompressed, without our removal markers, which are only needed for structure. *)
+                let ops = lose (function Pdfops.Op_MP s | Pdfops.Op_DP (s, _) -> starts_with "/CPDF_" s | _ -> false) ops in
+                  match Pdfops.stream_of_ops ops with
+                  | Pdf.Stream {contents = (_, Pdf.Got bytes)} ->
+                      let dict = fold_left Pdf.remove_dict_entry dict ["/Filter"; "/DecodeParms"] in
+                        r := (Pdf.add_dict_entry dict "/Length" (Pdf.Integer (Pdfio.bytes_size bytes)), Pdf.Got bytes)
+                  | _ -> assert false)
+    | _ -> ()
 
 and process_form_xobject ~pdf ~helpers ~f ~stack ~state ~resources obj =
   let content = [Pdf.direct pdf obj] in

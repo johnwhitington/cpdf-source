@@ -35,7 +35,7 @@ type partial =
   | NoPartial
   | PartialPath of fpoint * fpoint * segment list * subpath list 
 
-type tiling = Tiling
+type tiling = {tiling_objnum : int}
 
 type function_shading =
   {funshading_domain : float * float * float * float;
@@ -87,8 +87,8 @@ type font_data =
    mutable extra_metrics : float * float;
    mutable table : (int, string) Hashtbl.t;
    mutable text_extractor : Pdftext.text_extractor option;
-   mutable codespace : (string * string) list; (** CMap codespace ranges (low, high) for a CIDKeyed font. Empty for simple fonts. *)
-   mutable cidmap : (int * int * int * int) array list} (** Code-to-CID ranges (code length in bytes, low, high, first CID), in priority order, each array sorted. Empty means the identity mapping. *)
+   mutable codespace : (string * string) list;
+   mutable cidmap : (int * int * int * int) array list}
 
 type text_state =
   {mutable character_spacing : float;
@@ -112,6 +112,7 @@ type mode =
 type state =
   {mutable mode : mode;
    mutable ctm : Pdftransform.transform_matrix;
+   mutable pattern_base : Pdftransform.transform_matrix;
    mutable partial_path : partial;
    mutable path : drawn_path;
    mutable clipping_path : path list;
@@ -158,7 +159,8 @@ type helpers =
   {path_to_jbig2dec : string;
    path_to_convert : string;
    path_to_jbig2enc : string;
-   color : Cpdfutil.colour}
+   color : Cpdfutil.colour;
+   process_patterns : bool}
 
 (** The empty helpers, when a placeholder is required. *)
 val empty_helpers : helpers
