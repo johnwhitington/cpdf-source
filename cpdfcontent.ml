@@ -1316,7 +1316,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
   | Pdfops.Op_sc fl | Pdfops.Op_scn fl ->
       !state.colour_non_stroke <- Floats fl;
       [op]
-  | Pdfops.Op_SCNName (s, fl) ->
+  | Pdfops.Op_scnName (s, fl) ->
       begin match !state.colourspace_non_stroke with
       | Pdfspace.Pattern | Pdfspace.PatternWithBaseColourspace _ ->
           begin match read_pattern pdf resources s with
@@ -1327,7 +1327,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
           !state.colour_non_stroke <- Named (s, fl)
       end;
       [op]
-  | Pdfops.Op_scnName (s, fl) ->
+  | Pdfops.Op_SCNName (s, fl) ->
       begin match !state.colourspace_stroke with
       | Pdfspace.Pattern | Pdfspace.PatternWithBaseColourspace _ ->
           begin match read_pattern pdf resources s with
