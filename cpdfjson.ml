@@ -287,7 +287,7 @@ let pdf_of_json json =
     | _ -> error "bad root 2"
   in
   let objmap = P.pdfobjmap_empty () in
-    List.iter (fun (k, v) -> Hashtbl.add objmap k (ref (P.Parsed v), 0)) objects;
+    List.iter (fun (k, v) -> P.pdfobjmap_add k (P.Parsed v) 0 objmap) objects;
     let objects =
       {P.maxobjnum = 0;
        P.parse = None;

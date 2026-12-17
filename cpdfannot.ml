@@ -217,7 +217,11 @@ let set_annotations_json pdf i =
              | _ -> error "Bad annots entry")
            entries)
       in
-      let pdf_objnums = map fst (list_of_hashtbl pdf.Pdf.objects.Pdf.pdfobjects) in
+      let pdf_objnums =
+        let l = ref [] in
+          Pdf.pdfobjmap_iter (fun k _ -> l := k::!l) pdf.Pdf.objects.Pdf.pdfobjects;
+          rev !l
+      in
       let change_table =
         hashtable_of_dictionary (map2 (fun f t -> (f, t)) pdf_objnums (ilist (maxobjnum + 1) (maxobjnum + length pdf_objnums)))
       in
