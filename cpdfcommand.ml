@@ -4023,9 +4023,8 @@ let fast_write_split_pdfs
                    args.encoding marks main_pdf splitlevel spec number
                    (stem original_filename) startpage endpage
              in
-               (* pdf_of_pages has already removed the pages not wanted, so
-               there are none to nullify. *)
-               Pdf.remove_unreferenced ~nullify_deleted_pages:false pdf;
+               (* pdf_of_pages returns only the objects reachable from the new
+               document, so there is nothing unreferenced to remove. *)
                if sq then Cpdfsqueeze.squeeze ~pagedata:args.squeeze_pagedata ~reprocess:args.squeeze_reprocess ?logto:!logto pdf;
                Cpdfutil.progress_line (Printf.sprintf ">>> Writing %s" name);
                really_write_pdf ~encryption:enc (not (enc = None)) pdf name)

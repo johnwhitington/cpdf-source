@@ -293,7 +293,8 @@ let pdf_of_json json =
        P.parse = None;
        P.pdfobjects = objmap;
        P.object_stream_ids = null_hash ();
-       P.log = []}
+       P.log = [];
+       P.read_through = None}
     in
       {P.major;
        P.minor;
