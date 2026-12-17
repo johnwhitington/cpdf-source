@@ -45,7 +45,7 @@ malformed, camlpdf refuses to read it, since only the latest revision can be
 reconstructed. Reconstructing with gs would not help either, for the same
 reason, so this is a soft error too. *)
 let soften_read_error = function
-  | Pdf.PDFError s when String.length s >=10 && String.sub s 0 10 = "Encryption" ->
+  | Pdf.PDFError s when String.starts_with ~prefix:"Encryption" s ->
       raise (Cpdferror.SoftError "Bad owner or user password when reading document")
   | Pdf.PDFError s when String.starts_with ~prefix:"Cannot read revision " s ->
       raise (Cpdferror.SoftError s)

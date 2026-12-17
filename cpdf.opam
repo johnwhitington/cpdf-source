@@ -9,7 +9,7 @@ build: [
   ["dune" "build" "-p" name "-j" jobs "@install"]
 ]
 depends: [
-  "ocaml" {>= "4.10.0"}
+  "ocaml" {>= "5.1"}
   "camlpdf" {= version}
 ]
 homepage: "http://github.com/johnwhitington/cpdf-source"

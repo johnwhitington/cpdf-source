@@ -7,8 +7,8 @@ PACKS = camlpdf
 TARGETS := native-code
 
 OCAMLFLAGS = -bin-annot
-OCAMLNCFLAGS = -g -safe-string -w -3
-OCAMLBCFLAGS = -g -safe-string -w -3
+OCAMLNCFLAGS = -g -w -3
+OCAMLBCFLAGS = -g -w -3
 OCAMLLDFLAGS = -g
 
 all : $(TARGETS)

@@ -105,12 +105,6 @@ let strftime_pairs =
    'p', strf_p; 'S', strf_S; 'T', strf_T; 'u', strf_u;
    'w', strf_w; 'Y', strf_Y; '%', strf_percent]
 
-let contents_of_file filename =
-  let ch = open_in_bin filename in
-  let s = really_input_string ch (in_channel_length ch) in
-    close_in ch;
-    s
-
 (* Platform-independent current time and date with no Unix module *)
 let utf8_of_utf16le s =
   implode (drop_evens (tl (tl (explode s))))

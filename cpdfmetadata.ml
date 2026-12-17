@@ -94,12 +94,7 @@ let set_metadata_from_bytes keepversion data pdf =
                  if pdf.Pdf.major > 1 || keepversion then pdf.Pdf.minor else max 4 pdf.Pdf.minor}
 
 let set_metadata keepversion filename pdf =
-  let ch = open_in_bin filename in
-    let data = mkbytes (in_channel_length ch) in
-      for x = 0 to bytes_size data - 1 do
-        bset data x (input_byte ch)
-      done;
-      set_metadata_from_bytes keepversion data pdf
+  set_metadata_from_bytes keepversion (bytes_of_string (contents_of_file filename)) pdf
 
 (* Remove metadata *)
 let remove_metadata pdf =

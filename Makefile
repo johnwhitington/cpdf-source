@@ -22,8 +22,8 @@ PACKS = unix camlpdf
 
 CFLAGS = -fPIC -g
 OCAMLFLAGS = -bin-annot
-OCAMLNCFLAGS = -g -safe-string
-OCAMLBCFLAGS = -g -safe-string
+OCAMLNCFLAGS = -g
+OCAMLBCFLAGS = -g
 OCAMLLDFLAGS = -g
 
 TARGETS := byte-code byte-code-library htdoc

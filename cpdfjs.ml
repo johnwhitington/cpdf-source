@@ -16,7 +16,7 @@ let remove_javascript pdf =
       | None -> d
     in
       match Pdf.lookup_direct pdf "/URI" d with
-      | Some (Pdf.String s) when String.length s >= 11 && String.sub s 0 11 = "javascript:" -> Pdf.add_dict_entry d "/URI" (Pdf.String "")
+      | Some (Pdf.String s) when String.starts_with ~prefix:"javascript:" s -> Pdf.add_dict_entry d "/URI" (Pdf.String "")
       | _ -> d
   in
     Pdf.objselfmap (remove_javascript_single_object f pdf) pdf;
@@ -38,7 +38,7 @@ let contains_javascript pdf =
     | _ -> ()
     end;
     begin match Pdf.lookup_direct pdf "/URI" d with
-    | Some (Pdf.String s) when String.length s >= 11 && String.sub s 0 11 = "javascript:" -> set found; d
+    | Some (Pdf.String s) when String.starts_with ~prefix:"javascript:" s -> set found; d
     | _ -> d
     end
   in
