@@ -405,7 +405,7 @@ let add_annotation (minx, miny, maxx, maxy)
         [Cpdfutil.colour_op fill_color;
          Pdfops.Op_gs "/gsaa";
          Pdfops.Op_cm {Pdftransform.a = 1.; b = 0.; c = 0.; d = 1.; e = 0.; f = 0.};
-         Pdfops.Op_m (minx, miny); Pdfops.Op_l (maxx, miny); Pdfops.Op_l (maxx, maxy); Pdfops.Op_l (minx, maxy); Pdfops.Op_l (minx, miny);
+         Pdfops.Op_m {Pdfops.x = minx; y = miny}; Pdfops.Op_l {Pdfops.x = maxx; y = miny}; Pdfops.Op_l {Pdfops.x = maxx; y = maxy}; Pdfops.Op_l {Pdfops.x = minx; y = maxy}; Pdfops.Op_l {Pdfops.x = minx; y = miny};
          Pdfops.Op_f]
       in
         match overlay with
@@ -423,7 +423,7 @@ let add_annotation (minx, miny, maxx, maxy)
          Pdfops.Op_gs "/gsaa";
          Pdfops.Op_w 1.5;
          Pdfops.Op_J 2;
-         Pdfops.Op_m (minx, miny); Pdfops.Op_l (maxx, miny); Pdfops.Op_l (maxx, maxy); Pdfops.Op_l (minx, maxy); Pdfops.Op_l (minx, miny);
+         Pdfops.Op_m {Pdfops.x = minx; y = miny}; Pdfops.Op_l {Pdfops.x = maxx; y = miny}; Pdfops.Op_l {Pdfops.x = maxx; y = maxy}; Pdfops.Op_l {Pdfops.x = minx; y = maxy}; Pdfops.Op_l {Pdfops.x = minx; y = miny};
          Pdfops.Op_S],
          (Pdf.Dictionary [("/ExtGState", Pdf.Dictionary [("/gsaa", Pdf.Dictionary [("/ca", Pdf.Real applied_opacity); ("/CA", Pdf.Real applied_opacity)])])])
     in

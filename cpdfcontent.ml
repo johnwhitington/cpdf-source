@@ -657,10 +657,10 @@ let rec optimise_capital_tj l =
 
 let optimise_tj = function
   | Pdfops.Op_Tj s -> Pdfops.Op_Tj s
-  | Pdfops.Op_TJ l ->
-      begin match optimise_capital_tj l with
+  | Pdfops.Op_TJ t ->
+      begin match optimise_capital_tj (Pdfops.tj_to_list t) with
       | [Pdf.String s] -> Pdfops.Op_Tj s
-      | tj -> Pdfops.Op_TJ tj
+      | tj -> Pdfops.Op_TJ (Pdfops.tj_of_list tj)
       end
   | _ -> assert false
 
@@ -702,7 +702,7 @@ let process_tj ~f ~stack ~state ~resources s =
         let total_width =
           ~-.(fold_left ( +. ) 0. (map (fun (_, b, w, _) -> w +. character_spacing /. !state.text_state.font_size +. (if is_space b then 1. else 0.) *. word_spacing /. !state.text_state.font_size) triples) *. 1000.)
         in
-          Pdfops.Op_TJ [Pdf.Real total_width]
+          Pdfops.Op_TJ (Pdfops.tj_of_list [Pdf.Real total_width])
       else if List.for_all (function (_, _, _, false) -> true | _ -> false) triples then
         Pdfops.Op_Tj s
       else
@@ -713,7 +713,7 @@ let process_tj ~f ~stack ~state ~resources s =
               Pdf.Real (~-.(fold_left ( +. ) 0. (map (fun (_, b, w, _) -> w +. character_spacing /. !state.text_state.font_size +. (if is_space b then 1. else 0.) *. word_spacing /. !state.text_state.font_size) l)) *. 1000.)
         in
           let groups = split_around_two (fun (_, _, _, f_result) (_, _, _, f_result') -> f_result <> f_result') triples in
-            Pdfops.Op_TJ (map compose_tj_group groups)
+            Pdfops.Op_TJ (Pdfops.tj_of_list (map compose_tj_group groups))
     in
     let triples =
       map2
@@ -761,7 +761,7 @@ let process_capital_tj ~f ~stack ~state ~resources elts =
     (map
       (function
        | Pdf.String s ->
-           (match process_tj ~f ~stack ~state ~resources s with Pdfops.Op_Tj s -> [Pdf.String s] | Pdfops.Op_TJ l -> l | _ -> assert false)
+           (match process_tj ~f ~stack ~state ~resources s with Pdfops.Op_Tj s -> [Pdf.String s] | Pdfops.Op_TJ t -> Pdfops.tj_to_list t | _ -> assert false)
        | Pdf.Real n ->
            let tx = if vertical then 0.  else (~-.n /. 1000.) *. !state.text_state.horizontal_scaling *. !state.text_state.font_size in
            let ty = if vertical then (~-.n /. 1000.) *. !state.text_state.font_size else 0. in
@@ -1054,7 +1054,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
   | Pdfops.Op_cm m ->
       !state.ctm <- Pdftransform.matrix_compose !state.ctm m;
       [op]
-  | Pdfops.Op_m (x, y) ->
+  | Pdfops.Op_m {Pdfops.x; y} ->
       begin match !state.partial_path with
       | PartialPath (sp, cp, segs, subpaths) ->
           !state.partial_path <-
@@ -1065,14 +1065,14 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
           !state.partial_path <- PartialPath ((x, y), (x, y), [], [])
       end;
       [op]
-  | Pdfops.Op_l (x, y) ->
+  | Pdfops.Op_l {Pdfops.x; y} ->
       begin match !state.partial_path with 
       | PartialPath (sp, cp, segs, subpaths) ->
           !state.partial_path <- PartialPath (sp, (x, y), Straight (cp, (x, y))::segs, subpaths)
       | _ -> ()
       end;
       [op]
-  | Pdfops.Op_c (a, b, c, d, e, f) ->
+  | Pdfops.Op_c {Pdfops.x1 = a; y1 = b; x2 = c; y2 = d; x3 = e; y3 = f} ->
       begin match !state.partial_path with 
       | PartialPath (sp, cp, segs, subpaths) ->
           let ep = (e, f) in
@@ -1204,11 +1204,11 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       ignore (emit_path_bounding_box ~content:Clip ~stroking:false ~f ~state);
       !state.partial_path <- NoPartial;
       [op]
-  | Pdfops.Op_re (x, y, w, h) ->
+  | Pdfops.Op_re {Pdfops.rx = x; ry = y; rw = w; rh = h} ->
       ignore
         (map
           (process_op ~pdf ~helpers ~f ~stack ~state ~resources)
-          [Pdfops.Op_m (x, y); Pdfops.Op_l (x +. w, y); Pdfops.Op_l (x +. w, y +. h); Pdfops.Op_l (x, y +. h); Pdfops.Op_h]);
+          [Pdfops.Op_m {Pdfops.x; y}; Pdfops.Op_l {Pdfops.x = x +. w; y = y}; Pdfops.Op_l {Pdfops.x = x +. w; y = y +. h}; Pdfops.Op_l {Pdfops.x = x; y = y +. h}; Pdfops.Op_h]);
       [op]
   | Pdfops.Op_W ->
       begin match !state.partial_path with
@@ -1287,19 +1287,19 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
   | Pdfops.Op_Ts f ->
       !state.text_state.rise <- f;
       [op]
-  | Pdfops.Op_Td (f1, f2) ->
+  | Pdfops.Op_Td {Pdfops.x = f1; y = f2} ->
       !state.text_state.t_lm <- Pdftransform.matrix_compose !state.text_state.t_lm (Pdftransform.mktranslate f1 f2);
       !state.text_state.t_m <- !state.text_state.t_lm;
       [op]
-  | Pdfops.Op_TD (f1, f2) ->
-      ignore (map (process_op ~pdf ~helpers ~f ~stack ~state ~resources) [(Pdfops.Op_TL ~-.f2); (Pdfops.Op_Td (f1, f2))]);
+  | Pdfops.Op_TD {Pdfops.x = f1; y = f2} ->
+      ignore (map (process_op ~pdf ~helpers ~f ~stack ~state ~resources) [(Pdfops.Op_TL ~-.f2); (Pdfops.Op_Td {Pdfops.x = f1; y = f2})]);
       [op]
   | Pdfops.Op_Tm m ->
       !state.text_state.t_m <- m;
       !state.text_state.t_lm <- m;
       [op]
   | Pdfops.Op_T' ->
-      ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_TD (0., ~-.(!state.text_state.leading))));
+      ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_TD {Pdfops.x = 0.; y = ~-.(!state.text_state.leading)}));
       [op]
   | Pdfops.Op_Tj s ->
       clear tj_we_deleted;
@@ -1307,9 +1307,9 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       let marker = if !tj_we_deleted then [Pdfops.Op_MP "/CPDF_REMOVED_TEXT"] else [] in
         paint_text_with_patterns ~pdf ~helpers ~f ~state;
         marker @ [op]
-  | Pdfops.Op_TJ l ->
+  | Pdfops.Op_TJ t ->
       clear tj_we_deleted;
-      let op = Pdfops.Op_TJ (optimise_capital_tj (process_capital_tj ~f ~stack ~state ~resources l)) in
+      let op = Pdfops.Op_TJ (Pdfops.tj_of_list (optimise_capital_tj (process_capital_tj ~f ~stack ~state ~resources (Pdfops.tj_to_list t)))) in
       let marker = if !tj_we_deleted then [Pdfops.Op_MP "/CPDF_REMOVED_TEXT"] else [] in
         paint_text_with_patterns ~pdf ~helpers ~f ~state;
         marker @ [op]
@@ -1319,7 +1319,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
   | Pdfops.Op_'' (f1, f2, s) ->
       ignore (map (process_op ~pdf ~helpers ~f ~stack ~state ~resources) [(Pdfops.Op_Tw f1); (Pdfops.Op_Tc f2)]);
       Pdfops.Op_Tw f1::Pdfops.Op_Tc f2::process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_' s)
-  | Pdfops.Op_d0 (f1, f2) ->
+  | Pdfops.Op_d0 {Pdfops.x = f1; y = f2} ->
       !state.d0 <- Some (f1, f2);
       [op]
   | Pdfops.Op_d1 (f1, f2, f3, f4, f5, f6) ->
@@ -1369,19 +1369,19 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       !state.colourspace_non_stroke <- Pdfspace.DeviceGray;
       !state.colour_non_stroke <- Floats [f];
       [op]
-  | Pdfops.Op_RG (f1, f2, f3) ->
+  | Pdfops.Op_RG {Pdfops.red = f1; green = f2; blue = f3} ->
       !state.colourspace_stroke <- Pdfspace.DeviceRGB;
       !state.colour_stroke <- Floats [f1; f2; f3];
       [op]
-  | Pdfops.Op_rg (f1, f2, f3) ->
+  | Pdfops.Op_rg {Pdfops.red = f1; green = f2; blue = f3} ->
       !state.colourspace_non_stroke <- Pdfspace.DeviceRGB;
       !state.colour_non_stroke <- Floats [f1; f2; f3];
       [op]
-  | Pdfops.Op_K (f1, f2, f3, f4) ->
+  | Pdfops.Op_K {Pdfops.cyan = f1; magenta = f2; yellow = f3; black = f4} ->
       !state.colourspace_stroke <- Pdfspace.DeviceCMYK;
       !state.colour_stroke <- Floats [f1; f2; f3; f4];
       [op]
-  | Pdfops.Op_k (f1, f2, f3, f4) ->
+  | Pdfops.Op_k {Pdfops.cyan = f1; magenta = f2; yellow = f3; black = f4} ->
       !state.colourspace_non_stroke <- Pdfspace.DeviceCMYK;
       !state.colour_non_stroke <- Floats [f1; f2; f3; f4];
       [op]
@@ -1468,7 +1468,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources Pdfops.Op_q);
                     !state.ctm <- Pdftransform.matrix_compose !state.ctm matrix;
                     !state.pattern_base <- !state.ctm;
-                    ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_re (minx, miny, maxx -. minx, maxy -. miny)));
+                    ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_re {Pdfops.rx = minx; ry = miny; rw = maxx -. minx; rh = maxy -. miny}));
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_W));
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_n));
                     Hashtbl.clear !state.text_state.font_cache;
@@ -1850,7 +1850,7 @@ let substantive =
   List.exists
     (function
      | Pdfops.Op_Tj x when String.length x > 0 -> true
-     | Op_TJ tjs when List.exists (function Pdf.String "" -> false | Pdf.String _ -> true | _ -> false) tjs -> true
+     | Op_TJ tjs when List.exists (function Pdf.String "" -> false | Pdf.String _ -> true | _ -> false) (Pdfops.tj_to_list tjs) -> true
      | _ -> false)
 
 (* Contains only empty Tj/TJ elements and Td and Tm. *)

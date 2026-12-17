@@ -251,7 +251,7 @@ let hard_box pdf range boxname mediabox_if_missing fast =
                  then Pdf.parse_rectangle pdf page.Pdfpage.mediabox
                  else error (Printf.sprintf "hard_box: box %s not found" boxname)
        in
-         let ops = [Pdfops.Op_re (minx, miny, maxx -. minx, maxy -. miny); Pdfops.Op_W; Pdfops.Op_n] in
+         let ops = [Pdfops.Op_re {Pdfops.rx = minx; ry = miny; rw = maxx -. minx; rh = maxy -. miny}; Pdfops.Op_W; Pdfops.Op_n] in
            Pdfpage.prepend_operators pdf ops ~fast page))
     pdf
     range
@@ -1000,10 +1000,10 @@ let show_boxes_page fast pdf _ page =
     match get_rectangle pdf page boxname with
       Some (r1, r2, r3, r4) ->
         [Pdfops.Op_q;
-         Pdfops.Op_RG (r /. 255., g /. 255., b /. 255.);
+         Pdfops.Op_RG {Pdfops.red = r /. 255.; green = g /. 255.; blue = b /. 255.};
          Pdfops.Op_w 1.;
          Pdfops.Op_d ((if on = 0. && off = 0. then [] else [on; off]), 0.);
-         Pdfops.Op_re (r1, r2, r3 -. r1, r4 -. r2);
+         Pdfops.Op_re {Pdfops.rx = r1; ry = r2; rw = r3 -. r1; rh = r4 -. r2};
          Pdfops.Op_S;
          Pdfops.Op_Q]
     | None -> []
@@ -1025,8 +1025,8 @@ let show_boxes ?(fast=false) pdf range =
 let allowance = 9.
 
 let line (x0, y0, x1, y1) =
-  [Pdfops.Op_m (x0, y0);
-   Pdfops.Op_l (x1, y1);
+  [Pdfops.Op_m {Pdfops.x = x0; y = y0};
+   Pdfops.Op_l {Pdfops.x = x1; y = y1};
    Pdfops.Op_s]
 
 let trim_marks_page fast pdf n page =
@@ -1034,7 +1034,7 @@ let trim_marks_page fast pdf n page =
   | Some (tminx, tminy, tmaxx, tmaxy), Some (minx, miny, maxx, maxy) ->
       let ops =
         [Pdfops.Op_q;
-         Pdfops.Op_K (1., 1., 1., 1.);
+         Pdfops.Op_K {Pdfops.cyan = 1.; magenta = 1.; yellow = 1.; black = 1.};
          Pdfops.Op_w 1.]
          @ [Pdfops.begin_artifact]
          @ line (minx, tmaxy, tminx -. allowance, tmaxy) (* top left *)

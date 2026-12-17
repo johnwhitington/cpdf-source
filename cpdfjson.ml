@@ -144,10 +144,10 @@ let rec op_of_json = function
   | `List [`String "EMC"] -> O.Op_EMC
   | `List [`String "BX"] -> O.Op_BX
   | `List [`String "EX"] -> O.Op_EX
-  | `List [a; b; c; d; `String "re"] -> O.Op_re (opf a, opf b, opf c, opf d)
-  | `List [a; b; c; d; `String "k"] -> O.Op_k (opf a, opf b, opf c, opf d)
-  | `List [a; b; `String "m"] -> O.Op_m (opf a, opf b)
-  | `List [a; b; `String "l"] -> O.Op_l (opf a, opf b)
+  | `List [a; b; c; d; `String "re"] -> O.Op_re {Pdfops.rx = opf a; ry = opf b; rw = opf c; rh = opf d}
+  | `List [a; b; c; d; `String "k"] -> O.Op_k {Pdfops.cyan = opf a; magenta = opf b; yellow = opf c; black = opf d}
+  | `List [a; b; `String "m"] -> O.Op_m {Pdfops.x = opf a; y = opf b}
+  | `List [a; b; `String "l"] -> O.Op_l {Pdfops.x = opf a; y = opf b}
   | `List [`String s; obj; `String "BDC"] -> O.Op_BDC (s, object_of_json obj)
   | `List [`String s; `String "gs"] -> O.Op_gs s
   | `List [`String s; `String "Do"] -> O.Op_Do s
@@ -163,7 +163,7 @@ let rec op_of_json = function
   | `List [a; `String "M"] -> O.Op_M (opf a)
   | `List [`String s; `String "ri"] -> O.Op_ri s
   | `List [a; `String "i"] -> O.Op_i (opf a)
-  | `List [a; b; c; d; e; f; `String "c"] -> O.Op_c (opf a, opf b, opf c, opf d, opf e, opf f)
+  | `List [a; b; c; d; e; f; `String "c"] -> O.Op_c {Pdfops.x1 = opf a; y1 = opf b; x2 = opf c; y2 = opf d; x3 = opf e; y3 = opf f}
   | `List [a; b; c; d; `String "v"] -> O.Op_v (opf a, opf b, opf c, opf d)
   | `List [a; b; c; d; `String "y"] -> O.Op_y (opf a, opf b, opf c, opf d)
   | `List [a; `String "Tc"] -> O.Op_Tc (opf a)
@@ -173,24 +173,24 @@ let rec op_of_json = function
   | `List [`String k; n; `String "Tf"] -> O.Op_Tf (k, opf n)
   | `List [a; `String "Tr"] -> O.Op_Tr (opi a)
   | `List [a; `String "Ts"] -> O.Op_Ts (opf a)
-  | `List [a; b; `String "Td"] -> O.Op_Td (opf a, opf b)
-  | `List [a; b; `String "TD"] -> O.Op_TD (opf a, opf b)
+  | `List [a; b; `String "Td"] -> O.Op_Td {Pdfops.x = opf a; y = opf b}
+  | `List [a; b; `String "TD"] -> O.Op_TD {Pdfops.x = opf a; y = opf b}
   | `List [a; b; c; d; e; f; `String "Tm"] ->
         O.Op_Tm
           {Pdftransform.a = opf a; Pdftransform.b = opf b; Pdftransform.c = opf c;
            Pdftransform.d = opf d; Pdftransform.e = opf e; Pdftransform.f = opf f}
   | `List [`String s; `String "Tj"] -> Op_Tj s
-  | `List [`List objs; `String "TJ"] -> Op_TJ (map object_of_json objs)
+  | `List [`List objs; `String "TJ"] -> Op_TJ (Pdfops.tj_of_list (map object_of_json objs))
   | `List [`String s; `String "'"] -> Op_' s
   | `List [a; b; `String s; `String "''"] -> Op_'' (opf a, opf b, s)
-  | `List [a; b; `String "d0"] -> Op_d0 (opf a, opf b)
+  | `List [a; b; `String "d0"] -> Op_d0 {Pdfops.x = opf a; y = opf b}
   | `List [a; b; c; d; e; f; `String "d1"] -> Op_d1 (opf a, opf b, opf c, opf d, opf e, opf f)
   | `List [`String s; `String "cs"] -> Op_cs s 
   | `List [a; `String "G"] -> Op_G (opf a);
   | `List [a; `String "g"] -> Op_g (opf a);
-  | `List [a; b; c; `String "RG"] -> Op_RG (opf a, opf b, opf c);
-  | `List [a; b; c; `String "rg"] -> Op_rg (opf a, opf b, opf c);
-  | `List [a; b; c; d; `String "K"] -> Op_K (opf a, opf b, opf c, opf d);
+  | `List [a; b; c; `String "RG"] -> Op_RG {Pdfops.red = opf a; green = opf b; blue = opf c};
+  | `List [a; b; c; `String "rg"] -> Op_rg {Pdfops.red = opf a; green = opf b; blue = opf c};
+  | `List [a; b; c; d; `String "K"] -> Op_K {Pdfops.cyan = opf a; magenta = opf b; yellow = opf c; black = opf d};
   | `List [`String s; `String "sh"] -> Op_sh s;
   | `List [`String s; `String "MP"] -> Op_MP s;
   | `List [`String s; `String "BMC"] -> Op_BMC s;
@@ -387,12 +387,12 @@ let json_of_op utf8 pdf no_stream_data = function
   | O.Op_EMC -> `List [`String "EMC"]
   | O.Op_BX -> `List [`String "BX"]
   | O.Op_EX -> `List [`String "EX"]
-  | O.Op_re (a, b, c, d) ->
+  | O.Op_re {Pdfops.rx = a; ry = b; rw = c; rh = d} ->
       `List [mkfloat a; mkfloat b; mkfloat c; mkfloat d; `String "re"]
-  | O.Op_k (c, m, y, k) ->
+  | O.Op_k {Pdfops.cyan = c; magenta = m; yellow = y; black = k} ->
       `List [mkfloat c; mkfloat m; mkfloat y; mkfloat k; `String "k"]
-  | O.Op_m (a, b) -> `List [mkfloat a; mkfloat b; `String "m"]
-  | O.Op_l (a, b) -> `List [mkfloat a; mkfloat b; `String "l"]
+  | O.Op_m {Pdfops.x = a; y = b} -> `List [mkfloat a; mkfloat b; `String "m"]
+  | O.Op_l {Pdfops.x = a; y = b} -> `List [mkfloat a; mkfloat b; `String "l"]
   | O.Op_BDC (s, obj) -> `List [`String s; json_of_object ~utf8 pdf (fun _ -> ()) ~no_stream_data ~parse_content:false obj; `String "BDC"]
   | O.Op_gs s -> `List [`String s; `String "gs"]
   | O.Op_Do s -> `List [`String s; `String "Do"]
@@ -411,7 +411,7 @@ let json_of_op utf8 pdf no_stream_data = function
   | O.Op_M m -> `List [mkfloat m; `String "M"]
   | O.Op_ri s -> `List [`String s; `String "ri"]
   | O.Op_i i -> `List [mkfloat i; `String "i"]
-  | O.Op_c (a, b, c, d, e, f) ->
+  | O.Op_c {Pdfops.x1 = a; y1 = b; x2 = c; y2 = d; x3 = e; y3 = f} ->
       `List
         [mkfloat a; mkfloat b; mkfloat c;
          mkfloat d; mkfloat e; mkfloat f; `String "c"]
@@ -430,18 +430,18 @@ let json_of_op utf8 pdf no_stream_data = function
   | O.Op_Tf (k, s) -> `List [`String k; mkfloat s; `String "Tf"]
   | O.Op_Tr i -> `List [mkint i; `String "Tr"]
   | O.Op_Ts k -> `List [mkfloat k; `String "Ts"]
-  | O.Op_Td (k, k') -> `List [mkfloat k; mkfloat k'; `String "Td"]
-  | O.Op_TD (k, k') -> `List [mkfloat k; mkfloat k'; `String "TD"]
+  | O.Op_Td {Pdfops.x = k; y = k'} -> `List [mkfloat k; mkfloat k'; `String "Td"]
+  | O.Op_TD {Pdfops.x = k; y = k'} -> `List [mkfloat k; mkfloat k'; `String "TD"]
   | O.Op_Tm t ->
       `List
         [mkfloat t.Pdftransform.a; mkfloat t.Pdftransform.b; mkfloat t.Pdftransform.c;
          mkfloat t.Pdftransform.d; mkfloat t.Pdftransform.e; mkfloat t.Pdftransform.f;
          `String "Tm"]
   | O.Op_Tj s -> `List [`String s; `String "Tj"]
-  | O.Op_TJ l -> `List [`List (map (json_of_object ~utf8 pdf (fun _ -> ()) ~no_stream_data ~parse_content:false) l); `String "TJ"]
+  | O.Op_TJ t -> `List [`List (map (json_of_object ~utf8 pdf (fun _ -> ()) ~no_stream_data ~parse_content:false) (O.tj_to_list t)); `String "TJ"]
   | O.Op_' s -> `List [`String s; `String "'"]
   | O.Op_'' (k, k', s) -> `List [mkfloat k; mkfloat k'; `String s; `String "''"]
-  | O.Op_d0 (k, k') -> `List [mkfloat k; mkfloat k'; `String "d0"]
+  | O.Op_d0 {Pdfops.x = k; y = k'} -> `List [mkfloat k; mkfloat k'; `String "d0"]
   | O.Op_d1 (a, b, c, d, e, f) ->
       `List
         [mkfloat a; mkfloat b; mkfloat c;
@@ -452,9 +452,9 @@ let json_of_op utf8 pdf no_stream_data = function
   | O.Op_scn fs -> `List (map (fun x -> mkfloat x) fs @ [`String "scn"])
   | O.Op_G k -> `List [mkfloat k; `String "G"]
   | O.Op_g k -> `List [mkfloat k; `String "g"]
-  | O.Op_RG (r, g, b) -> `List [mkfloat r; mkfloat g; mkfloat b; `String "RG"]
-  | O.Op_rg (r, g, b) -> `List [mkfloat r; mkfloat g; mkfloat b; `String "rg"]
-  | O.Op_K (c, m, y, k) -> `List [mkfloat c; mkfloat m; mkfloat y; mkfloat k; `String "K"]
+  | O.Op_RG {Pdfops.red = r; green = g; blue = b} -> `List [mkfloat r; mkfloat g; mkfloat b; `String "RG"]
+  | O.Op_rg {Pdfops.red = r; green = g; blue = b} -> `List [mkfloat r; mkfloat g; mkfloat b; `String "rg"]
+  | O.Op_K {Pdfops.cyan = c; magenta = m; yellow = y; black = k} -> `List [mkfloat c; mkfloat m; mkfloat y; mkfloat k; `String "K"]
   | O.Op_sh s -> `List [`String s; `String "sh"]
   | O.Op_MP s -> `List [`String s; `String "MP"]
   | O.Op_BMC s -> `List [`String s; `String "BMC"]

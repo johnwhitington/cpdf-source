@@ -827,7 +827,7 @@ let addrectangle
      (match unique_extgstatename with None -> [] | Some n -> [Pdfops.Op_gs n])
      @
      [
-       Pdfops.Op_re (x, y, w, h);
+       Pdfops.Op_re {Pdfops.rx = x; ry = y; rw = w; rh = h};
        (if outline then Pdfops.Op_s else Pdfops.Op_f);
        Pdfops.Op_EMC;
        Pdfops.Op_Q

@@ -22,7 +22,7 @@ let blacktext_ops colour pdf resources content =
   let not_text = function
     | Pdfops.Op_Tj _ | Pdfops.Op_TJ _
     | Pdfops.Op_' _ | Pdfops.Op_'' (_, _, _)
-    | Pdfops.Op_Td (_, _) | Pdfops.Op_TD (_, _)
+    | Pdfops.Op_Td _ | Pdfops.Op_TD _
     | Pdfops.Op_Tm _ | Pdfops.Op_T'
     | Pdfops.Op_Tc _
     | Pdfops.Op_Tw _
@@ -51,10 +51,10 @@ let blacktext_ops colour pdf resources content =
             remove_colourops prev' more
       | (Pdfops.Op_G _
          | Pdfops.Op_g _ 
-         | Pdfops.Op_RG (_, _, _)
-         | Pdfops.Op_rg (_, _, _)
-         | Pdfops.Op_k (_, _, _, _)
-         | Pdfops.Op_K (_, _, _, _)
+         | Pdfops.Op_RG _
+         | Pdfops.Op_rg _
+         | Pdfops.Op_k _
+         | Pdfops.Op_K _
          | Pdfops.Op_SCN _
          | Pdfops.Op_SC _
          | Pdfops.Op_scn _

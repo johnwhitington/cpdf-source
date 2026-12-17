@@ -64,14 +64,14 @@ type colour =
 | CMYK of float * float * float * float
 
 let colour_op = function
-  | RGB (r, g, b) -> Pdfops.Op_rg (r, g, b)
+  | RGB (r, g, b) -> Pdfops.Op_rg {Pdfops.red = r; green = g; blue = b}
   | Grey g -> Pdfops.Op_g g
-  | CMYK (c, y, m, k) -> Pdfops.Op_k (c, y, m, k)
+  | CMYK (c, m, y, k) -> Pdfops.Op_k {Pdfops.cyan = c; magenta = m; yellow = y; black = k}
 
 let colour_op_stroke = function
-  | RGB (r, g, b) -> Pdfops.Op_RG (r, g, b)
+  | RGB (r, g, b) -> Pdfops.Op_RG {Pdfops.red = r; green = g; blue = b}
   | Grey g -> Pdfops.Op_G g
-  | CMYK (c, y, m, k) -> Pdfops.Op_K (c, y, m, k)
+  | CMYK (c, m, y, k) -> Pdfops.Op_K {Pdfops.cyan = c; magenta = m; yellow = y; black = k}
 
 type justification =
   | LeftJustify

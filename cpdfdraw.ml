@@ -319,9 +319,9 @@ let format_paragraph indent j w s =
   let firstloop = ref true in
   let justify ops =
     match j with
-    | Left -> (if !first then [Pdfops.Op_Td (~-.indent, 0.)] else []) @ ops @ (if !first then [Pdfops.Op_Td (indent, 0.)] else [])
-    | Right -> [Pdfops.Op_Td (~-.(!remaining), 0.)] @ ops @ [Pdfops.Op_Td (!remaining, 0.)]
-    | Centre -> [Pdfops.Op_Td (~-.(!remaining) /. 2., 0.)] @ ops @ [Pdfops.Op_Td (!remaining /. 2., 0.)]
+    | Left -> (if !first then [Pdfops.Op_Td {Pdfops.x = ~-.indent; y = 0.}] else []) @ ops @ (if !first then [Pdfops.Op_Td {Pdfops.x = indent; y = 0.}] else [])
+    | Right -> [Pdfops.Op_Td {Pdfops.x = ~-.(!remaining); y = 0.}] @ ops @ [Pdfops.Op_Td {Pdfops.x = !remaining; y = 0.}]
+    | Centre -> [Pdfops.Op_Td {Pdfops.x = ~-.(!remaining) /. 2.; y = 0.}] @ ops @ [Pdfops.Op_Td {Pdfops.x = !remaining /. 2.; y = 0.}]
   in
     while !rs_and_widths <> [] do
       if !firstloop then (remaining -.= indent; clear firstloop);
@@ -359,24 +359,24 @@ let rec ops_of_drawop struct_tree dryrun pdf endpage filename bates batespad num
   | Qq ops ->
       [Pdfops.Op_q] @ ops_of_drawops struct_tree dryrun pdf endpage filename bates batespad num page ops @ [Pdfops.Op_Q]
   | Matrix m -> [Pdfops.Op_cm m] 
-  | Rect (x, y, w, h) -> [Pdfops.Op_re (x, y, w, h)]
-  | Bezier (a, b, c, d, e, f) -> [Pdfops.Op_c (a, b, c, d, e, f)]
+  | Rect (x, y, w, h) -> [Pdfops.Op_re {Pdfops.rx = x; ry = y; rw = w; rh = h}]
+  | Bezier (a, b, c, d, e, f) -> [Pdfops.Op_c {Pdfops.x1 = a; y1 = b; x2 = c; y2 = d; x3 = e; y3 = f}]
   | Bezier23 (a, b, c, d) -> [Pdfops.Op_v (a, b, c, d)]
   | Bezier13 (a, b, c, d) -> [Pdfops.Op_y (a, b, c, d)]
-  | To (x, y) -> [Pdfops.Op_m (x, y)]
-  | Line (x, y) -> [Pdfops.Op_l (x, y)]
+  | To (x, y) -> [Pdfops.Op_m {Pdfops.x; y}]
+  | Line (x, y) -> [Pdfops.Op_l {Pdfops.x; y}]
   | SetFill x ->
       begin match x with
-      | RGB (r, g, b) -> [Op_rg (r, g, b)]
+      | RGB (r, g, b) -> [Op_rg {Pdfops.red = r; green = g; blue = b}]
       | Grey g -> [Op_g g]
-      | CMYK (c, m, y, k) -> [Op_k (c, m, y, k)]
+      | CMYK (c, m, y, k) -> [Op_k {Pdfops.cyan = c; magenta = m; yellow = y; black = k}]
       | NoCol -> []
       end
   | SetStroke x ->
       begin match x with
-      | RGB (r, g, b) -> [Op_RG (r, g, b)]
+      | RGB (r, g, b) -> [Op_RG {Pdfops.red = r; green = g; blue = b}]
       | Grey g -> [Op_G g]
-      | CMYK (c, m, y, k) -> [Op_K (c, m, y, k)]
+      | CMYK (c, m, y, k) -> [Op_K {Pdfops.cyan = c; magenta = m; yellow = y; black = k}]
       | NoCol -> []
       end
   | ClosePath -> [Pdfops.Op_h]

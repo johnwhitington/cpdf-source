@@ -882,21 +882,21 @@ let apply
 
 let colour ~light = function
   | Cpdfcontent.Glyph _ -> [Pdfops.Op_G (if light then 1. else 0.)] (* Black *)
-  | Cpdfcontent.InlineImage _ -> [if light then Pdfops.Op_RG (1., 0.5, 0.5) else Pdfops.Op_RG (1., 0., 0.)] (* Red *)
-  | Cpdfcontent.Image _ -> [if light then Pdfops.Op_RG (0.5, 1., 0.5) else Pdfops.Op_RG (0., 1., 0.)] (* Green *)
-  | Cpdfcontent.Path _ -> [if light then Pdfops.Op_RG (0.5, 0.5, 1.) else Pdfops.Op_RG (0., 0., 1.)] (* Blue *)
-  | Cpdfcontent.Shading _ -> [if light then Pdfops.Op_RG (0.5, 1., 1.) else Pdfops.Op_RG (0., 1., 1.)] (* Cyan *)
+  | Cpdfcontent.InlineImage _ -> [if light then Pdfops.Op_RG {Pdfops.red = 1.; green = 0.5; blue = 0.5} else Pdfops.Op_RG {Pdfops.red = 1.; green = 0.; blue = 0.}] (* Red *)
+  | Cpdfcontent.Image _ -> [if light then Pdfops.Op_RG {Pdfops.red = 0.5; green = 1.; blue = 0.5} else Pdfops.Op_RG {Pdfops.red = 0.; green = 1.; blue = 0.}] (* Green *)
+  | Cpdfcontent.Path _ -> [if light then Pdfops.Op_RG {Pdfops.red = 0.5; green = 0.5; blue = 1.} else Pdfops.Op_RG {Pdfops.red = 0.; green = 0.; blue = 1.}] (* Blue *)
+  | Cpdfcontent.Shading _ -> [if light then Pdfops.Op_RG {Pdfops.red = 0.5; green = 1.; blue = 1.} else Pdfops.Op_RG {Pdfops.red = 0.; green = 1.; blue = 1.}] (* Cyan *)
   | Cpdfcontent.Clip -> [Pdfops.Op_d ([4.; 4.], 0.); Pdfops.Op_G (if light then 1. else 0.)] (* Black, dashed. *)
 
 let mkbox ~light {Cpdfcontent.content; bounding_box = Quad (x0, y0, x1, y1, x2, y2, x3, y3)} =
   [Pdfops.Op_q] @
   colour ~light content @ [Pdfops.Op_w 0.5] @
-  [Pdfops.Op_m (x0, y0); Op_l (x1, y1); Op_l (x2, y2); Op_l (x3, y3); Op_h; Op_S] @
+  [Pdfops.Op_m {Pdfops.x = x0; y = y0}; Op_l {Pdfops.x = x1; y = y1}; Op_l {Pdfops.x = x2; y = y2}; Op_l {Pdfops.x = x3; y = y3}; Op_h; Op_S] @
   [Pdfops.Op_Q]
 
 let mkannotbox ~light (minx, miny, maxx, maxy) =
-  [if light then Pdfops.Op_RG (1.0, 1.0, 0.5) else Pdfops.Op_RG (1.0, 1.0, 0.)] @ [Pdfops.Op_w 1.0] @
-  [Pdfops.Op_m (minx, miny); Op_l (minx, maxy); Op_l (maxx, maxy); Op_l (maxx, miny); Op_l (minx, miny); Op_h; Op_S]
+  [if light then Pdfops.Op_RG {Pdfops.red = 1.0; green = 1.0; blue = 0.5} else Pdfops.Op_RG {Pdfops.red = 1.0; green = 1.0; blue = 0.}] @ [Pdfops.Op_w 1.0] @
+  [Pdfops.Op_m {Pdfops.x = minx; y = miny}; Op_l {Pdfops.x = minx; y = maxy}; Op_l {Pdfops.x = maxx; y = maxy}; Op_l {Pdfops.x = maxx; y = miny}; Op_l {Pdfops.x = minx; y = miny}; Op_h; Op_S]
 
 let show_annotation_bounding_boxes ~fast ~light pdf range =
   Cpdfutil.progress_line "Finding annotations...";

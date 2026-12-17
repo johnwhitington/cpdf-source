@@ -28,11 +28,11 @@ let substitute boxes =
       [Pdfops.Op_q;
        Pdfops.Op_w 0.;
        Pdfops.Op_G 0.;
-       Pdfops.Op_re (0., 0., 1., 1.);
-       Pdfops.Op_m (0., 0.);
-       Pdfops.Op_l (1., 1.);
-       Pdfops.Op_m (0., 1.);
-       Pdfops.Op_l (1., 0.);
+       Pdfops.Op_re {Pdfops.rx = 0.; ry = 0.; rw = 1.; rh = 1.};
+       Pdfops.Op_m {Pdfops.x = 0.; y = 0.};
+       Pdfops.Op_l {Pdfops.x = 1.; y = 1.};
+       Pdfops.Op_m {Pdfops.x = 0.; y = 1.};
+       Pdfops.Op_l {Pdfops.x = 1.; y = 0.};
        Pdfops.Op_S;
        Pdfops.Op_Q]
   else
