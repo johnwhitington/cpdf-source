@@ -4008,9 +4008,14 @@ let fast_write_split_pdfs
   ?(names=[]) enc splitlevel original_filename sq spec main_pdf pagenums pdf_pages
 =
   let marks = Pdfmarks.read_bookmarks ~preserve_actions:true main_pdf in
+  let pdf_of_pages =
+    Pdfpage.pdf_of_pages_prepare
+      ~retain_numbering:args.retain_numbering
+      ~process_struct_tree:args.process_struct_trees main_pdf
+  in
     iter2
       (fun number pagenums ->
-         let pdf = Pdfpage.pdf_of_pages ~retain_numbering:args.retain_numbering ~process_struct_tree:args.process_struct_trees main_pdf pagenums in
+         let pdf = pdf_of_pages pagenums in
            let startpage, endpage = extremes pagenums in
              let name =
                if names <> [] then List.nth names (number - 1) else
@@ -4018,7 +4023,9 @@ let fast_write_split_pdfs
                    args.encoding marks main_pdf splitlevel spec number
                    (stem original_filename) startpage endpage
              in
-               Pdf.remove_unreferenced pdf;
+               (* pdf_of_pages has already removed the pages not wanted, so
+               there are none to nullify. *)
+               Pdf.remove_unreferenced ~nullify_deleted_pages:false pdf;
                if sq then Cpdfsqueeze.squeeze ~pagedata:args.squeeze_pagedata ~reprocess:args.squeeze_reprocess ?logto:!logto pdf;
                Cpdfutil.progress_line (Printf.sprintf ">>> Writing %s" name);
                really_write_pdf ~encryption:enc (not (enc = None)) pdf name)
@@ -4060,11 +4067,11 @@ let split_pdf
       (splitinto chunksize (indx pdf_pages)) pdf_pages
 
 (* Given a PDF, write the split as if we had selected pages, and return its filesize. Delete it. *)
-let split_max_fits pdf s p q =
+let split_max_fits pdf_of_pages s p q =
   if q < p then error "split_max_fits" else
   let filename = Filename.temp_file "cpdf" "sm" in
   let range = ilist p q in
-  let newpdf = Pdfpage.pdf_of_pages ~process_struct_tree:args.process_struct_trees ~retain_numbering:args.retain_numbering pdf range in
+  let newpdf = pdf_of_pages range in
     let r = args.out in
       args.out <- File filename;
       write_pdf false newpdf;
@@ -4075,22 +4082,27 @@ let split_max_fits pdf s p q =
         size <= s
 
 (* Binary search on q from current value down to p to find max which fits. Returns q. Upon failure, returns -1 *)
-let rec split_max_search pdf s b p q =
+let rec split_max_search pdf_of_pages s b p q =
   if p = q then
-    if split_max_fits pdf s b q then q else -1
+    if split_max_fits pdf_of_pages s b q then q else -1
   else
     let half = (q + p) / 2 in
-      if split_max_fits pdf s b (half + 1)
-        then split_max_search pdf s b (half + 1) q
-        else split_max_search pdf s b p half
+      if split_max_fits pdf_of_pages s b (half + 1)
+        then split_max_search pdf_of_pages s b (half + 1) q
+        else split_max_search pdf_of_pages s b p half
 
 let split_max enc original_filename ~squeeze output_spec s pdf =
   let outs = ref [] in
   let p = ref 1 in
   let endpage = Pdfpage.endpage pdf in
   let q = ref endpage in
+  let pdf_of_pages =
+    Pdfpage.pdf_of_pages_prepare
+      ~process_struct_tree:args.process_struct_trees
+      ~retain_numbering:args.retain_numbering pdf
+  in
     while !p < !q || !p = endpage do
-      let newq = split_max_search pdf s !p !p !q in
+      let newq = split_max_search pdf_of_pages s !p !p !q in
         if newq = -1 then (Printf.eprintf "Failed to make small enough split at page %i. No files written.\n" !p; exit 2) else
           begin
             (*Printf.printf "Pages %i-%i will fit...\n%!" !p newq;*)
