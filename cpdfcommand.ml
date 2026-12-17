@@ -3993,6 +3993,17 @@ let stem s =
       (dropwhile
         (neq '.') (rev (explode (Filename.basename s))))))
 
+(* When splitting without -process-struct-trees, drop the structure tree from
+the input. *)
+let drop_struct_tree_for_split pdf =
+  if not args.process_struct_trees then
+    match Pdf.lookup_obj pdf pdf.Pdf.root with
+    | Pdf.Dictionary d when List.mem_assoc "/StructTreeRoot" d ->
+        let d = Pdf.remove_dict_entry (Pdf.remove_dict_entry (Pdf.Dictionary d) "/StructTreeRoot") "/MarkInfo" in
+          Pdf.addobj_given_num pdf (pdf.Pdf.root, d);
+          Pdf.remove_unreferenced pdf
+    | _ -> ()
+
 let fast_write_split_pdfs
   ?(names=[]) enc splitlevel original_filename sq spec main_pdf pagenums pdf_pages
 =
@@ -4883,6 +4894,7 @@ let rec go () =
         | [(f, ranges, _, _, _, _)], File output_spec ->
             let pdf = get_single_pdf args.op true in
             let enc = build_enc () in
+              drop_struct_tree_for_split pdf;
               if args.preserve_objstm then args.create_objstm <- true; (* For split, always create if preserving *)
               split_pdf
                 enc args.original_filename args.chunksize
@@ -4897,6 +4909,7 @@ let rec go () =
         | File output_spec ->
             let pdf = get_single_pdf args.op false in
             let enc = build_enc () in
+              drop_struct_tree_for_split pdf;
               args.create_objstm <- args.preserve_objstm;
               split_at_bookmarks
                 enc args.original_filename ~squeeze:args.squeeze level output_spec pdf
@@ -4908,6 +4921,7 @@ let rec go () =
         | File output_spec ->
             let pdf = get_single_pdf args.op false in
             let enc = build_enc () in
+              drop_struct_tree_for_split pdf;
               args.create_objstm <- args.preserve_objstm;
               split_max enc args.original_filename ~squeeze:args.squeeze output_spec s pdf
         | Stdout -> error "Can't split to standard output"
@@ -4928,6 +4942,7 @@ let rec go () =
             done;
             let names = rev !spray_outputs in
               iter (fun x -> if !x = [] then error "Spray: must have at least one page for each output") pagenums;
+              drop_struct_tree_for_split pdf;
               args.create_objstm <- args.preserve_objstm;
               fast_write_split_pdfs ~names enc 0 args.original_filename args.squeeze output_spec pdf (map rev (map (!) pagenums)) (Pdfpage.pages_of_pagetree pdf)
         | _, Stdout -> error "Can't spray to standard output"
