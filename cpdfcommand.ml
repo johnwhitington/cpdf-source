@@ -81,6 +81,15 @@ let soft_error s =
   Pdfe.log (Printf.sprintf "%s\n" s);
   if not !stay_on_error then exit 1 else raise StayOnError
 
+(* A lazy read parses each object only when it is first used. So a damaged file
+   can fail after reading has finished, beyond the reach of the malformed-file
+   repair which an eager read would have done. Commands which read lazily catch
+   such a failure and read the file again eagerly. This decides which exceptions
+   qualify: not our own errors, and not those a second read could not cure. *)
+let lazy_read_failed = function
+  | Cpdferror.SoftError _ | Cpdferror.HardError _ | StayOnError | Sys_error _ | Out_of_memory | Sys.Break -> false
+  | _ -> true
+
 let parse_pagespec pdf spec =
   try Cpdfpagespec.parse_pagespec pdf spec with
     Failure x -> error x
@@ -3532,7 +3541,7 @@ let pdf_of_stdin ?revision user_pw owner_pw =
    | Cpdferror.SoftError _ as e -> raise e (* Bad password, or malformed earlier revision *)
    | _ -> raise (StdInBytes !rbytes)
 
-let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) op read_lazy =
+let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) ?(reread=false) op read_lazy =
   let failout () =
     if fail then begin
       (* Reconstructed with ghostscript, but then we couldn't read it even then. Do not loop. *)
@@ -3557,7 +3566,7 @@ let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) op read_
       let revision = if revisions then Some ~-1 else revision in
       input_filenames := inname :: !input_filenames;
       Cpdfutil.progress_line (Printf.sprintf "<<< Reading %s" inname);
-      if args.squeeze then
+      if args.squeeze && not reread then
         Printf.printf "Initial file size is %i bytes\n" (filesize inname);
       let pdf =
         try 
@@ -4533,11 +4542,15 @@ let rec go () =
       let pdf' = get_single_pdf (Some Clean) false in
         write_pdf false pdf'
   | Info ->
-      let pdf, inname, input =
+      let read_input read_lazy =
         match args.inputs with
         | (InFile inname, _, u, o, _, revision) as input::_ ->
             let pdf =
-              try pdfread_pdf_of_channel_lazy ?revision (optstring u) (optstring o) (open_in_bin inname) with
+              try
+                if read_lazy
+                  then pdfread_pdf_of_channel_lazy ?revision (optstring u) (optstring o) (open_in_bin inname)
+                  else pdfread_pdf_of_file ?revision (optstring u) (optstring o) inname
+              with
                 Pdf.PDFError s when s = bad_revision_string -> bad_revision ?revision inname
             in
               pdf, inname, input
@@ -4545,31 +4558,23 @@ let rec go () =
         | (AlreadyInMemory (pdf, _), _, _, _, _, _) as input::_ -> pdf, "", input
         | _ -> raise (Arg.Bad "cpdf: No input specified.\n")
       in
+      (* Nothing is printed until everything has been gathered, so that if a lazy
+         read of a damaged file fails we can read it again eagerly without
+         having printed anything twice. *)
+      let printed = ref false in
+      let info read_lazy =
+        let pdf, inname, input = read_input read_lazy in
         let json = ref [] in
-        if args.format_json
-          then json =| ("Encryption", `String (getencryption pdf))
-          else Printf.printf "Encryption: %s\n" (getencryption pdf);
-        if args.format_json
-          then json =| ("Permissions", `List (map (fun p -> `String (string_of_permission p)) (Pdfread.permissions pdf)))
-          else Printf.printf "Permissions: %s\n" (getpermissions pdf);
-        begin
-          if inname <> "" then
-            begin
-              let lin = Pdfread.is_linearized (Pdfio.input_of_channel (open_in_bin inname)) in
-              if args.format_json then
-                json =| ("Linearized", `Bool lin) else Printf.printf "Linearized: %b\n" lin
-            end
-          else
-            begin
-              let lin = pdf.Pdf.was_linearized in
-              if args.format_json then
-                json =| ("Linearized", `Bool lin) else Printf.printf "Linearized: %b\n" lin
-            end
-        end;
+        let text = Buffer.create 256 in
+        let encryption = getencryption pdf in
+        let permissions = Pdfread.permissions pdf in
+        let permissions_text = getpermissions pdf in
+        let lin =
+          if inname <> ""
+            then Pdfread.is_linearized (Pdfio.input_of_channel (open_in_bin inname))
+            else pdf.Pdf.was_linearized
+        in
         let objstm = Hashtbl.length pdf.Pdf.objects.Pdf.object_stream_ids > 0 in
-        if args.format_json
-          then json =| ("Object streams", `Bool objstm)
-          else Printf.printf "Object streams: %b\n" objstm;
         let ida, idb =
           match Pdf.lookup_direct pdf "/ID" pdf.Pdf.trailerdict with
           | Some (Pdf.Array [Pdf.String s; Pdf.String s']) ->
@@ -4577,9 +4582,32 @@ let rec go () =
           | _ -> "", ""
         in
         let fixid s = implode (rev (tl (rev (tl (explode s))))) in
-        if args.format_json
-          then json =| ("ID", if ida ^ idb = "" then `Null else `List [`String (fixid ida); `String (fixid idb)])
-          else (if ida ^ idb = "" then Printf.printf "ID: None\n" else Printf.printf "ID: %s %s\n" ida idb);
+        if args.format_json then
+          begin
+            json =| ("Encryption", `String encryption);
+            json =| ("Permissions", `List (map (fun p -> `String (string_of_permission p)) permissions));
+            json =| ("Linearized", `Bool lin);
+            json =| ("Object streams", `Bool objstm);
+            json =| ("ID", if ida ^ idb = "" then `Null else `List [`String (fixid ida); `String (fixid idb)])
+          end
+        else
+          begin
+            Printf.bprintf text "Encryption: %s\n" encryption;
+            Printf.bprintf text "Permissions: %s\n" permissions_text;
+            Printf.bprintf text "Linearized: %b\n" lin;
+            Printf.bprintf text "Object streams: %b\n" objstm;
+            if ida ^ idb = ""
+              then Printf.bprintf text "ID: None\n"
+              else Printf.bprintf text "ID: %s %s\n" ida idb
+          end;
+        (* Decryption may fail and exit, so print what we have first. If a
+           second, eager, read follows, it does not print this again. *)
+        if Pdfcrypt.is_encrypted pdf && not !printed then
+          begin
+            print_string (Buffer.contents text);
+            flush stdout;
+            printed := true
+          end;
         let pdf = decrypt_if_necessary input (Some Info) pdf in
           if args.format_json then
             begin
@@ -4589,9 +4617,21 @@ let rec go () =
             end
           else
             begin
-              Cpdfmetadata.output_info args.encoding args.output_unit pdf;
-              Cpdfmetadata.output_xmp_info args.encoding args.output_unit pdf
+              (* Gather once without printing, to visit every object the
+                 printing will. *)
+              let probe = ref [] in
+                Cpdfmetadata.output_info ~json:probe args.encoding args.output_unit pdf;
+                Cpdfmetadata.output_xmp_info ~json:probe args.encoding args.output_unit pdf;
+                if not !printed then print_string (Buffer.contents text);
+                Cpdfmetadata.output_info args.encoding args.output_unit pdf;
+                Cpdfmetadata.output_xmp_info args.encoding args.output_unit pdf
             end
+      in
+        begin match args.inputs with
+        | (InFile _, _, _, _, _, _)::_ ->
+            begin try info true with e when lazy_read_failed e -> info false end
+        | _ -> info false
+        end
   | PageInfo ->
       begin match args.inputs, args.out with
       | (_, pagespec, _, _, _, _)::_, _ ->
@@ -4903,7 +4943,16 @@ let rec go () =
   | Split ->
       begin match args.inputs, args.out with
         | [(f, ranges, _, _, _, _)], File output_spec ->
-            let pdf = get_single_pdf args.op true in
+            let pdf =
+              (* Parse every object now, so that a damaged file fails before
+                 any part is written. Stream data stays unread. *)
+              try
+                let pdf = get_single_pdf args.op true in
+                  Pdf.objiter (fun _ _ -> ()) pdf;
+                  pdf
+              with
+                e when lazy_read_failed e -> get_single_pdf ~reread:true args.op false
+            in
             let enc = build_enc () in
               drop_struct_tree_for_split pdf;
               if args.preserve_objstm then args.create_objstm <- true; (* For split, always create if preserving *)
