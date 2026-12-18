@@ -182,6 +182,15 @@ Must come after file name.
 Update a file incrementally.
 As in \f[B]cpdf\f[R] \f[B]in.pdf\f[R] \&...
 \-update \f[B]\-o in.pdf\f[R].
+If the output file differs from the input, it receives a copy of the
+input with the update appended, and the input is left unchanged.
+The input must be a file.
+Only operations which add to or alter a document in place are allowed
+(e.g.\ adding text, rotating or cropping pages, setting metadata, page
+labels or bookmarks, adding annotations, attaching files); those which
+remove data, change encryption or build a new document are refused, as
+is \f[B]\-squeeze\f[R].
+With \f[B]AND\f[R], every operation in the chain must be allowed.
 Linearization (\f[B]\-l\f[R], \f[B]\-keep\-l\f[R]) is not done for
 incremental updates.
 .SH 2. MERGING AND SPLITTING

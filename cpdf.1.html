@@ -5,7 +5,9 @@
   <meta name="generator" content="pandoc 3.14" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Coherent Graphics Ltd" />
-  <title>CPDF(1)</title>
+  <meta name="description" content="Unix man page for cpdf, the Coherent
+PDF command line tools" />
+  <title>cpdf(1) Man Page: PDF Command Line Tools</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -401,9 +403,17 @@ next back and so on. Must come after file name.</p>
 <dt><strong>-update</strong></dt>
 <dd>
 <p>Update a file incrementally. As in <strong>cpdf</strong>
-<strong>in.pdf</strong> … -update <strong>-o in.pdf</strong>.
-Linearization (<strong>-l</strong>, <strong>-keep-l</strong>) is not
-done for incremental updates.</p>
+<strong>in.pdf</strong> … -update <strong>-o in.pdf</strong>. If the
+output file differs from the input, it receives a copy of the input with
+the update appended, and the input is left unchanged. The input must be
+a file. Only operations which add to or alter a document in place are
+allowed (e.g. adding text, rotating or cropping pages, setting metadata,
+page labels or bookmarks, adding annotations, attaching files); those
+which remove data, change encryption or build a new document are
+refused, as is <strong>-squeeze</strong>. With <strong>AND</strong>,
+every operation in the chain must be allowed. Linearization
+(<strong>-l</strong>, <strong>-keep-l</strong>) is not done for
+incremental updates.</p>
 </dd>
 </dl>
 <h1 id="merging-and-splitting">2. MERGING AND SPLITTING</h1>

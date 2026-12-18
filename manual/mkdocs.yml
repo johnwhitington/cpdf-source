@@ -1,4 +1,7 @@
-site_name: Cpdf
+site_name: Cpdf PDF Command Line Tools Manual
+site_url: https://www.coherentpdf.com/cpdfmanual/
+site_description: Online manual for cpdf, the PDF command line tools for Windows, macOS and Linux. Merge, split, encrypt, compress, watermark, redact and more.
+site_author: Coherent Graphics Ltd
 markdown_extensions:
   - attr_list
   - md_in_html

@@ -1,2 +1,2 @@
-pandoc --standalone --to html cpdf.1.md -o cpdf.1.html
+pandoc --standalone --to html --metadata pagetitle="cpdf(1) Man Page: PDF Command Line Tools" --metadata description-meta="Unix man page for cpdf, the Coherent PDF command line tools" cpdf.1.md -o cpdf.1.html
 pandoc --standalone --to man cpdf.1.md -o cpdf.1
