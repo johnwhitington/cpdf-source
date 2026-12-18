@@ -2,6 +2,10 @@
 
 ## 3.0 (unreleased)
 
+### New features
+
+- Join each page's content streams into one with -join-content-streams
+
 ### Extended features
 
 - -1bpp-method CCITTG4 no longer requires ImageMagick
@@ -9,6 +13,11 @@
 - Splitting commands (-split, -split-bookmarks, -split-max, -spray) remove
   the structure tree unless -process-struct-trees is given, rather than
   copying it whole into every output file (incompatible change)
+
+### Fixes
+
+- -remove-page-comments now removes comments from page content, form XObjects,
+  tiling patterns and Type 3 glyphs, leaving streams without comments untouched
 
 ## 2.9.4 (December 2026)
 

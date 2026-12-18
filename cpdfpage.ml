@@ -656,10 +656,11 @@ let scale_to_fit_rotate ?(fast=false) xylist rotation pdf range =
 let protect fast pdf resources content =
   let deficit =
     if fast then 0 else
-      let ops = Pdfops.parse_operators pdf resources content in
-      let qs = length (keep (eq Pdfops.Op_q) ops) in
-      let bigqs = length (keep (eq Pdfops.Op_Q) ops) in
-      let deficit = if qs > bigqs then qs - bigqs else 0 in
+      let deficit =
+        match Pdfops.content_depth pdf resources content with
+        | Some d -> d
+        | None -> 0
+      in
         if deficit <> 0 then Pdfe.log (Printf.sprintf "Q Deficit was nonzero. Fixing. %i\n" deficit);
         deficit
   in

@@ -34,6 +34,15 @@ val get_dict_entries : utf8:bool -> Pdf.t -> string -> Pdfio.bytes
 (** Remove clipping. *)
 val remove_clipping : Pdf.t -> int list -> Pdf.t 
 
+(** Join the content streams of each page in the range into one, parsing and
+rewriting the content. Pages with the same content streams share the result. *)
+val join_content_streams : Pdf.t -> int list -> Pdf.t
+
+(** Remove comments from all page content, form XObjects (including annotation
+appearance streams), tiling patterns and Type 3 glyph descriptions. Content
+streams shared between pages stay shared. *)
+val remove_page_comments : Pdf.t -> Pdf.t
+
 (** Find an object from an objspec. Raises an error if the chain is not found. *)
 val find_obj : Pdf.t -> string -> Pdf.pdfobject
 

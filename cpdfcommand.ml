@@ -213,6 +213,7 @@ type op =
   | PrintDictEntry of string
   | ListSpotColours
   | RemoveClipping
+  | JoinContentStreams
   | SetMetadataDate of string
   | CreateMetadata
   | EmbedMissingFonts
@@ -399,6 +400,7 @@ let string_of_op = function
   | ReplaceDictEntry _ -> "ReplaceDictEntry"
   | ListSpotColours -> "ListSpotColours"
   | RemoveClipping -> "RemoveClipping"
+  | JoinContentStreams -> "JoinContentStreams"
   | Trim -> "Trim"
   | Art -> "Art"
   | Bleed -> "Bleed"
@@ -1158,7 +1160,7 @@ let banned banlist = function
     RemoveAnnotations|RemoveFonts|Crop|RemoveCrop|Trim|RemoveTrim|Bleed|RemoveBleed|Art|RemoveArt|
     CopyBox|MediaBox|HardBox _|SetTrapped|SetUntrapped|Presentation|
     BlackText|BlackLines|BlackFills|CopyFont _|StampOn _|StampUnder _|StampAsXObject _|
-    AddText _|ScaleContents _|AttachFile _| ThinLines _ | RemoveClipping | RemoveAllText
+    AddText _|ScaleContents _|AttachFile _| ThinLines _ | RemoveClipping | JoinContentStreams | RemoveAllText
   | Prepend _ | Postpend _ | Draw | ProcessImages ->
       mem Pdfcrypt.NoEdit banlist
   | _ -> false
@@ -3015,6 +3017,9 @@ let specs =
    ("-remove-clipping",
       Arg.Unit (setop RemoveClipping),
       " Remove clipping paths");
+   ("-join-content-streams",
+      Arg.Unit (setop JoinContentStreams),
+      " Join each page's content streams into one");
    ("-clean",
        Arg.Unit (setop Clean),
        " Garbage-collect a file");
@@ -4336,17 +4341,10 @@ let show_digital_signature_info pdf json =
            Printf.printf "%s, %s, %s, %s\n" sigtype sigfilter sigsubfilter signame)
         !sigs
 
-let remove_page_comments pdf =
-  let state = !Pdfops.write_comments in
-  clear Pdfops.write_comments;
-  let pdf = Cpdftweak.append_page_content "" false false (ilist 1 (Pdfpage.endpage pdf)) pdf in
-    Pdfops.write_comments := state;
-    pdf
-
 let sanitize pdf =
   let pdf = Cpdfattach.remove_attached_files pdf in
   Cpdfutil.progress_line "*** Removing page comments";
-  let pdf = remove_page_comments pdf in
+  let pdf = Cpdftweak.remove_page_comments pdf in
   Cpdfjs.remove_javascript pdf;
   let pdf = Cpdfmetadata.remove_all_metadata pdf in
   let pdf = Cpdfmetadata.set_pdf_info ("/Title", Pdf.String "", 0) pdf in
@@ -5488,6 +5486,10 @@ let rec go () =
       let pdf = get_single_pdf args.op false in
         let range = parse_pagespec pdf (get_pagespec ()) in
           write_pdf false (Cpdftweak.remove_clipping pdf range)
+  | JoinContentStreams ->
+      let pdf = get_single_pdf args.op false in
+        let range = parse_pagespec pdf (get_pagespec ()) in
+          write_pdf false (Cpdftweak.join_content_streams pdf range)
   | CreateMetadata ->
       let pdf = get_single_pdf args.op false in
         write_pdf false (Cpdfmetadata.create_metadata pdf)
@@ -5941,7 +5943,7 @@ let rec go () =
         write_pdf false pdf
   | RemovePageComments ->
       let pdf = get_single_pdf args.op false in
-      let pdf = remove_page_comments pdf in
+      let pdf = Cpdftweak.remove_page_comments pdf in
         write_pdf false pdf
   | RemoveThumbnails ->
       let pdf = get_single_pdf args.op false in

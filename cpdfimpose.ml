@@ -136,14 +136,18 @@ let impose_pages fit x y columns rtl btt center margin output_mediabox fast fit_
      let rest' = pair_reduce (combine_pdf_rests pdf) (map (fun p -> p.Pdfpage.rest) pages) in
        let content' =
           let transform_stream transform contents =
-            (* If fast, no mismatched q/Q protection and no parsing of operators. *)
-            if fast then
-              [Pdfops.stream_of_ops [Pdfops.Op_q; Pdfops.Op_cm transform]] @ contents @ [Pdfops.stream_of_ops [Pdfops.Op_Q]]
-            else
-            (* If slow, use protect from Pdfpage. *)
-            let ours = Pdfops.parse_operators pdf resources' contents in 
-            let ops = Pdfpage.protect ours @ ours in
-              [Pdfops.stream_of_ops ([Pdfops.Op_q] @ [Pdfops.Op_cm transform] @ ops @ [Pdfops.Op_Q])]
+            (* Unless fast, scan the content for q operators it leaves open,
+            and close them after it. *)
+            let depth =
+              if fast then 0 else
+                match Pdfops.content_depth pdf resources' contents with
+                | Some d -> d
+                | None -> 0
+            in
+              if depth <> 0 then Pdfe.log (Printf.sprintf "Q Deficit was nonzero. Fixing. %i\n" depth);
+              [Pdfops.stream_of_ops [Pdfops.Op_q; Pdfops.Op_cm transform]]
+              @ contents
+              @ [Pdfops.stream_of_ops (many Pdfops.Op_Q depth @ [Pdfops.Op_Q])]
           in
             flatten
               (map2

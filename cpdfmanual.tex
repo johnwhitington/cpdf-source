@@ -6349,9 +6349,28 @@ The \texttt{-remove-clipping} operation removes any clipping paths on given page
   \noindent Remove clipping paths in \texttt{in.pdf}, writing to \texttt{out.pdf}. 
   \end{framed}
 
+\section{Joining Content Streams}
+
+The graphical content of a page may be split over several content streams. Cpdf adds new streams, rather than rewriting the page, when it adds text or stamps, or shifts, scales or rotates content, so pages may gain more streams as they are processed. Some older or unusual PDF consumers expect a single stream. The \texttt{-join-content-streams} operation parses the content of each page in the range and writes it back as one stream. This also removes any comments in the content, and normalises malformed operators. Pages which share the same content streams share the joined stream.
+
+  \begin{framed}
+  \small\noindent\verb!cpdf -join-content-streams in.pdf [<range>] -o out.pdf!
+
+  \vspace{2.5mm}
+  \noindent Join the content streams of each page in the range in \texttt{in.pdf}, writing to \texttt{out.pdf}.
+  \end{framed}
+
+\noindent To join the streams after another operation, use \texttt{AND}:
+
+  \begin{framed}
+  \small\noindent\verb!cpdf -add-text "Draft" in.pdf AND -join-content-streams -o out.pdf!
+  \end{framed}
+
+\noindent The \texttt{-squeeze} operation (Chapter \ref{chap:5}) also joins content streams, for pages which do not share them, unless \texttt{-squeeze-no-pagedata} is given.
+
 \section{Removing Page Comments}
 
-Internally, PDF graphics streams may have internal comments in them. Normally, Cpdf will preserve these comments when processing page content. To remove any comments (for example, for security), we can do:
+Internally, PDF graphics streams may have internal comments in them. Normally, Cpdf will preserve these comments when processing page content. To remove any comments (for example, for security), we can do the following. Comments are removed from the content of pages, form XObjects (including annotation appearances), tiling patterns and Type 3 font glyphs. Streams without comments are left untouched.
 
   \begin{framed}
   \small\noindent\verb!cpdf -remove-page-comments in.pdf -o out.pdf!

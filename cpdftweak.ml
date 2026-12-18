@@ -306,6 +306,81 @@ let remove_clipping pdf range =
   in
     Cpdfpage.process_pages (Pdfpage.ppstub remove_clipping_page) pdf range
 
+(* Join each page's content streams into one, by parsing and rewriting the
+content, which also drops comments and normalises malformed operators. Pages
+with the same list of content streams share the result. *)
+let join_content_streams pdf range =
+  let joined = Hashtbl.create 16 in
+  let join_page _ page =
+    let key =
+      option_map (function Pdf.Indirect i -> Some i | _ -> None) page.Pdfpage.content
+    in
+    let shareable = length key = length page.Pdfpage.content in
+      match if shareable then Hashtbl.find_opt joined key else None with
+      | Some stream -> {page with Pdfpage.content = [stream]}
+      | None ->
+          let ops = Pdfops.parse_operators pdf page.Pdfpage.resources page.Pdfpage.content in
+          let stream = Pdf.Indirect (Pdf.addobj pdf (Pdfops.stream_of_ops ops)) in
+            if shareable then Hashtbl.add joined key stream;
+            {page with Pdfpage.content = [stream]}
+  in
+    Cpdfpage.process_pages (Pdfpage.ppstub join_page) pdf range
+
+(* Remove comments from page content, form XObjects (which include annotation
+appearance streams), tiling patterns and Type 3 glyph descriptions. Content
+streams shared between pages are processed once, and stay shared. *)
+let remove_page_comments pdf =
+  let warn what e =
+    Pdfe.log (Printf.sprintf "Warning: could not remove comments from %s: %s\n" what (Printexc.to_string e))
+  in
+  (* Form XObjects, tiling patterns and Type 3 glyphs, with their resources *)
+  let others = ref [] in
+    Pdf.objiter
+      (fun i o ->
+         match o with
+         | Pdf.Stream {contents = (Pdf.Dictionary _ as dict, _)} ->
+             if Pdf.lookup_direct pdf "/Subtype" dict = Some (Pdf.Name "/Form")
+             || Pdf.lookup_direct pdf "/PatternType" dict = Some (Pdf.Integer 1)
+             then
+               let resources = match Pdf.lookup_direct pdf "/Resources" dict with Some r -> r | None -> Pdf.Dictionary [] in
+                 others := (i, resources) :: !others
+         | Pdf.Dictionary _ when Pdf.lookup_direct pdf "/Subtype" o = Some (Pdf.Name "/Type3") ->
+             let resources = match Pdf.lookup_direct pdf "/Resources" o with Some r -> r | None -> Pdf.Dictionary [] in
+               begin match Pdf.lookup_direct pdf "/CharProcs" o with
+               | Some (Pdf.Dictionary procs) ->
+                   iter (function (_, Pdf.Indirect p) -> others := (p, resources) :: !others | _ -> ()) procs
+               | _ -> ()
+               end
+         | _ -> ())
+      pdf;
+    iter
+      (fun (i, resources) ->
+         match Pdfops.remove_comments pdf resources [Pdf.Indirect i] with
+         | [Pdf.Indirect _] -> ()
+         | [s] -> Pdf.addobj_given_num pdf (i, s)
+         | _ -> ()
+         | exception e -> warn (Printf.sprintf "object %i" i) e)
+      (setify !others);
+    let processed = Hashtbl.create 64 in
+    let remove_page n page =
+      let key =
+        option_map (function Pdf.Indirect i -> Some i | _ -> None) page.Pdfpage.content
+      in
+      let shareable = length key = length page.Pdfpage.content in
+        match if shareable then Hashtbl.find_opt processed key else None with
+        | Some content -> {page with Pdfpage.content}
+        | None ->
+            match Pdfops.remove_comments pdf page.Pdfpage.resources page.Pdfpage.content with
+            | content ->
+                let content =
+                  map (function Pdf.Indirect _ as x -> x | s -> Pdf.Indirect (Pdf.addobj pdf s)) content
+                in
+                  if shareable then Hashtbl.add processed key content;
+                  {page with Pdfpage.content}
+            | exception e -> warn (Printf.sprintf "page %i" n) e; page
+    in
+      Cpdfpage.process_pages (Pdfpage.ppstub remove_page) pdf (ilist 1 (Pdfpage.endpage pdf))
+
 (* Empty string is trailerdict. Begins with / and it's a chain separated by
    commas. Begins with P and it's a page number then a (possibly empty) chain.
    Otherwise it's an object number (0 = trailerdict) then a (possibly empty)
