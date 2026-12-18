@@ -130,6 +130,7 @@ type state =
    mutable stroke_adjustment : bool;
    mutable blend_mode : Pdf.pdfobject;
    mutable soft_mask : Pdf.pdfobject;
+   mutable soft_mask_ctm : Pdftransform.transform_matrix; (* The CTM when the soft mask was set. *)
    mutable alpha_constant_stroke : float;
    mutable alpha_constant_non_stroke : float;
    mutable alpha_source : bool;
@@ -141,6 +142,7 @@ type state =
    mutable undercolour_removal : Pdf.pdfobject;
    mutable transfer : Pdf.pdfobject;
    mutable halftone : Pdf.pdfobject;
+   mutable halftone_origin : Pdf.pdfobject;
    mutable flatness : float;
    mutable smoothness : float;
    mutable d0 : (float * float) option;

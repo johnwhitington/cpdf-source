@@ -121,6 +121,7 @@ type state =
    mutable stroke_adjustment : bool;
    mutable blend_mode : Pdf.pdfobject;
    mutable soft_mask : Pdf.pdfobject;
+   mutable soft_mask_ctm : Pdftransform.transform_matrix; (* The CTM when the soft mask was set. *)
    mutable alpha_constant_stroke : float;
    mutable alpha_constant_non_stroke : float;
    mutable alpha_source : bool;
@@ -132,6 +133,7 @@ type state =
    mutable undercolour_removal : Pdf.pdfobject;
    mutable transfer : Pdf.pdfobject;
    mutable halftone : Pdf.pdfobject;
+   mutable halftone_origin : Pdf.pdfobject;
    mutable flatness : float;
    mutable smoothness : float;
    mutable d0 : (float * float) option;
@@ -204,8 +206,8 @@ let initial_state (minx, miny, maxx, maxy) =
    path = {filled = false; stroked = false; path = (EvenOdd, [])};
    colourspace_stroke = Pdfspace.DeviceGray;
    colourspace_non_stroke = Pdfspace.DeviceGray;
-   colour_non_stroke = Floats [1.];
-   colour_stroke = Floats [1.];
+   colour_non_stroke = Floats [0.];
+   colour_stroke = Floats [0.];
    text_state = initial_text_state ();
    line_width = 1.;
    line_cap = 0;
@@ -215,7 +217,8 @@ let initial_state (minx, miny, maxx, maxy) =
    rendering_intent = "/RelativeColorimetric";
    stroke_adjustment = false;
    blend_mode = Pdf.Name "/Normal";
-   soft_mask = Pdf.Null;
+   soft_mask = Pdf.Name "/None";
+   soft_mask_ctm = Pdftransform.i_matrix;
    alpha_constant_stroke = 1.;
    alpha_constant_non_stroke = 1.;
    alpha_source = false;
@@ -227,6 +230,7 @@ let initial_state (minx, miny, maxx, maxy) =
    undercolour_removal = Pdf.Null;
    transfer = Pdf.Null;
    halftone = Pdf.Null;
+   halftone_origin = Pdf.Null;
    flatness = 1.;
    smoothness = 0.5;
    d0 = None;
@@ -234,15 +238,24 @@ let initial_state (minx, miny, maxx, maxy) =
    marked_content_point = None;
    marked_content = []}
 
+(* Compare two states. The font data and font cache are left out: they are
+   determined by the font name, which is compared, and they contain closures,
+   which [compare] cannot handle. *)
+let compare_font_data =
+  {fontobj = Pdftext.StandardFont (Pdftext.TimesRoman, Pdftext.WinAnsiEncoding);
+   extra_metrics = (0., 0.);
+   table = null_hash ();
+   text_extractor = None;
+   codespace = [];
+   cidmap = []}
+
+let compare_font_cache = null_hash ()
+
 let compare_state a b =
-  let te_a = a.text_state.font_data.text_extractor in
-  let te_b = b.text_state.font_data.text_extractor in
-    a.text_state.font_data.text_extractor <- None;
-    b.text_state.font_data.text_extractor <- None;
-    let r = compare a b in
-      a.text_state.font_data.text_extractor <- te_a;
-      b.text_state.font_data.text_extractor <- te_b;
-      r
+  let strip s =
+    {s with text_state = {s.text_state with font_data = compare_font_data; font_cache = compare_font_cache}}
+  in
+    compare (strip a) (strip b)
 
 let copystate state =
   let text_state = {state.text_state with leading = state.text_state.leading} in
@@ -254,7 +267,12 @@ let push_statestack statestack state =
 let pop_statestack statestack state =
   match !statestack with
   | [] -> Pdfe.log "Warning: Unbalanced q/Q Ops"
-  | h::t -> statestack := t; state := h
+  | h::t ->
+      (* The current path is not part of the graphics state, so Q does not restore it. *)
+      let partial_path = !state.partial_path in
+        statestack := t;
+        state := h;
+        !state.partial_path <- partial_path
 
 (* Calculate the bounding box (xmin, xmax, ymin, ymax) of a path. *)
 let bbox_of_segment = function
@@ -287,22 +305,45 @@ let rec initial_colour pdf resources = function
   | Pdf.Array [Pdf.Name "/Pattern"] ->
       Floats [0.]
   | Pdf.Array elts as cs ->
+      (* ISO 32000 8.6: ICCBased and Lab start with every component 0, moved
+         into /Range if need be. Separation and DeviceN start with every
+         component 1. Indexed starts at 0. *)
+      let zeros_in_range n range =
+        let range = match range with Some (Pdf.Array r) -> (try map (Pdf.getnum pdf) r with _ -> []) | _ -> [] in
+          map
+            (fun i ->
+               match (try drop range (i * 2) with Invalid_argument _ -> []) with
+               | lo::hi::_ -> fmin hi (fmax lo 0.)
+               | _ -> 0.)
+            (ilist 0 (n - 1))
+      in
       begin match elts with
         | [Pdf.Name "/ICCBased"; iccstream] ->
-             begin match Pdf.lookup_direct pdf "/Alternate" iccstream with
-             | Some space -> initial_colour pdf resources space
-             | None ->
-                 begin match Pdf.lookup_direct pdf "/N" iccstream with
-                 | Some (Pdf.Integer 1) -> Floats [0.]
-                 | Some (Pdf.Integer 3) -> Floats [0.; 0.; 0.]
-                 | Some (Pdf.Integer 4) -> Floats [0.; 0.; 0.; 0.]
-                 | _ -> Pdfe.log "Bad ICCBased Alternate"; Floats [0.]
-                 end
-             end
-        | Pdf.Name "/Lab"::_ -> Floats [0.; 0.; 0.; 0.]
-        | Pdf.Name "/DeviceN"::_::alternate::_ 
-        | [Pdf.Name "/Separation"; _; alternate; _] ->
-            initial_colour pdf resources alternate
+            let iccstream = Pdf.direct pdf iccstream in
+            let n =
+              match Pdf.lookup_direct pdf "/N" iccstream with
+              | Some (Pdf.Integer n) when n > 0 -> n
+              | _ ->
+                  match Pdf.lookup_direct pdf "/Alternate" iccstream with
+                  | Some space -> length (match initial_colour pdf resources space with Floats l -> l | _ -> [0.])
+                  | None -> Pdfe.log "Bad ICCBased colourspace\n"; 1
+            in
+              Floats (zeros_in_range n (Pdf.lookup_direct pdf "/Range" iccstream))
+        | [Pdf.Name "/Lab"; dict] ->
+            let range =
+              match Pdf.lookup_direct pdf "/Range" (Pdf.direct pdf dict) with
+              | Some (Pdf.Array r) -> Some (Pdf.Array (Pdf.Real 0.::Pdf.Real 100.::r))
+              | _ -> None
+            in
+              Floats (zeros_in_range 3 range)
+        | Pdf.Name "/Lab"::_ -> Floats [0.; 0.; 0.]
+        | Pdf.Name ("/Indexed" | "/I")::_ -> Floats [0.]
+        | [Pdf.Name "/Separation"; _; _; _] -> Floats [1.]
+        | Pdf.Name "/DeviceN"::names::_ ->
+            begin match Pdf.direct pdf names with
+            | Pdf.Array names -> Floats (many 1. (length names))
+            | _ -> Floats [1.]
+            end
         | [Pdf.Name "/Pattern"; alternate] ->
             initial_colour pdf resources alternate
         | _ -> Pdfe.log (Printf.sprintf "%s\n" (Pdfwrite.string_of_pdf cs)); Floats [0.]
@@ -1102,7 +1143,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
   | Pdfops.Op_h ->
       begin match !state.partial_path with 
       | PartialPath (sp, cp, segs, subpaths) ->
-          !state.partial_path <- PartialPath (sp, cp, [], (Not_hole, Closed, rev segs)::subpaths)
+          !state.partial_path <- PartialPath (sp, sp, [], (Not_hole, Closed, rev segs)::subpaths)
       | _ -> ()
       end;
       [op]
@@ -1120,7 +1161,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       begin match !state.partial_path with
       | PartialPath (sp, cp, segs, subpaths) ->
           (* segs is empty, due to [Op_h] *)
-          !state.partial_path <- PartialPath (sp, cp, [], []);
+          !state.partial_path <- NoPartial;
           !state.path <- {filled = true; stroked = false; path = (NonZero, rev subpaths)};
           (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
           paint_with_patterns ~pdf ~helpers ~f ~state ~fill:!state.path.filled ~stroke:!state.path.stroked (painted_area ~stroking:false ~state);
@@ -1132,12 +1173,12 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       | PartialPath (sp, cp, segs, subpaths) ->
           if segs = [] then
             begin
-              !state.partial_path <- PartialPath (sp, cp, [], []);
+              !state.partial_path <- NoPartial;
               !state.path <- {filled = false; stroked = true; path = (EvenOdd, rev subpaths)}
             end
           else
             begin
-              !state.partial_path <- PartialPath (sp, cp, [], []);
+              !state.partial_path <- NoPartial;
               !state.path <- {filled = false; stroked = true; path = (EvenOdd, rev ((Not_hole, Open, rev segs)::subpaths))}
             end;
           (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
@@ -1150,12 +1191,12 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       | PartialPath (sp, cp, segs, subpaths) ->
           if segs = [] then
             begin
-              !state.partial_path <- PartialPath (sp, cp, [], []);
+              !state.partial_path <- NoPartial;
               !state.path <- {filled = true; stroked = true; path = (NonZero, rev subpaths)}
             end
           else
             begin
-              !state.partial_path <- PartialPath (sp, cp, [], []);
+              !state.partial_path <- NoPartial;
               !state.path <- {filled = true; stroked = true; path = (NonZero, rev ((Not_hole, Open, rev segs)::subpaths))}
             end;
           (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
@@ -1169,12 +1210,12 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       | PartialPath (sp, cp, segs, subpaths) ->
           if segs = [] then
             begin
-              !state.partial_path <- PartialPath (sp, cp, [], []);
+              !state.partial_path <- NoPartial;
               !state.path <- {filled = true; stroked = true; path = (EvenOdd, rev subpaths)}
             end
           else
             begin
-              !state.partial_path <- PartialPath (sp, cp, [], []);
+              !state.partial_path <- NoPartial;
               !state.path <- {filled = true; stroked = true; path = (EvenOdd, rev ((Not_hole, Open, rev segs)::subpaths))}
             end;
           (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
@@ -1187,12 +1228,12 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       | PartialPath (sp, cp, segs, subpaths) ->
           if segs = [] then
             begin
-              !state.partial_path <- PartialPath (sp, cp, [], []);
+              !state.partial_path <- NoPartial;
               !state.path <- {filled = true; stroked = false; path = (EvenOdd, rev subpaths)}
             end
           else
             begin
-              !state.partial_path <- PartialPath (sp, cp, [], []);
+              !state.partial_path <- NoPartial;
               !state.path <- {filled = true; stroked = false; path = (EvenOdd, rev ((Not_hole, Open, rev segs)::subpaths))}
             end;
           (* Process any pattern even if the path is removed, since the pattern stays in the file. *)
@@ -1644,10 +1685,14 @@ and process_form_xobject ~pdf ~helpers ~f ~stack ~state ~resources obj =
 
 and read_graphics_state_dictionary ~pdf ~helpers ~f ~stack ~state ~resources s =
   let extgstate_dict =
-    match Pdf.lookup_direct pdf "/ExtGState" resources with
+    match Pdf.lookup_chain pdf resources ["/ExtGState"; s] with
     | Some (Pdf.Dictionary _ as d) -> d
     | _ -> Pdf.Dictionary []
   in
+  (* Entries which may be streams (functions, halftones) are kept as they are
+     in the dictionary, normally indirect references, so that states can be
+     compared. *)
+  let immediate k = Pdf.lookup_immediate k extgstate_dict in
     begin match Pdf.lookup_direct pdf "/LW" extgstate_dict with
     | Some (Pdf.Real lw) -> ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_w lw))
     | Some (Pdf.Integer lw) -> ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_w (float_of_int lw)))
@@ -1696,7 +1741,7 @@ and read_graphics_state_dictionary ~pdf ~helpers ~f ~stack ~state ~resources s =
     | Some (Pdf.Boolean op) -> !state.overprint_non_stroke <- op
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/op" extgstate_dict with
+    begin match Pdf.lookup_direct pdf "/OPM" extgstate_dict with
     | Some (Pdf.Integer opm) -> !state.overprint_mode <- opm
     | _ -> ()
     end;
@@ -1716,31 +1761,31 @@ and read_graphics_state_dictionary ~pdf ~helpers ~f ~stack ~state ~resources s =
           !state.text_state.font_data <- font_data;
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/BG" extgstate_dict with
+    begin match immediate "/BG" with
     | Some bg -> !state.black_generation <- bg
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/BG2" extgstate_dict with
+    begin match immediate "/BG2" with
     | Some bg2 -> !state.black_generation <- bg2
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/UCR" extgstate_dict with
+    begin match immediate "/UCR" with
     | Some ucr -> !state.undercolour_removal <- ucr
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/UCR2" extgstate_dict with
+    begin match immediate "/UCR2" with
     | Some ucr2 -> !state.undercolour_removal <- ucr2
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/TR" extgstate_dict with
+    begin match immediate "/TR" with
     | Some tr -> !state.transfer <- tr
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/TR2" extgstate_dict with
+    begin match immediate "/TR2" with
     | Some tr2 -> !state.transfer <- tr2
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/HT" extgstate_dict with
+    begin match immediate "/HT" with
     | Some ht -> !state.halftone <- ht
     | _ -> ()
     end;
@@ -1758,12 +1803,15 @@ and read_graphics_state_dictionary ~pdf ~helpers ~f ~stack ~state ~resources s =
     | Some (Pdf.Boolean sa) -> !state.stroke_adjustment <- sa
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/BM" extgstate_dict with
+    begin match immediate "/BM" with
     | Some bm -> !state.blend_mode <- bm
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/SMask" extgstate_dict with
-    | Some smask -> !state.halftone <- smask
+    begin match immediate "/SMask" with
+    | Some smask ->
+        (* A soft mask is fixed in place by the CTM in force at the time. *)
+        !state.soft_mask <- smask;
+        !state.soft_mask_ctm <- (if smask = Pdf.Name "/None" then Pdftransform.i_matrix else !state.ctm)
     | _ -> ()
     end;
     begin match Pdf.lookup_direct pdf "/CA" extgstate_dict with
@@ -1788,8 +1836,8 @@ and read_graphics_state_dictionary ~pdf ~helpers ~f ~stack ~state ~resources s =
     | Some (Pdf.Name bpc) -> !state.black_point_compensation <- bpc
     | _ -> ()
     end;
-    begin match Pdf.lookup_direct pdf "/HTO" extgstate_dict with
-    | Some hto -> !state.halftone <- hto
+    begin match immediate "/HTO" with
+    | Some hto -> !state.halftone_origin <- hto
     | _ -> ()
     end
 
@@ -1877,6 +1925,12 @@ let postprocess_text_sections =
    This is used, for example, to clean up redacted paths. And, of course, for efficiency. *)
 (* - The problem here (and elsewhere) is that Form Xobjects are treated differently, rather than recursively using 'filter'. We should have filter take a copy of itself to call itself? For example, in 'compress' Form Xobjects would not be compressed....*)
 (* - Other kinds of compression are available - for example this does not compress 'm l l l l S' into 're S'. See also the PDF 1.0 spec for additional ideas. *)
+(* The graphics state parameter dictionary entries which read_graphics_state_dictionary tracks. *)
+let tracked_extgstate_keys =
+  ["/Type"; "/LW"; "/LC"; "/LJ"; "/ML"; "/D"; "/RI"; "/OP"; "/op"; "/OPM"; "/Font"; "/BG"; "/BG2";
+   "/UCR"; "/UCR2"; "/TR"; "/TR2"; "/HT"; "/HTO"; "/FL"; "/SM"; "/SA"; "/BM"; "/SMask"; "/CA"; "/ca";
+   "/AIS"; "/TK"; "/UseBlackPtComp"]
+
 let compress ~pdf ~mediabox ~resources ~ops =
   let stack = ref [] in
   let state = ref (initial_state mediabox) in
@@ -1885,6 +1939,17 @@ let compress ~pdf ~mediabox ~resources ~ops =
       (fun op ->
          let effective_op = function
          | Pdfops.Op_Do _ | Op_sh _ | InlineImage _ | Op_MP _ | Op_DP _ | Op_BMC _ | Op_BDC _ | Op_EMC | Op_BX | Op_EX | Op_Unknown _ -> true
+         (* Text which shows any glyph is always kept: a glyph may leave the
+            state unchanged, for example if it has zero width, or a TJ
+            adjustment cancels its width. *)
+         | Op_Tj s | Op_' s | Op_'' (_, _, s) -> s <> ""
+         | Op_TJ tj -> List.exists (function Pdf.String s -> s <> "" | _ -> false) (Pdfops.tj_to_list tj)
+         (* A graphics state dictionary with any entry we do not track is kept. *)
+         | Op_gs name ->
+             begin match Pdf.lookup_chain pdf resources ["/ExtGState"; name] with
+             | Some (Pdf.Dictionary d) -> List.exists (fun (k, _) -> not (List.mem k tracked_extgstate_keys)) d
+             | _ -> false
+             end
          | _ -> false
          in
          let old_state = copystate !state in
