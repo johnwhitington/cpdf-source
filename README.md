@@ -96,3 +96,11 @@ Contact
 -------
 
 [contact@coherentgraphics.co.uk](mailto:contact@coherentgraphics.co.uk)
+
+Sponsorship
+---
+
+If you use cpdf under the AGPL and find it useful, please consider
+[sponsoring its development](https://github.com/sponsors/johnwhitington) on
+GitHub. Sponsorship is entirely voluntary and does not grant a commercial
+license. If you need one, see above.
