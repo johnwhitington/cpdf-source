@@ -208,9 +208,11 @@ let get_annotations encoding pdf =
 let set_annotations_json pdf i =
   match Cpdfyojson.Safe.from_string (Pdfio.string_of_input i) with
   | `List entries ->
-      (* Renumber the PDF so everything has bigger object numbers than that. *)
+      (* Renumber the PDF so everything has bigger object numbers than that.
+         The header entry is numbered -1, so start at zero: object numbers
+         must be positive. *)
       let maxobjnum =
-        fold_left max min_int
+        fold_left max 0
           (map
             (function
              | `List [_; `Int i; _] | `List [`Int i; _] -> i
@@ -230,7 +232,7 @@ let set_annotations_json pdf i =
         pdf.objects <- pdf'.objects;
         pdf.trailerdict <- pdf'.trailerdict;
         (* Add the extra objects back in and build the annotations. *) 
-        let extras = option_map (function `List [`Int i; o] -> Some (i, o) | _ -> None) entries in
+        let extras = option_map (function `List [`Int i; o] when i > 0 -> Some (i, o) | _ -> None) entries in
         let annots = option_map (function `List [`Int pagenum; `Int i; o] -> Some (pagenum, i, o) | _ -> None) entries in
           iter (fun (i, o) -> Pdf.addobj_given_num pdf (i, Cpdfjson.object_of_json o)) extras;
           let pageobjnummap =

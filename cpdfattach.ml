@@ -344,6 +344,7 @@ let size_attachment pdf (_, embeddedfile) =
             | Some s -> s
             | None -> error "Bad embedded file stream"
           in
+            Pdf.getstream stream;
             begin match stream with Pdf.Stream {contents = (_, Pdf.Got b)} -> bytes_size b | _ -> error "Bad embedded file stream" end
       | _ -> error "Bad embedded file stream"
       end
