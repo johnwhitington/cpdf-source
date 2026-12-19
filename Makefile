@@ -1,7 +1,7 @@
 # Build the cpdf command line tools
 NONDOC = cpdfyojson cpdfxmlm
 
-DOC = cpdfutil cpdfunicodedata cpdfcmapdata cpdferror cpdfdebug cpdfjson cpdfstrftime \
+DOC = cpdfutil cpdfunicodedata cpdfcmapdata cpdferror cpdfsaslprep cpdfdebug cpdfjson cpdfstrftime \
       cpdfcoord cpdfattach cpdfpagespec cpdfposition cpdfpresent cpdfmetadata \
       cpdfbookmarks cpdfpage cpdftruetype cpdfremovetext \
       cpdfembed cpdffont cpdftype cpdfaddtext cpdfpad cpdfocg \
@@ -14,13 +14,15 @@ DOC = cpdfutil cpdfunicodedata cpdfcmapdata cpdferror cpdfdebug cpdfjson cpdfstr
 
 MODS = $(NONDOC) $(DOC)
 
-SOURCES = gpc.c gpcml.c $(foreach x,$(MODS),$(x).ml $(x).mli) cpdfcommandrun.ml
+SOURCES = gpc.c gpcml.c saslprep.c unicode_norm.c stubs-saslprep.c \
+          $(foreach x,$(MODS),$(x).ml $(x).mli) cpdfcommandrun.ml
 
 RESULT = cpdf
 ANNOTATE = true
 PACKS = unix camlpdf
 
-CFLAGS = -fPIC -g
+# -DFRONTEND is for PostgreSQL's SASLprep: see postgres_fe.h
+CFLAGS = -fPIC -g -DFRONTEND
 OCAMLFLAGS = -bin-annot
 OCAMLNCFLAGS = -g
 OCAMLBCFLAGS = -g

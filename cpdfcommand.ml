@@ -51,14 +51,20 @@ let soften_read_error = function
       raise (Cpdferror.SoftError s)
   | e -> raise e
 
+(* Passwords for an AES256-encrypted file must be processed with SASLprep
+before CamlPDF is given them (see Cpdfsaslprep). The caller of
+pdfread_pdf_of_input must do so, since the file must be looked at with an input
+of its own. *)
 let pdfread_pdf_of_input ?revision a b c =
   try Pdfread.pdf_of_input ?revision a b c with e -> soften_read_error e
 
 let pdfread_pdf_of_channel_lazy ?revision ?source b c d =
-  try Pdfread.pdf_of_channel_lazy ?revision ?source b c d with e -> soften_read_error e
+  let b, c = Cpdfsaslprep.prepare_for_read (fun () -> Cpdfsaslprep.channel_is_aes256 ?revision d) b c in
+    try Pdfread.pdf_of_channel_lazy ?revision ?source b c d with e -> soften_read_error e
 
 let pdfread_pdf_of_file ?revision a b c =
-  try Pdfread.pdf_of_file ?revision a b c with e -> soften_read_error e
+  let a, b = Cpdfsaslprep.prepare_for_read (fun () -> Cpdfsaslprep.file_is_aes256 ?revision c) a b in
+    try Pdfread.pdf_of_file ?revision a b c with e -> soften_read_error e
 
 let optstring = function
   | "" -> None
@@ -1183,6 +1189,8 @@ let decrypt_if_necessary (_, _, user_pw, owner_pw, was_dec_with_owner, _) op pdf
     | Some x -> Printf.printf "decrypt_if_necessary: op = %s\n" (string_of_op x)
     end;
   if not (Pdfcrypt.is_encrypted pdf) then pdf else
+    let user_pw = Cpdfsaslprep.prepare_for_pdf pdf user_pw
+    and owner_pw = Cpdfsaslprep.prepare_for_pdf pdf owner_pw in
     match op with Some (CombinePages _) ->
       (* This is a hack because we don't have support for recryption on combine
        * pages. This is prevented by permissions above, but in the case that the
@@ -3542,6 +3550,11 @@ let pdf_of_stdin ?revision user_pw owner_pw =
           End_of_file ->
             let thebytes = Pdfio.extract_bytes_from_input_output o bytes in
             rbytes := thebytes;
+            let user_pw, owner_pw =
+              Cpdfsaslprep.prepare_for_read
+                (fun () -> Cpdfsaslprep.input_is_aes256 ?revision (Pdfio.input_of_bytes thebytes))
+                user_pw owner_pw
+            in
             let i = Pdfio.input_of_bytes thebytes in
               pdfread_pdf_of_input ?revision user_pw owner_pw i
    with
@@ -3892,7 +3905,7 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
             [] -> raise (Pdf.PDFError "no input in recryption")
           | (_, _, user_pw, owner_pw, _, _)::_ ->
               let best_password =
-                if owner_pw <> "" then owner_pw else user_pw
+                Cpdfsaslprep.prepare_for_pdf pdf (if owner_pw <> "" then owner_pw else user_pw)
               in
                 if not (linearize ~recrypt:best_password outname) then
                   Pdfwrite.pdf_to_file_options
@@ -4215,6 +4228,12 @@ let build_enc () =
   match args.crypt_method with
   | "" -> None
   | _ ->
+    (* Passwords for AES256 must be processed with SASLprep (see Cpdfsaslprep) *)
+    let prepare pw =
+      match args.crypt_method with
+      | "AES256" | "AES256ISO" -> Cpdfsaslprep.prepare pw
+      | _ -> pw
+    in
     Some
       {Pdfwrite.encryption_method =
          (match args.crypt_method with
@@ -4224,8 +4243,8 @@ let build_enc () =
          | "AES256" -> Pdfwrite.AES256bit args.encrypt_metadata
          | "AES256ISO" -> Pdfwrite.AES256bitISO args.encrypt_metadata
          | _ -> assert false (* Pre-checked *));
-       Pdfwrite.owner_password = args.owner;
-       Pdfwrite.user_password = args.user;
+       Pdfwrite.owner_password = prepare args.owner;
+       Pdfwrite.user_password = prepare args.user;
        Pdfwrite.permissions = banlist_of_args ()}
 
 let print_obj json pdf objspec =

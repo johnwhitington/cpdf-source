@@ -14,7 +14,7 @@
   (public_name cpdf)
   (wrapped false)
   (modules
-   cpdfutil cpdfunicodedata cpdfcmapdata cpdferror cpdfdebug cpdfjson cpdfstrftime
+   cpdfutil cpdfunicodedata cpdfcmapdata cpdferror cpdfsaslprep cpdfdebug cpdfjson cpdfstrftime
    cpdfcoord cpdfattach cpdfpagespec cpdfposition cpdfpresent cpdfmetadata
    cpdfbookmarks cpdfpage cpdftruetype cpdfremovetext
    cpdfembed cpdffont cpdftype cpdfaddtext cpdfpad cpdfocg
@@ -30,7 +30,12 @@
   (foreign_stubs
     (language c)
     (names gpc gpcml)
-    (flags (:standard -fPIC -g))))
+    (flags (:standard -fPIC -g)))
+  ; PostgreSQL's SASLprep: see postgres_fe.h
+  (foreign_stubs
+    (language c)
+    (names saslprep unicode_norm stubs-saslprep)
+    (flags (:standard -fPIC -g -DFRONTEND))))
 
 (executable
   (name cpdfcommandrun)
