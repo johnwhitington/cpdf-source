@@ -3206,6 +3206,9 @@ let specs =
    ("-squeeze-no-recompress",
      Arg.Unit (fun () -> args.squeeze_recompress <- false),
      " Don't recompress streams");
+   ("-squeeze-reprocess-pagedata-more",
+     Arg.Unit (fun () -> args.squeeze_reprocess <- true),
+     " Remove redundant operators from page data (slower)");
    ("-squeeze-reprocess",
      Arg.Unit (fun () -> args.squeeze_reprocess <- true),
      "");

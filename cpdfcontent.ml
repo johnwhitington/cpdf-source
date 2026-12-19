@@ -238,6 +238,55 @@ let initial_state (minx, miny, maxx, maxy) =
    marked_content_point = None;
    marked_content = []}
 
+(* A state for content whose starting state is not known: a Form XObject, which
+   inherits the state where it is drawn, or a Type3 glyph procedure. Each
+   parameter has a value which no operator can set, so the first setting of each
+   is never thought redundant. The values are finite, so that operators relative
+   to them (T* with an unknown leading, for example) still change the state.
+   Booleans cannot be given such a value: see [compress]. The CTM need not be
+   unknown, since cm composes onto it. The path is not inherited. *)
+let unknown_value = ~-.1.23456789e-299
+
+let unknown_state mediabox =
+  let s = initial_state mediabox in
+  let unknown_space = Pdfspace.CalGray ((-1., -1., -1.), (-1., -1., -1.), unknown_value) in
+  let unknown_colour = Named ("", []) in
+  let unknown_object = Pdf.Name "" in
+    {s with
+       colourspace_stroke = unknown_space;
+       colourspace_non_stroke = unknown_space;
+       colour_stroke = unknown_colour;
+       colour_non_stroke = unknown_colour;
+       text_state =
+         {s.text_state with
+            character_spacing = unknown_value;
+            word_spacing = unknown_value;
+            horizontal_scaling = unknown_value;
+            leading = unknown_value;
+            font = "";
+            font_size = unknown_value;
+            rendering_mode = min_int;
+            rise = unknown_value};
+       line_width = unknown_value;
+       line_cap = min_int;
+       line_join = min_int;
+       miter_limit = unknown_value;
+       dash_pattern = ([unknown_value], unknown_value);
+       rendering_intent = "";
+       blend_mode = unknown_object;
+       soft_mask = unknown_object;
+       alpha_constant_stroke = unknown_value;
+       alpha_constant_non_stroke = unknown_value;
+       black_point_compensation = "";
+       overprint_mode = min_int;
+       black_generation = unknown_object;
+       undercolour_removal = unknown_object;
+       transfer = unknown_object;
+       halftone = unknown_object;
+       halftone_origin = unknown_object;
+       flatness = unknown_value;
+       smoothness = unknown_value}
+
 (* Compare two states. The font data and font cache are left out: they are
    determined by the font name, which is compared, and they contain closures,
    which [compare] cannot handle. *)
@@ -251,11 +300,20 @@ let compare_font_data =
 
 let compare_font_cache = null_hash ()
 
+(* The fields are blanked in place and restored, rather than copied, since this
+   is called for every operator by [compress]. *)
 let compare_state a b =
-  let strip s =
-    {s with text_state = {s.text_state with font_data = compare_font_data; font_cache = compare_font_cache}}
+  let fa = a.text_state.font_data and ca = a.text_state.font_cache in
+  let fb = b.text_state.font_data and cb = b.text_state.font_cache in
+  let restore () =
+    a.text_state.font_data <- fa; a.text_state.font_cache <- ca;
+    b.text_state.font_data <- fb; b.text_state.font_cache <- cb
   in
-    compare (strip a) (strip b)
+    a.text_state.font_data <- compare_font_data; a.text_state.font_cache <- compare_font_cache;
+    b.text_state.font_data <- compare_font_data; b.text_state.font_cache <- compare_font_cache;
+    match compare a b with
+    | r -> restore (); r
+    | exception e -> restore (); raise e
 
 let copystate state =
   let text_state = {state.text_state with leading = state.text_state.leading} in
@@ -1300,26 +1358,30 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
   | Pdfops.Op_Tf (s, f) ->
       !state.text_state.font <- s;
       !state.text_state.font_size <- f;
-      (* File redact/text.pdf fails with -show-bboxes and /F1 in main and
-         XObject, so we remove caching for now. To be investigated... Code for
-         Op_Do below looks correct, copying and clearing the cache, and copying
-         back, so why? *)
-      begin match None (*Hashtbl.find_opt !state.text_state.font_cache s*) with
-      | Some font_data ->
-          !state.text_state.font_data <- font_data
-      | None ->
-          begin match Pdf.lookup_direct pdf "/Font" resources with
-          | Some fontdict ->
+      (* Fonts are cached by object number, not by name: the same name may
+         mean different fonts in different resource dictionaries, for example
+         those of a page and of a Form XObject it draws. The cache is shared by
+         every state, including those saved by q, so it must not depend on
+         where we are. A font which is not an indirect object is not cached. *)
+      begin match Pdf.lookup_direct pdf "/Font" resources with
+      | Some fontdict ->
+          let key = match Pdf.indirect_number pdf s fontdict with Some n -> Some (string_of_int n) | None -> None in
+          begin match
+            match key with Some k -> Hashtbl.find_opt !state.text_state.font_cache k | None -> None
+          with
+          | Some font_data ->
+              !state.text_state.font_data <- font_data
+          | None ->
               begin match Pdf.lookup_direct pdf s fontdict with
               | Some font ->
                   let fontobj = Pdftext.read_font pdf font in
                   let font_data = make_font_data pdf font fontobj in
                     !state.text_state.font_data <- font_data;
-                    Hashtbl.add !state.text_state.font_cache s font_data
+                    begin match key with Some k -> Hashtbl.replace !state.text_state.font_cache k font_data | None -> () end
               | None -> Pdfe.log "Font not found\n"
               end
-          | None -> Pdfe.log "Font not found\n"
-      end
+          end
+      | None -> Pdfe.log "Font not found\n"
       end;
       [op]
   | Pdfops.Op_Tr i ->
@@ -1385,7 +1447,8 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       | Pdfspace.Pattern | Pdfspace.PatternWithBaseColourspace _ ->
           begin match read_pattern pdf resources s with
           | Some pattern -> !state.colour_non_stroke <- Pattern pattern
-          | None -> ()
+          (* A pattern we cannot read is recorded by name, so that the state still changes. *)
+          | None -> !state.colour_non_stroke <- Named (s, fl)
           end
       | _ -> 
           !state.colour_non_stroke <- Named (s, fl)
@@ -1396,7 +1459,7 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
       | Pdfspace.Pattern | Pdfspace.PatternWithBaseColourspace _ ->
           begin match read_pattern pdf resources s with
           | Some pattern -> !state.colour_stroke <- Pattern pattern
-          | None -> ()
+          | None -> !state.colour_stroke <- Named (s, fl)
           end
       | _ -> 
           !state.colour_stroke <- Named (s, fl)
@@ -1505,14 +1568,12 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
                     | None -> 
                         (~-. max_float, ~-. max_float, max_float, max_float)
                   in
-                  let saved_font_cache = Hashtbl.copy !state.text_state.font_cache in
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources Pdfops.Op_q);
                     !state.ctm <- Pdftransform.matrix_compose !state.ctm matrix;
                     !state.pattern_base <- !state.ctm;
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_re {Pdfops.rx = minx; ry = miny; rw = maxx -. minx; rh = maxy -. miny}));
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_W));
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources (Pdfops.Op_n));
-                    Hashtbl.clear !state.text_state.font_cache;
                     let ops = process_form_xobject ~pdf ~f ~helpers ~stack ~state ~resources xobj in
                     begin match xobj with
                     | Pdf.Stream ({contents = (dict, _)} as r) ->
@@ -1526,7 +1587,6 @@ let rec process_op ~pdf ~helpers ~f ~stack ~state ~resources op =
                     | s -> Pdfe.log ("malformed stream" ^ Pdfwrite.string_of_pdf s)
                     end;
                     ignore (process_op ~pdf ~helpers ~f ~stack ~state ~resources Pdfops.Op_Q);
-                    !state.text_state.font_cache <- saved_font_cache;
                     [op]
               | _ ->
                  (* Malformed, may as well remove. *)
@@ -1931,9 +1991,13 @@ let tracked_extgstate_keys =
    "/UCR"; "/UCR2"; "/TR"; "/TR2"; "/HT"; "/HTO"; "/FL"; "/SM"; "/SA"; "/BM"; "/SMask"; "/CA"; "/ca";
    "/AIS"; "/TK"; "/UseBlackPtComp"]
 
-let compress ~pdf ~mediabox ~resources ~ops =
+(* Boolean graphics state parameters, which [unknown_state] cannot make unknown. *)
+let boolean_extgstate_keys = ["/SA"; "/OP"; "/op"; "/AIS"; "/TK"]
+
+let compress ?(unknown_start = false) ~pdf ~mediabox ~resources ~ops () =
+  let text_moves = ref 0 in
   let stack = ref [] in
-  let state = ref (initial_state mediabox) in
+  let state = ref ((if unknown_start then unknown_state else initial_state) mediabox) in
   let opsout = ref [] in
     iter
       (fun op ->
@@ -1944,25 +2008,68 @@ let compress ~pdf ~mediabox ~resources ~ops =
             adjustment cancels its width. *)
          | Op_Tj s | Op_' s | Op_'' (_, _, s) -> s <> ""
          | Op_TJ tj -> List.exists (function Pdf.String s -> s <> "" | _ -> false) (Pdfops.tj_to_list tj)
-         (* A graphics state dictionary with any entry we do not track is kept. *)
+         (* A graphics state dictionary with any entry we do not track is kept.
+            So is one we cannot find: it may be in resources we were not given,
+            for example ones inherited from the page tree. *)
          | Op_gs name ->
              begin match Pdf.lookup_chain pdf resources ["/ExtGState"; name] with
-             | Some (Pdf.Dictionary d) -> List.exists (fun (k, _) -> not (List.mem k tracked_extgstate_keys)) d
-             | _ -> false
+             | Some (Pdf.Dictionary d) ->
+                 List.exists
+                   (fun (k, _) -> not (List.mem k tracked_extgstate_keys) || (unknown_start && List.mem k boolean_extgstate_keys))
+                   d
+             | _ -> true
              end
+         (* Likewise, a named colour space we cannot find is kept. *)
+         | Op_cs name | Op_CS name ->
+             not (List.mem name ["/DeviceGray"; "/DeviceRGB"; "/DeviceCMYK"; "/Pattern"])
+             && Pdf.lookup_chain pdf resources ["/ColorSpace"; name] = None
          | _ -> false
          in
          let old_state = copystate !state in
          let stack_length = length !stack in
-           ignore
-             (process_op
-                ~pdf
-                ~helpers:empty_helpers
-                ~f:(fun _ -> false)
-                ~stack
-                ~state
-                ~resources
-                op);
+           (* Do is always kept, and cannot change our state, since an XObject
+              is drawn inside q/Q. It is not passed to process_op, which would
+              rewrite a Form XObject's stream in place. *)
+           (* Text is handled here rather than by process_op, which reads the
+              font at each Tf, and works out every glyph's position, to find
+              how far text moves the current point. Text which shows glyphs is
+              always kept, so we need only know that it may have moved the
+              current point: for that, it is given a text matrix no other
+              operator can produce. *)
+           let moved () =
+             incr text_moves;
+             !state.text_state.t_m <- {Pdftransform.i_matrix with Pdftransform.e = unknown_value *. float_of_int !text_moves}
+           in
+           let shows s = s <> "" in
+           let text_op = function
+             | Pdfops.Op_Tj s -> if shows s then moved ()
+             | Pdfops.Op_TJ tj ->
+                 if List.exists (function Pdf.String s -> shows s | Pdf.Real k -> k <> 0. | _ -> false) (Pdfops.tj_to_list tj)
+                   then moved ()
+             | _ -> ()
+           in
+           let process op = ignore (process_op ~pdf ~helpers:empty_helpers ~f:(fun _ -> false) ~stack ~state ~resources op) in
+           begin match op with
+           | Pdfops.Op_Do _ -> ()
+           | Pdfops.Op_Tf (name, size) ->
+               !state.text_state.font <- name;
+               !state.text_state.font_size <- size
+           | Pdfops.Op_Tj _ | Pdfops.Op_TJ _ -> text_op op
+           | Pdfops.Op_' s -> process Pdfops.Op_T'; text_op (Pdfops.Op_Tj s)
+           | Pdfops.Op_'' (aw, ac, s) ->
+               iter process [Pdfops.Op_Tw aw; Pdfops.Op_Tc ac; Pdfops.Op_T'];
+               text_op (Pdfops.Op_Tj s)
+           | _ ->
+               ignore
+                 (process_op
+                    ~pdf
+                    ~helpers:empty_helpers
+                    ~f:(fun _ -> false)
+                    ~stack
+                    ~state
+                    ~resources
+                    op)
+           end;
            if compare_state !state old_state <> 0 || stack_length <> length !stack || effective_op op then opsout := op::!opsout)
       ops;
     (rev !opsout)

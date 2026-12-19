@@ -532,7 +532,8 @@ Compress any streams which are uncompressed using the FlateDecode
 method, with the exception of metadata streams.
 .PP
 \f[B]cpdf \-squeeze in.pdf\f[R] [\-squeeze\-log\-to <filename>]
-[\-squeeze\-no\-pagedata] \f[B]\-o out.pdf\f[R]
+[\-squeeze\-no\-pagedata] [\-squeeze\-reprocess\-pagedata\-more]
+\f[B]\-o out.pdf\f[R]
 .PP
 Squeeze a file by coalescing like objects, and various other methods.
 .TP
@@ -542,6 +543,11 @@ Write the squeeze log to file rather than standard output.
 \f[B]\-squeeze\-no\-pagedata\f[R]
 Avoid processing page data, making the squeeze process much faster at
 the cost of a little compression.
+.TP
+\f[B]\-squeeze\-reprocess\-pagedata\-more\f[R]
+Also remove operators which have no effect from page data, Form XObjects
+and Type 3 glyph descriptions.
+A little more compression, but slower.
 .PP
 \f[B]cpdf \-remove\-article\-threads in.pdf \-o out.pdf\f[R]
 .PP

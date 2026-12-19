@@ -5,6 +5,9 @@
 ### New features
 
 - Join each page's content streams into one with -join-content-streams
+- -squeeze-reprocess-pagedata-more removes operators which have no effect
+  from page content, form XObjects and Type 3 glyphs, for a little more
+  compression
 
 ### Extended features
 
@@ -13,11 +16,17 @@
 - Splitting commands (-split, -split-bookmarks, -split-max, -spray) remove
   the structure tree unless -process-struct-trees is given, rather than
   copying it whole into every output file (incompatible change)
+- -squeeze now also reprocesses Type 3 glyphs, and the form XObjects of pages
+  whose content streams are shared
 
 ### Fixes
 
-- -remove-page-comments now removes comments from page content, form XObjects,
-  tiling patterns and Type 3 glyphs, leaving streams without comments untouched
+- -remove-page-comments now removes comments from form XObjects, tiling
+  patterns and Type 3 glyphs
+- Redaction path handling improvements
+- -squeeze no longer fails on a page whose content cannot be parsed
+- Fonts are now cached when processing page content, making redaction,
+  -show-bboxes and friends faster
 
 ## 2.9.4 (December 2026)
 

@@ -1,21 +1,10 @@
 open Pdfutil
 open Pdfio
 
-(*
-let report_pdf_size pdf =
-  Pdf.remove_unreferenced pdf;
-  Pdfwrite.pdf_to_file_options ~preserve_objstm:false ~generate_objstm:false
-  ~compress_objstm:false None false pdf "temp.pdf";
-  let fh = open_in_bin "temp.pdf" in
-    Printf.printf "Size %i bytes\n" (in_channel_length fh);
-    flush stdout;
-    close_in fh
-*)
-
 (* Recompress anything which isn't compressed (or compressed with old-fashioned
-   mechanisms), unless it's metadata. *)
-(* If there is no compression, or bad compression with /FlateDecode, decode the
-stream and return true: it is to be compressed. *)
+   mechanisms), unless it's metadata. If there is no compression, or bad
+   compression with /FlateDecode, decode the stream and return true: it is to
+   be compressed. *)
 let prepare_recompress_stream pdf = function
   | Pdf.Stream {contents = (dict, _)} as stream ->
       begin match
@@ -75,9 +64,7 @@ let pdfobjeq pdf (xnum, x) (ynum, y) =
   3. Remove the length 1 lists
 
 The (objnum, obj, hash) triples are returned, so that the caller can sort on
-the hash before comparing whole objects.
-
-TODO: Can we get this to work without needing both sort and collate? Perhaps imperatively? *)
+the hash before comparing whole objects. *)
 
 (* The number of elements in an object, counting into arrays and
    dictionaries. Hashtbl.hash_param looks only at the beginning of an object,
@@ -164,13 +151,6 @@ let really_squeeze pdf =
           pdf.Pdf.objects <- !pdfr.Pdf.objects;
           pdf.Pdf.trailerdict <- !pdfr.Pdf.trailerdict
 
-(* Squeeze the form xobject at objnum.
-
-For old PDFs (< v1.2) any resources from the page (or its ancestors in
-the page tree!) are also needed - we must merge them with the ones from the
-xobject itself. However, it it safe for now -- in the unlikely event that the
-resources actually need to be available, the parse will fail, the squeeze of
-this object will fail, and we bail out. *)
 let xobjects_done = Hashtbl.create 16
 
 (* The size of a stream as it would be written: its data; its dictionary,
@@ -186,6 +166,62 @@ let stream_size = function
         end
   | _ -> 0
 
+(* Look up a page attribute which may be inherited from the page tree. The depth
+   limit guards against a malformed tree with a cycle. *)
+let lookup_inherited pdf key d =
+  let rec find depth d =
+    match Pdf.lookup_direct pdf key d with
+    | Some x -> Some x
+    | None when depth > 0 ->
+        begin match Pdf.lookup_direct pdf "/Parent" d with
+        | Some p -> find (depth - 1) p
+        | None -> None
+        end
+    | None -> None
+  in
+    find 256 d
+
+(* Parse a content stream object, apply [f] to its operators, and write the
+   result back into the same stream, noting how to undo the change. If this
+   fails, for example on malformed content, the stream is left as it was. *)
+let rewrite_content_stream f note pdf objnum mediabox resources =
+  let obj = Pdf.lookup_obj pdf objnum in
+  (* Parsing decodes the stream in place, so keep the original in case the
+     rewrite turns out to be no smaller. *)
+  let original =
+    match obj with Pdf.Stream str -> !str | _ -> failwith "rewrite_content_stream"
+  in
+  let original_size = stream_size (Pdf.Stream (ref original)) in
+    match
+      Pdfops.stream_of_ops
+        (f pdf mediabox resources (Pdfops.parse_operators pdf resources [Pdf.Indirect objnum]))
+    with
+    | exception e ->
+        begin match obj with Pdf.Stream str -> str := original | _ -> () end;
+        Pdfe.log (Printf.sprintf "Squeeze: leaving content stream %i as it is (%s)\n" objnum (Printexc.to_string e))
+    | newstream ->
+    begin match newstream with
+      Pdf.Stream {contents = (_, Pdf.Got data)} ->
+        (* Put replacement data in original stream, and overwrite /Length *)
+        begin match obj with
+          Pdf.Stream ({contents = (d, _)} as str) ->
+            str :=
+              (Pdf.add_dict_entry d "/Length" (Pdf.Integer (bytes_size data)),
+               Pdf.Got data);
+            note obj original_size (fun () -> str := original)
+        | _ -> failwith "rewrite_content_stream"
+        end
+    | _ -> failwith "rewrite_content_stream"
+    end
+
+(* Squeeze the form xobject at objnum, and any forms it uses.
+
+A form with no /Resources may rely on the resources of the page that uses it
+(allowed before PDF 1.2, and seen illegally in later files). We use only the
+form's own resources, which is safe: if parsing fails for want of a resource
+(say, an inline image's colour space), rewrite_content_stream leaves the stream
+as it was; and Cpdfcontent.compress keeps any operator whose resource it cannot
+find. *)
 let rec process_form_xobject f note pdf objnum =
   if Hashtbl.mem xobjects_done objnum then () else
     begin
@@ -208,30 +244,38 @@ let rec process_form_xobject f note pdf objnum =
               | Some x -> x
               | None -> Pdf.Array [Pdf.Integer 0; Pdf.Integer 0; Pdf.Integer 612; Pdf.Integer 792]
             in
-            (* Parsing decodes the stream in place, so keep the original in
-               case the rewrite turns out to be no smaller. *)
-            let original =
-              match obj with Pdf.Stream str -> !str | _ -> failwith "process_form_xobject"
-            in
-            let original_size = stream_size (Pdf.Stream (ref original)) in
-              begin match
-                Pdfops.stream_of_ops
-                  (f pdf mediabox resources (Pdfops.parse_operators pdf resources [Pdf.Indirect objnum]))
-              with
-                Pdf.Stream {contents = (_, Pdf.Got data)} ->
-                  (* Put replacement data in original stream, and overwrite /Length *)
-                  begin match obj with
-                    Pdf.Stream ({contents = (d, _)} as str) ->
-                      str :=
-                        (Pdf.add_dict_entry d "/Length" (Pdf.Integer (bytes_size data)),
-                         Pdf.Got data);
-                      note obj original_size (fun () -> str := original)
-                  | _ -> failwith "process_form_xobject"
-                  end
-              | _ -> failwith "process_form_xobject"
-              end
+              rewrite_content_stream f note pdf objnum mediabox resources
         | _ -> ()
     end
+
+(* The glyph procedures of a Type3 font. A procedure shared between fonts is
+   processed once. *)
+let charprocs_done = Hashtbl.create 16
+
+let process_type3_charprocs f note pdf font =
+  let resources =
+    match Pdf.lookup_direct pdf "/Resources" font with
+    | Some d -> d
+    | None -> Pdf.Dictionary []
+  in
+  let mediabox =
+    match Pdf.lookup_direct pdf "/FontBBox" font with
+    | Some x -> x
+    | None -> Pdf.Array [Pdf.Integer 0; Pdf.Integer 0; Pdf.Integer 1000; Pdf.Integer 1000]
+  in
+    match Pdf.lookup_direct pdf "/CharProcs" font with
+    | Some (Pdf.Dictionary procs) ->
+        iter
+          (function
+           | (_, Pdf.Indirect i) when not (Hashtbl.mem charprocs_done i) ->
+               Hashtbl.replace charprocs_done i ();
+               begin match Pdf.lookup_obj pdf i with
+               | Pdf.Stream _ -> rewrite_content_stream f note pdf i mediabox resources
+               | _ -> ()
+               end
+           | _ -> ())
+          procs
+    | _ -> ()
 
 (* For a list of indirects representing content streams, make sure that none of
 them are duplicated in the PDF. This indicates sharing, which parsing and
@@ -275,8 +319,11 @@ data of every page is not in memory at the same time. *)
 let compress_batch_size = 8 * 1024 * 1024
 
 (* For each object in the PDF marked with /Type /Page, for each /Contents
-indirect reference or array of such, decode and recode that content stream. *)
-let process_all_content_streams f pdf =
+indirect reference or array of such, decode and recode that content stream. [f]
+is applied to the operators of each page, and [f_unknown] to those of each Form
+XObject and Type3 glyph procedure, whose starting graphics state is the one in
+force where they are drawn, which we do not know. *)
+let process_all_content_streams f f_unknown pdf =
   let page_reference_numbers = Pdf.page_reference_numbers pdf in
   let pending = ref [] and pending_size = ref 0 in
   (* Compress as recompress_pdf would do at the end. Then undo any rewrite
@@ -308,6 +355,7 @@ let process_all_content_streams f pdf =
              (match Hashtbl.find_opt content_stream_counts n with Some c -> c + 1 | None -> 1))
         (flatten (map (content_streams_of_page pdf) page_reference_numbers));
       Hashtbl.clear xobjects_done;
+      Hashtbl.clear charprocs_done;
       Pdf.objiter
         (fun objnum _ ->
           match Pdf.lookup_obj pdf objnum with
@@ -316,12 +364,12 @@ let process_all_content_streams f pdf =
                 Pdf.lookup_direct pdf "/Type" d = Some (Pdf.Name "/Page")
               ->
                 let resources =
-                  match Pdf.lookup_direct pdf "/Resources" d with
+                  match lookup_inherited pdf "/Resources" d with
                     Some d -> d
                   | None -> Pdf.Dictionary []
                 in
                 let mediabox =
-                  match Pdf.lookup_direct pdf "/MediaBox" d with
+                  match lookup_inherited pdf "/MediaBox" d with
                   | Some x -> x
                   | None -> Pdf.Array [Pdf.Integer 0; Pdf.Integer 0; Pdf.Integer 612; Pdf.Integer 792]
                 in
@@ -354,28 +402,35 @@ let process_all_content_streams f pdf =
                             Pdf.add_dict_entry
                               d "/Contents" (Pdf.Indirect (Pdf.addobj pdf newstream))
                           in
-                            Pdf.addobj_given_num pdf (objnum, newdict);
-                            (* Now process all xobjects related to this page *)
-                            begin match Pdf.lookup_direct pdf "/XObject" resources with
-                              Some (Pdf.Dictionary xobjs) ->
-                                iter
-                                  (function
-                                     (_, Pdf.Indirect i) -> process_form_xobject f note pdf i
-                                    | _ -> failwith "process_xobject")
-                                  xobjs
-                            | _ -> ()
-                            end
+                            Pdf.addobj_given_num pdf (objnum, newdict)
                   with
-                    (* No /Contents, which is ok. Or a parsing failure due to
-                     uninherited resources. FIXME: Add support for inherited
-                     resources. NB 24th March 2023 we tried this, and sizes
-                     went up on many files and down on none! So reverted. NB
-                     9th Jun 2026 we now might have an inherited Mediabox,
-                     which is a potential problem.  (Or, is the worst that
-                     could happen that the reprocessed stream is a little less
-                     efficient? *)
+                    (* No /Contents, which is ok. *)
                     Not_found -> ()
+                    (* Content we cannot parse, for example malformed, is left
+                       as it is. Parsing restores the streams it decoded. *)
+                  | e ->
+                      Pdfe.log
+                        (Printf.sprintf "Squeeze: leaving content of page object %i as it is (%s)\n"
+                           objnum (Printexc.to_string e))
+                  end;
+                  (* Now process all xobjects related to this page, even if its
+                     content streams are shared, and so not rewritten, or could
+                     not be parsed. *)
+                  begin match Pdf.lookup_direct pdf "/XObject" resources with
+                    Some (Pdf.Dictionary xobjs) ->
+                      iter
+                        (function
+                           (_, Pdf.Indirect i) -> process_form_xobject f_unknown note pdf i
+                          | _ -> ())
+                        xobjs
+                  | _ -> ()
                   end
+            | Pdf.Dictionary _ as d
+                when
+                  Pdf.lookup_direct pdf "/Type" d = Some (Pdf.Name "/Font")
+                  && Pdf.lookup_direct pdf "/Subtype" d = Some (Pdf.Name "/Type3")
+              ->
+                process_type3_charprocs f_unknown note pdf d
             | _ -> ())
         pdf;
       compress_pending ()
@@ -383,8 +438,7 @@ let process_all_content_streams f pdf =
 (* Convert any UTF16BE strings which could be represented in PDFDocEncoding
    (i.e. have no high values in use) to PDFDocEncoding. Like
    Cpdfjson.preprocess_strings, we skip the trailer dictionary, since /ID may
-   happen to begin with a UTF16BE BOM. Content streams are not touched, since
-   strings there are not text strings. *)
+   happen to begin with a UTF16BE BOM. *)
 let rec simplify_strings_object = function
   | Pdf.Dictionary d -> Pdf.recurse_dict simplify_strings_object d
   | Pdf.Stream {contents = (Pdf.Dictionary dict, data)} ->
@@ -416,17 +470,21 @@ let squeeze ?logto ~reprocess ~pagedata pdf =
         n := Pdf.objcard pdf;
         log (Printf.sprintf "Squeezing... Down to %i objects\n" (Pdf.objcard pdf));
       done;
-      if reprocess then
-        begin
-          log (Printf.sprintf "Reprocessing page data and xobjects\n");
-          process_all_content_streams
-            (fun pdf mediabox resources ops -> Cpdfcontent.compress ~pdf ~mediabox:(Pdf.parse_rectangle pdf mediabox) ~resources ~ops)
-            pdf
-        end;
-      if pagedata then
+      if pagedata || reprocess then
         begin
           log (Printf.sprintf "Squeezing page data and xobjects\n");
-          process_all_content_streams (fun _ _ _ ops -> ops) pdf
+          (* If compress fails on some unusual content, leave the operators as they are. *)
+          let compress unknown_start pdf mediabox resources ops =
+            try
+              Cpdfcontent.compress ~unknown_start ~pdf ~mediabox:(Pdf.parse_rectangle pdf mediabox) ~resources ~ops ()
+            with
+              e -> Pdfe.log (Printf.sprintf "compress failed: %s\n" (Printexc.to_string e)); ops
+          in
+          let identity _ _ _ ops = ops in
+            process_all_content_streams
+              (if reprocess then compress false else identity)
+              (if reprocess then compress true else identity)
+              pdf
         end;
         log (Printf.sprintf "Recompressing document\n");
         ignore (recompress_pdf pdf);

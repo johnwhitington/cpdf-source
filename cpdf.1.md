@@ -563,7 +563,7 @@ decompress JBIG2 streams.
 Compress any streams which are uncompressed using the FlateDecode method,
 with the exception of metadata streams.
 
-**cpdf -squeeze in.pdf** \[-squeeze-log-to \<filename>] \[-squeeze-no-pagedata] **-o out.pdf**
+**cpdf -squeeze in.pdf** \[-squeeze-log-to \<filename>] \[-squeeze-no-pagedata] \[-squeeze-reprocess-pagedata-more] **-o out.pdf**
 
 Squeeze a file by coalescing like objects, and various other methods.
 
@@ -574,6 +574,10 @@ Squeeze a file by coalescing like objects, and various other methods.
 **-squeeze-no-pagedata**
 
 : Avoid processing page data, making the squeeze process much faster at the cost of a little compression.
+
+**-squeeze-reprocess-pagedata-more**
+
+: Also remove operators which have no effect from page data, Form XObjects and Type 3 glyph descriptions. A little more compression, but slower.
 
 **cpdf -remove-article-threads in.pdf -o out.pdf**
 

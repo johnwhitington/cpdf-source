@@ -1734,7 +1734,8 @@ When appropriate passwords are not available, the option \texttt{-decrypt-force}
      
      \vspace{1.5mm}
      \noindent\verb!cpdf -squeeze in.pdf [-squeeze-log-to <filename>]!\\
-     \noindent\verb!     [-squeeze-no-recompress] [-squeeze-no-pagedata] -o out.pdf!
+     \noindent\verb!     [-squeeze-no-recompress] [-squeeze-no-pagedata]!\\
+     \noindent\verb!     [-squeeze-reprocess-pagedata-more] -o out.pdf!
 
      \vspace{1.5mm}
      \noindent\verb!cpdf -remove-article-threads in.pdf -o out.pdf!\\
@@ -1798,6 +1799,8 @@ Final file size is 187200 bytes,  78.60% of original.
 \noindent The \texttt{-squeeze-log-to <filename>} option writes the log to the given file instead of to standard output. Log content is appended to the end of the log file, preserving existing contents.
 
 The option \texttt{-squeeze-no-pagedata} avoids the reprocessing of page data, which avoids problems in case of malformed files, and makes the process much faster at the cost of a little less compression. The option \texttt{-squeeze-no-recompress} is deprecated as of version 2.6 and has no effect.
+
+The option \texttt{-squeeze-reprocess-pagedata-more} goes further, removing operators which have no effect from page data. This typically reduces the file size by a further fraction of one percent, occasionally by a few percent, at the cost of making the squeeze somewhat slower. Page data is processed even if \texttt{-squeeze-no-pagedata} is also given.
 
 \section{Other Lossless Compression}
 

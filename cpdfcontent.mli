@@ -197,9 +197,14 @@ val to_json :
 (**/**)
 val test_extract_text : Pdf.t -> int list -> out_channel -> unit
 
+(** Remove operators which do not change the graphics state. With
+[~unknown_start:true], the starting state is not assumed to be the initial one,
+as for a Form XObject or Type3 glyph procedure. *)
 val compress :
+  ?unknown_start:bool ->
   pdf:Pdf.t ->
   mediabox:(float * float * float * float) ->
   resources:Pdf.pdfobject ->
   ops:Pdfops.t list ->
+  unit ->
   Pdfops.t list

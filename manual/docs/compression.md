@@ -12,7 +12,8 @@ cpdf -compress in.pdf -o out.pdf
 
 ```
 cpdf -squeeze in.pdf [-squeeze-log-to <filename>]
-     [-squeeze-no-recompress] [-squeeze-no-pagedata] -o out.pdf
+     [-squeeze-no-recompress] [-squeeze-no-pagedata]
+     [-squeeze-reprocess-pagedata-more] -o out.pdf
 ```
 
 ```
@@ -91,6 +92,14 @@ which avoids problems in case of malformed files, and makes the process
 much faster at the cost of a little less compression. The option
 `-squeeze-no-recompress` is deprecated as of version 2.6 and has no
 effect.
+
+The option `-squeeze-reprocess-pagedata-more` goes further, removing
+operators which have no effect from page data, Form XObjects, and the
+glyph descriptions of Type 3 fonts. For example, an operator setting the
+colour to the colour already in use is removed. This typically reduces
+the file size by a further fraction of one percent, occasionally by a few
+percent, at the cost of making the squeeze somewhat slower. Page data is
+processed even if `-squeeze-no-pagedata` is also given.
 
 ## Other Lossless Compression
 
