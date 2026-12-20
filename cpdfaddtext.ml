@@ -6,9 +6,8 @@ open Cpdferror
 (** Rotation *)
 type rotation = Rot0 | Rot90 | Rot180 | Rot270
 
-(* Process UTF8 text to charcodes, given a font. *)
-let charcodes_of_utf8 font s =
-  let extractor = Pdftext.charcode_extractor_of_font_real ~debug:false font in
+(* Process UTF8 text to charcodes, given the charcode extractor of a font. *)
+let charcodes_of_utf8 extractor s =
   let codepoints = Pdftext.codepoints_of_utf8 s in
     let charcodes =
       option_map
@@ -36,7 +35,7 @@ let width_of_text font text =
 let ops
   rotation font fontpack fontpackpdfobjs fontname longest_w x y rotate hoffset voffset outline linewidth
   unique_fontname unique_fontnames unique_extgstatename colour fontsize text textwidth position
-  rot rot_h_offset rot_v_offset
+  rot rot_h_offset rot_v_offset font_extractor
 =
   let textops =
     match fontpack with
@@ -53,7 +52,7 @@ let ops
               collated)
     | None ->
         match font with
-        | Some font -> [Pdfops.Op_Tf (unique_fontname, fontsize); Pdfops.Op_Tj (charcodes_of_utf8 font text)]
+        | Some _ -> [Pdfops.Op_Tf (unique_fontname, fontsize); Pdfops.Op_Tj (charcodes_of_utf8 (Lazy.force font_extractor) text)]
         | None -> [Pdfops.Op_Tf (unique_fontname, fontsize); Pdfops.Op_Tj text]
   in
     [Pdfops.begin_artifact;
@@ -282,7 +281,8 @@ let expand_lines info text time pdf endpage filename bates batespad num page lin
 let addtext
   time lines linewidth outline fast colour fontname encoding bates batespad
   fontsize fontpack font fontpdfobj fontpackpdfobjs underneath position hoffset voffset text pages 
-  relative_to_box opacity justification filename shift raw url_border rotation pdf
+  relative_to_box opacity justification filename shift raw url_border rotation
+  extractor font_extractor width_fonts pdf
 =
   let endpage = Pdfpage.endpage pdf in
   let info = bookmark_info pdf in
@@ -296,6 +296,22 @@ let addtext
           | Some d -> d
           | None -> Pdf.Dictionary []
         in
+          (* Each line of text is added separately, so an entry made for an
+          earlier line, or any identical one, is used if there is one. *)
+          let existing =
+            match dict with
+            | Pdf.Dictionary d ->
+                List.find_map
+                  (function
+                   | (k, Pdf.Dictionary ([("/ca", Pdf.Real a); ("/CA", Pdf.Real b)] | [("/CA", Pdf.Real b); ("/ca", Pdf.Real a)]))
+                       when a = opacity && b = opacity -> Some k
+                   | _ -> None)
+                  d
+            | _ -> None
+          in
+          match existing with
+          | Some k -> page.Pdfpage.resources, Some k
+          | None ->
           let unique_extgstatename = Pdf.unique_key "gs" dict in
             let dict' =
               Pdf.add_dict_entry dict unique_extgstatename
@@ -310,6 +326,17 @@ let addtext
         | None -> Pdf.Dictionary []
         | Some d -> d
       in
+        (* A font read to find widths, cached by object number, since it is
+        read for every line, on every page. *)
+        let read_width_font font =
+          match font with
+          | Pdf.Indirect i ->
+              begin match Hashtbl.find_opt width_fonts i with
+              | Some f -> f
+              | None -> let f = Pdftext.read_font pdf font in Hashtbl.add width_fonts i f; f
+              end
+          | _ -> Pdftext.read_font pdf font
+        in
         let calc_textwidth text =
           match fontpack with
           | Some fontpack ->
@@ -334,7 +361,12 @@ let addtext
                 match Pdf.lookup_direct pdf "/Font" page.Pdfpage.resources with
                 | Some fontdict ->
                     begin match Pdf.lookup_direct pdf fontname fontdict with
-                    | Some font -> font
+                    | Some font ->
+                        (* The reference, if it is one, so the font can be cached. *)
+                        begin match Pdf.lookup_immediate fontname fontdict with
+                        | Some (Pdf.Indirect _ as r) -> r
+                        | _ -> font
+                        end
                     | None ->
                        (* For each item in the fontdict, follow its value and find the basename. If it matches, return that font *)
                        let font = ref None in
@@ -348,24 +380,40 @@ let addtext
                     end
                 | _ -> failwith "addtext: font not found for width"
               in
-                let rawwidth = width_of_text (Pdftext.read_font pdf font) text in
+                let rawwidth = width_of_text (read_width_font font) text in
                   (rawwidth *. fontsize) /. 1000.
         in
-        let unique_fontname = Pdf.unique_key "F" fontdict in
+        (* Each line of text is added separately, so the font may already be in
+        the page's resources, from an earlier line. If so, its name there is
+        used, rather than adding it again under another. *)
+        let existing_name fd obj =
+          match obj, fd with
+          | Pdf.Indirect i, Pdf.Dictionary d ->
+              List.find_map (function (k, Pdf.Indirect j) when j = i -> Some k | _ -> None) d
+          | _ -> None
+        in
+        let unique_fontname =
+          match existing_name fontdict fontpdfobj with
+          | Some k -> k
+          | None -> Pdf.unique_key "F" fontdict
+        in
         let fd = ref fontdict in
         let unique_fontnames =
-          match fontpack with None -> [] | Some fontpack ->
+          match fontpack with None -> [] | Some _ ->
             map
-              (fun _ ->
-                let key = Pdf.unique_key "F" !fd in
-                  fd := Pdf.add_dict_entry !fd key Pdf.Null;
-                  key)
-              (indx0 (fst fontpack))
+              (fun i ->
+                match existing_name fontdict (Pdf.Indirect i) with
+                | Some k -> k
+                | None ->
+                    let key = Pdf.unique_key "F" !fd in
+                      fd := Pdf.add_dict_entry !fd key Pdf.Null;
+                      key)
+              fontpackpdfobjs
         in
           let ops, urls, x, y, hoffset, voffset, text, joffset, rot, rot_h_offset, rot_v_offset, rotate =
             let text = process_text time text (replace_pairs info pdf endpage filename bates batespad num page) in
             let text, urls = get_urls_line text in
-            let lines = map (fun text -> if raw || fontpack <> None then text else charcodes_of_utf8 (Pdftext.read_font pdf fontpdfobj) text) lines in
+            let lines = map (fun text -> if raw || fontpack <> None then text else charcodes_of_utf8 (Lazy.force extractor) text) lines in
             let expanded_lines = expand_lines info text time pdf endpage filename bates batespad num page lines in
             let textwidth = calc_textwidth text
             and allwidths = map calc_textwidth expanded_lines in
@@ -486,11 +534,11 @@ let addtext
                 match font with
                 | Some f ->
                     ops rotation font fontpack fontpackpdfobjs fontname longest_w (x +. shift_x) (y +. shift_y) rotate hoffset voffset outline linewidth
-                    unique_fontname unique_fontnames unique_extgstatename colour fontsize text textwidth position rot rot_h_offset rot_v_offset,
+                    unique_fontname unique_fontnames unique_extgstatename colour fontsize text textwidth position rot rot_h_offset rot_v_offset font_extractor,
                     urls, x, y, hoffset, voffset, text, joffset, rot, rot_h_offset, rot_v_offset, rotate
                 | None ->
                     ops rotation font fontpack fontpackpdfobjs fontname longest_w (x +. shift_x) (y +. shift_y) rotate hoffset voffset outline linewidth
-                    fontname unique_fontnames None colour fontsize text textwidth position rot rot_h_offset rot_v_offset,
+                    fontname unique_fontnames None colour fontsize text textwidth position rot rot_h_offset rot_v_offset font_extractor,
                     urls, x, y, hoffset, voffset, text, joffset, rot, rot_h_offset, rot_v_offset, rotate
           in
             let newresources =
@@ -508,11 +556,6 @@ let addtext
                     Pdf.add_dict_entry resources' "/Font" newfontdict
               | None ->
                   match font with
-                  | Some (Pdftext.StandardFont _ as font) ->
-                      let newfontdict =
-                        Pdf.add_dict_entry fontdict unique_fontname (Pdf.Indirect (Pdftext.write_font pdf font))
-                      in
-                        Pdf.add_dict_entry resources' "/Font" newfontdict
                   | Some f ->
                       let newfontdict =
                         Pdf.add_dict_entry fontdict unique_fontname fontpdfobj
@@ -666,6 +709,17 @@ let
             end
         | _ -> failwith "addtext: font dictionary not present"
   in
+    (* The font is read once, not for every line on every page: reading it
+    parses any /ToUnicode CMap. *)
+    let extractor =
+      lazy (Pdftext.charcode_extractor_of_font_real ~debug:false (Pdftext.read_font pdf fontpdfobj))
+    in
+    let font_extractor =
+      lazy (match font with
+            | Some f -> Pdftext.charcode_extractor_of_font_real ~debug:false f
+            | None -> (fun _ -> None))
+    in
+    let width_fonts = Hashtbl.create 16 in
     let lines = map unescape_string (split_at_newline text) in
     let lines = match rotation with Rot180 | Rot270 -> rev lines | _ -> lines in
       let pdf = ref pdf in
@@ -761,7 +815,7 @@ let
                        addtext time lines linewidth outline fast colour !realfontname encoding
                        bates batespad fontsize fontpack font fontpdfobj fontpackpdfobjs underneath
                        position hoff voff line pages relative_to_box opacity justification filename
-                       shift raw url_border rotation !pdf;
+                       shift raw url_border rotation extractor font_extractor width_fonts !pdf;
                      begin match rotation with
                      | Rot90 | Rot270 -> hoffset := !hoffset +. (linespacing *. fontsize)
                      | _ -> voffset := !voffset +. (linespacing *. fontsize)

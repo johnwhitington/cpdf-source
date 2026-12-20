@@ -517,166 +517,19 @@ let extra_metrics = function
 (* Decoding strings in CIDKeyed fonts (ISO 32000 9.7.6.2). A string is split
    into codes of one to four bytes using the codespace ranges of the font's
    CMap, and each code is mapped to a CID, by which the glyph's width is looked
-   up. The predefined CMaps are in Cpdfcmapdata. Codespace ranges are pairs of
-   byte strings of equal length. Code-to-CID mappings are a list, in priority
-   order, of arrays of ranges (code length in bytes, low code, high code, first
-   CID), sorted for binary search. An empty list means the identity mapping.
-   A notdef range, which maps all its codes to the one CID c, is stored with
-   first CID -c - 1, in tables of lower priority than all ordinary ones. *)
-type cidmap = (int * int * int * int) array list
+   up. CMaps, including the predefined ones, are read by Pdfcmap. *)
 
-let range lo hi =
-  let bytes_of_hex h = implode (map (fun p -> char_of_int (int_of_string ("0x" ^ implode p))) (splitinto 2 (explode h))) in
-    (bytes_of_hex lo, bytes_of_hex hi)
-
-let two_byte = [range "0000" "FFFF"]
-
-(* Tokens of a CMap: hex strings, integers and names / keywords. Anything else
-   is skipped. *)
-type cmap_token = CMapHex of string | CMapInt of int | CMapWord of string
-
-let lex_cmap s =
-  let n = String.length s in
-  let toks = ref [] in
-  let i = ref 0 in
-    while !i < n do
-      match s.[!i] with
-      | '<' when !i + 1 < n && s.[!i + 1] = '<' -> i := !i + 2
-      | '<' ->
-          let j = try String.index_from s !i '>' with Not_found -> n in
-          let hex = implode (keep (function '0'..'9' | 'a'..'f' | 'A'..'F' -> true | _ -> false) (explode (String.sub s (!i + 1) (max 0 (j - !i - 1))))) in
-          let hex = if odd (String.length hex) then hex ^ "0" else hex in
-            toks =| CMapHex (implode (map (fun p -> char_of_int (int_of_string ("0x" ^ implode p))) (splitinto 2 (explode hex))));
-            i := j + 1
-      | '%' -> while !i < n && s.[!i] <> '\n' && s.[!i] <> '\r' do incr i done
-      | '/' ->
-          (* A name: keep the slash, so we can find "/Name usecmap". *)
-          let j = ref (!i + 1) in
-            while !j < n && not (Pdf.is_whitespace s.[!j] || Pdf.is_delimiter s.[!j]) do incr j done;
-            toks =| CMapWord (String.sub s !i (!j - !i));
-            i := !j
-      | c when Pdf.is_whitespace c || Pdf.is_delimiter c -> incr i
-      | _ ->
-          let j = ref !i in
-            while !j < n && not (Pdf.is_whitespace s.[!j] || Pdf.is_delimiter s.[!j]) do incr j done;
-            let w = String.sub s !i (!j - !i) in
-              toks =| (match int_of_string_opt w with Some x -> CMapInt x | None -> CMapWord w);
-              i := !j
-    done;
-    rev !toks
-
-let int_of_code s = fold_left (fun a c -> a * 256 + int_of_char c) 0 (explode s)
-
-let sorted_cidmap l =
-  let a = Array.of_list l in
-    Array.sort (fun (n, lo, _, _) (n', lo', _, _) -> compare (n, lo) (n', lo')) a;
-    a
-
-(* Parse CMap text, giving its own codespace ranges and code-to-CID ranges, and
-   the name of any CMap it uses, from "/Name usecmap". *)
-let parse_cmap_text data =
-  let codespace = ref [] and cidmap = ref [] and notdefmap = ref [] and usecmap = ref None in
-  let rec scan = function
-    | CMapWord "begincodespacerange"::t -> codespace_entries t
-    | CMapWord "begincidrange"::t -> cidrange_entries t
-    | CMapWord "begincidchar"::t -> cidchar_entries t
-    | CMapWord "beginnotdefrange"::t -> notdefrange_entries t
-    | CMapWord "beginnotdefchar"::t -> notdefchar_entries t
-    | CMapWord n::CMapWord "usecmap"::t when String.length n > 1 && n.[0] = '/' ->
-        usecmap := Some (String.sub n 1 (String.length n - 1)); scan t
-    | _::t -> scan t
-    | [] -> ()
-  and codespace_entries = function
-    | CMapHex lo::CMapHex hi::t when String.length lo = String.length hi && lo <> "" ->
-        codespace =| (lo, hi); codespace_entries t
-    | t -> scan t
-  and cidrange_entries = function
-    | CMapHex lo::CMapHex hi::CMapInt cid::t ->
-        cidmap =| (String.length lo, int_of_code lo, int_of_code hi, cid); cidrange_entries t
-    | t -> scan t
-  and cidchar_entries = function
-    | CMapHex c::CMapInt cid::t ->
-        let n = int_of_code c in cidmap =| (String.length c, n, n, cid); cidchar_entries t
-    | t -> scan t
-  and notdefrange_entries = function
-    | CMapHex lo::CMapHex hi::CMapInt cid::t ->
-        notdefmap =| (String.length lo, int_of_code lo, int_of_code hi, ~-cid - 1); notdefrange_entries t
-    | t -> scan t
-  and notdefchar_entries = function
-    | CMapHex c::CMapInt cid::t ->
-        let n = int_of_code c in notdefmap =| (String.length c, n, n, ~-cid - 1); notdefchar_entries t
-    | t -> scan t
-  in
-    scan (lex_cmap data);
-    (rev !codespace, rev !cidmap, rev !notdefmap, !usecmap)
-
-(* Combine a CMap's own data with that of the CMap it uses, giving codespace
-   ranges, and the code-to-CID tables in priority order: ordinary mappings
-   before notdef mappings, the CMap's own before the used CMap's. *)
-let table l = if l = [] then [] else [sorted_cidmap l]
-
-let combine_cmaps (codespace, cidmap, notdefmap) (used_codespace, used_cidmap, used_notdefmap) =
-  let codespace = codespace @ used_codespace in
-    ((if codespace = [] then two_byte else codespace), table cidmap @ used_cidmap, table notdefmap @ used_notdefmap)
-
-(* A predefined CMap, by name without the leading slash. Parsed once. If we
-   don't have it (e.g Identity-H), it is two-byte with the identity mapping. *)
-let predefined_cmaps = Hashtbl.create 16
-
-let rec predefined_cmap seen name =
-  match Hashtbl.find_opt predefined_cmaps name with
-  | Some x -> x
-  | None ->
-      let r =
-        match Cpdfcmapdata.find name with
-        | Some data when not (mem name seen) ->
-            let codespace, cidmap, notdefmap, usecmap = parse_cmap_text data in
-            let used =
-              match usecmap with
-              | Some n -> predefined_cmap (name::seen) n
-              | None -> ([], [], [])
-            in
-              combine_cmaps (codespace, cidmap, notdefmap) used
-        | _ -> (two_byte, [], [])
-      in
-        Hashtbl.replace predefined_cmaps name r;
-        r
-
-(* An embedded CMap. If it uses another CMap, by /UseCMap or "usecmap", that
-   one's codespace ranges and mappings are included, at lower priority. *)
-let rec embedded_cmap pdf seen cmap =
-  let data =
-    try
-      Pdf.getstream cmap;
-      Pdfcodec.decode_pdfstream pdf cmap;
-      match cmap with Pdf.Stream {contents = (_, Pdf.Got b)} -> Pdfio.string_of_bytes b | _ -> ""
-    with _ -> ""
-  in
-  let codespace, cidmap, notdefmap, usecmap = parse_cmap_text data in
-  let used =
-    match Pdf.lookup_direct pdf "/UseCMap" cmap, usecmap with
-    | Some (Pdf.Name n), _ when String.length n > 1 -> predefined_cmap [] (String.sub n 1 (String.length n - 1))
-    | Some (Pdf.Stream _ as s), _ when not (mem s seen) -> embedded_cmap pdf (s::seen) s
-    | _, Some n -> predefined_cmap [] n
-    | _ -> ([], [], [])
-  in
-    combine_cmaps (codespace, cidmap, notdefmap) used
-
-(* Codespace and code-to-CID mapping for a font. Codespace ranges are sorted
-   shortest first, for [code_length]. *)
-let codespace_of_font pdf fontdict = function
-  | Pdftext.CIDKeyedFont _ ->
-      let codespace, cidmap, notdefmap =
-        match Pdf.lookup_direct pdf "/Encoding" fontdict with
-        | Some (Pdf.Name n) when String.length n > 1 -> predefined_cmap [] (String.sub n 1 (String.length n - 1))
-        | Some (Pdf.Stream _ as s) -> embedded_cmap pdf [] s
-        | _ -> (two_byte, [], [])
-      in
-        (List.stable_sort (fun (a, _) (b, _) -> compare (String.length a) (String.length b)) codespace, cidmap @ notdefmap)
+(* Codespace and code-to-CID mapping for a font, from the encoding CMap read
+   with it. *)
+let codespace_of_font = function
+  | Pdftext.CIDKeyedFont (_, _, Pdftext.CMap e) -> (e.Pdfcmap.codespace, e.Pdfcmap.cidmap)
+  | Pdftext.CIDKeyedFont (_, _, Pdftext.Predefined n) ->
+      let e = Pdfcmap.predefined (if String.length n > 1 then String.sub n 1 (String.length n - 1) else "") in
+        (e.Pdfcmap.codespace, e.Pdfcmap.cidmap)
   | _ -> ([], [])
 
 let make_font_data pdf fontdict fontobj =
-  let codespace, cidmap = codespace_of_font pdf fontdict fontobj in
+  let codespace, cidmap = codespace_of_font fontobj in
     {fontobj;
      extra_metrics = extra_metrics fontobj;
      table =
@@ -688,61 +541,15 @@ let make_font_data pdf fontdict fontobj =
      codespace;
      cidmap}
 
-(* The length of the code at position [pos] in [s]. A full match against a
-   codespace range is preferred, shortest first. Failing that, we use the
-   length of a range whose first byte matches, or the shortest range. *)
-let code_length codespace s pos =
-  let remaining = String.length s - pos in
-  let full_match (lo, hi) =
-    let n = String.length lo in
-      n <= remaining &&
-        let rec check i = i >= n || (s.[pos + i] >= lo.[i] && s.[pos + i] <= hi.[i] && check (i + 1)) in check 0
-  in
-    match List.find_opt full_match codespace with
-    | Some (lo, _) -> String.length lo
-    | None ->
-        match List.find_opt (fun (lo, hi) -> s.[pos] >= lo.[0] && s.[pos] <= hi.[0]) codespace with
-        | Some (lo, _) -> min remaining (String.length lo)
-        | None -> min remaining (match codespace with (lo, _)::_ -> String.length lo | [] -> 1)
-
 (* Split a string into its codes, each with its bytes. For simple fonts, every
    code is one byte. *)
 let codes_of_string font_data s =
-  if font_data.codespace = [] then
-    map (fun c -> (int_of_char c, String.make 1 c)) (explode s)
-  else
-    let rec split pos =
-      if pos >= String.length s then [] else
-        let n = code_length font_data.codespace s pos in
-        let b = String.sub s pos n in
-          (int_of_code b, b)::split (pos + n)
-    in
-      split 0
-
-(* Find the range containing a code of the given length, by binary search. *)
-let find_cid_range (a : (int * int * int * int) array) nbytes code =
-  let rec search lo hi =
-    (* Invariant: the answer, if any, is in a.(lo .. hi - 1). *)
-    if lo >= hi then None else
-      let mid = (lo + hi) / 2 in
-      let (n, l, h, cid) = a.(mid) in
-        if (nbytes, code) < (n, l) then search lo mid
-        else if n = nbytes && code <= h then Some (if cid < 0 then ~-cid - 1 else cid + code - l)
-        else search (mid + 1) hi
-  in
-    search 0 (Array.length a)
+  Pdfcmap.codes_of_string font_data.codespace s
 
 (* The CID of a code. With no mapping (identity), the code is the CID. If
    there is a mapping, but the code is not in it, the CID is 0 (.notdef). *)
 let cid_of_code font_data code nbytes =
-  match font_data.cidmap with
-  | [] -> code
-  | tables ->
-      let rec find = function
-        | [] -> 0
-        | t::ts -> match find_cid_range t nbytes code with Some cid -> cid | None -> find ts
-      in
-        find tables
+  Pdfcmap.cid_of_code font_data.cidmap code nbytes
 
 let rec optimise_capital_tj l =
   match cleavewhile (function Pdf.String _ -> true | _ -> false) l with

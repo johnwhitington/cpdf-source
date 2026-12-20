@@ -1,7 +1,7 @@
 # Build the cpdf command line tools
 NONDOC = cpdfyojson cpdfxmlm
 
-DOC = cpdfutil cpdfunicodedata cpdfcmapdata cpdferror cpdfsaslprep cpdfdebug cpdfjson cpdfstrftime \
+DOC = cpdfutil cpdfunicodedata cpdferror cpdfsaslprep cpdfdebug cpdfjson cpdfstrftime \
       cpdfcoord cpdfattach cpdfpagespec cpdfposition cpdfpresent cpdfmetadata \
       cpdfbookmarks cpdfpage cpdftruetype cpdfremovetext \
       cpdfembed cpdffont cpdftype cpdfaddtext cpdfpad cpdfocg \
