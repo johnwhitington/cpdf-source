@@ -238,9 +238,15 @@ example:
 
 `cpdf -verify "PDF/UA-1(matterhorn)" -verify-single "28-012" in.pdf`
 
-Presently, Matterhorn tests 31-001 to 016,018,030 are unimplemented.
-Matterhorn tests 31-027,10-001,11-001 to 005 are partially implemented.
-All others are implemented.
+Presently, Matterhorn tests 31-011 to 016,018,030 are unimplemented,
+since they require looking inside font programs. Matterhorn tests 10-001
+and 31-027 are partially implemented: where a font's glyph names cannot
+be known without looking inside its font program, it is not checked.
+Matterhorn test 15-003 considers a table to be organized with Headers
+attributes and IDs if any of its `<TD>` cells has a Headers attribute,
+and every ID so named belongs to one of its `<TH>` cells. Matterhorn
+test 09-005 also allows a list to be nested directly inside another
+list, as ISO 32000-2 does. All others are implemented.
 
 ## PDF/UA compliance markers
 
@@ -511,7 +517,7 @@ Does use numbered headings, but the first heading tag is not `<H1>`.
 
 Numbered heading levels in descending sequence are skipped (Example: `<H3>` follows directly after `<H1>`).
 
-- Reference: UA1:7.4-1
+- Reference: UA1:7.4.2-1
 - Remediation: File does not meet PDF/UA standard - only manual remediation possible. Alternatively, edit the tree manually using `-extract-struct-tree` and `-replace-struct-tree`.
 
 **14-006**
@@ -686,7 +692,7 @@ A link annotation does not include an alternate description in its Contents entr
 
 CT entry is missing from the media clip data dictionary.
 
-- Reference: (none given)
+- Reference: UA1:7.18.6.2-1
 - Remediation: If annotations are not required, remove them with `cpdf -remove-annotations in.pdf -o out.pdf`. Alternatively, use `-list-annotations-json` and `-set-annotations` to remove one or more specific annotations.
 
 **28-015**
@@ -721,21 +727,21 @@ The appearance stream of a PrinterMark annotation is not marked as Artifact.
 
 A reference XObject is present.
 
-- Reference: UA1:7.2
+- Reference: UA1:7.20-1
 - Remediation: A reference XObject references a page in another file. May be cut out manually using the manual remediation instructions.
 
 **30-002**
 
 Form XObject contains MCIDs and is referenced more than once.
 
-- Reference: UA1:7.21.3.1-1
+- Reference: UA1:7.20-2
 - Remediation: Unlikely to be remediable: the only option is to manually remove them, but this would then result in a tag tree pointing to non-existent MCIDs, which would be another kind of invalidity. Any PDF producer creating Tagged PDF with MCIDs like this is simply broken.
 
 **31-001**
 
 A Type 0 font dictionary with encoding other than Identity-H and Identity-V has values for Registry in both CIDSystemInfo dictionaries that are not identical.
 
-- Reference: UA1:7.21.3-1
+- Reference: UA1:7.21.3.1-1
 - Remediation: It is possible that reprocessing the file with gs using `cpdf in.pdf -gs gs -gs-malformed-force -o out.pdf [-gs-quiet]` will correct the fonts.
 
 **31-002**

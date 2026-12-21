@@ -507,10 +507,20 @@ let rec get_data_for namespace name = function
      Some d
  | E (((n, n'), _), e) when n = namespace && n' = name ->
      collect_list_items_all e
- | E (_, l) ->
-     match option_map (get_data_for namespace name) l with
-       x :: _ -> Some x
-     | _ -> None
+ | E ((_, attrs), l) ->
+     (* The value may be an attribute of an element which also has children,
+        e.g. an rdf:Description with pdfuaid:part="1" which also contains
+        dc:title. *)
+     match
+       option_map
+         (function ((n, n'), str) when n = namespace && n' = name -> Some str | _ -> None)
+         attrs
+     with
+     | h::_ -> Some h
+     | [] ->
+         match option_map (get_data_for namespace name) l with
+           x :: _ -> Some x
+         | _ -> None
 
 (* PDF/A: <pdfaid:part>2</pdfaid:part> <pdfaid:conformance>B</pdfaid:conformance> or pdfaid:part="2" pdfaid:conformance="B"
    PDF/E: <pdfe:ISO_PDFEVersion>PDF/E-1</pdfe:ISO_PDFEVersion>
