@@ -1215,26 +1215,6 @@ let setop op () =
   detect_duplicate_op op;
   args.op <- Some op
 
-let setout name =
-  args.out <- File name;
-  spray_outputs := name::!spray_outputs
-
-let setchunk c =
-  if c > 0
-    then args.chunksize <- c
-    else error "Negative chunk size invalid"
-
-let fixdashes s =
-  let bufferdashes chars =
-    let buf = ref [] in
-      iter
-        (function '-' -> buf =@ [' '; '-'; ' '] | x -> buf =| x)
-        chars;
-      rev !buf
-  in
-    let chars = explode s in
-      implode (bufferdashes chars)
-
 let set_input_image f s =
   try
     let fh = open_in_bin s in
@@ -1260,17 +1240,17 @@ let set_input_jbig2 s =
   args.remove_duplicate_streams <- true
 let encrypt_to_collect = ref 0
 
-let setmethod s =
-  detect_duplicate_op Encrypt;
-  if args.op = None then args.op <- Some Encrypt; (* Could be additional to -split *)
-  match s with
-  | "40bit" | "128bit" | "AES" | "AES256" | "AES256ISO" -> args.crypt_method <- s
-  | _ -> error ("Unsupported encryption method " ^ s)
-
 let anon_fun s =
   try
     match !encrypt_to_collect with
-    | 3 -> setmethod s; decr encrypt_to_collect
+    | 3 ->
+        detect_duplicate_op Encrypt;
+        if args.op = None then args.op <- Some Encrypt; (* Could be additional to -split *)
+        begin match s with
+        | "40bit" | "128bit" | "AES" | "AES256" | "AES256ISO" -> args.crypt_method <- s
+        | _ -> error ("Unsupported encryption method " ^ s)
+        end;
+        decr encrypt_to_collect
     | 2 -> args.owner <- s; decr encrypt_to_collect
     | 1 -> args.user <- s; decr encrypt_to_collect
     | 0 ->
@@ -1312,421 +1292,14 @@ let anon_fun s =
           | [] ->
               Pdfe.log (Printf.sprintf "Warning: '%s' ignored\n" s)
           | (a, _, d, e, f, g)::t ->
-               args.inputs <- (a, fixdashes s, d, e, f, g)::t
-
-(* If a password begins with a dash, we allow -pw=<password> too *)
-let setdashpassword = anon_fun
-
-(* Setting operations *)
-let setcrop s =
-  setop Crop ();
-  args.rectangle <- s
-
-let settrim s =
-  setop Trim ();
-  args.rectangle <- s
-
-let setbleed s =
-  setop Bleed ();
-  args.rectangle <- s
-
-let setart s =
-  setop Art ();
-  args.rectangle <- s
-
-let setmediabox s =
-  setop MediaBox ();
-  args.rectangle <- s
-
-let setrectangle s =
-  setop AddRectangle ();
-  args.coord <- s
-
-let setrotate i =
-  if i = 0 || i = 90 || i = 180 || i = 270
-    then setop (Rotate i) ()
-    else error "bad rotation: 0, 90, 180, 270 only"
-
-let setrotateby i =
-  if i = 0 || i = 90 || i = 180 || i = 270
-    then setop (Rotateby i) ()
-    else error "bad rotation: 0, 90, 180, 270 only"
-
-let hidetoolbar b =
-  try setop (HideToolbar (bool_of_string b)) () with
-    _ -> failwith "HideToolBar: must use true or false"
-
-let hidemenubar b =
-  try setop (HideMenubar (bool_of_string b)) () with
-    _ -> failwith "HideMenuBar: must use true or false"
-
-let hidewindowui b =
-  try setop (HideWindowUI (bool_of_string b)) () with
-    _ -> failwith "HideWindowUI: must use true or false"
-
-let fitwindow b =
-  try setop (FitWindow (bool_of_string b)) () with
-    _ -> failwith "FitWindow: must use true or false"
-
-let centerwindow b =
-  try setop (CenterWindow (bool_of_string b)) () with
-    _ -> failwith "CenterWindow: must use true or false"
-
-let displaydoctitle b =
-  try setop (DisplayDocTitle (bool_of_string b)) () with
-    _ -> failwith "DisplayDocTitle: must use true or false"
-
-let read_file_size s =
-  let read_int s' =
-    try int_of_string (implode (rev s')) with
-      _ -> error (Printf.sprintf "Could not read file size specification %s" s)
-  in
-    match rev (explode (String.uppercase_ascii s)) with
-    | 'B'::'I'::'G'::s -> 1024 * 1024 * 1024 * read_int s
-    | 'B'::'G'::s -> 1000 * 1000 * 1000 * read_int s
-    | 'B'::'I'::'M'::s -> 1024 * 1024 * read_int s
-    | 'B'::'M'::s -> 1000 * 1000 * read_int s
-    | 'B'::'I'::'K'::s -> 1024 * read_int s
-    | 'B'::'K'::s -> 1000 * read_int s
-    | s -> read_int s
-
-let setsplitmax i = setop (SplitMax (read_file_size i)) ()
-let setstdout () = args.out <- Stdout
-let setstdin () =
-  if keep (function (StdIn, _, _, _, _, _) -> true | _ -> false) args.inputs = [] then
-    args.inputs <- (StdIn, "all", "", "", ref false, None)::args.inputs
-  else
-    error (Printf.sprintf "Can't use -stdin twice.")
-
-let settrans s = args.transition <- Some s
-let setduration f = args.duration <- Some f
-let setvertical () = args.horizontal <- false
-let setoutward () = args.inward <- false
-let setdirection i =
-  args.direction <-
-    match i with
-    | 0 | 90 | 180 | 270 | 315 -> i
-    | _ -> error "Bad direction. Must be 0, 90, 180, 270, 315"
-let seteffectduration f = args.effect_duration <- f
-let setcopyid s = setop (CopyId s) ()
-let setthinlines s = setop (ThinLines (Cpdfcoord.parse_single_number empty s)) ()
-
-let setcopyannotations s = setop (CopyAnnotations s) ()
-
-let setsetannotations s = setop (SetAnnotations s) ()
-
-let setshift s =
-  setop Shift ();
-  args.coord <- s
-
-let setshiftboxes s =
-  setop ShiftBoxes ();
-  args.coord <- s
-
-let setscale s =
-  setop Scale ();
-  args.coord <- s
-
-let setscaletofit s =
-  setop ScaleToFit ();
-  args.coord <- s
-
-let setstretch s =
-  setop Stretch ();
-  args.coord <- s
-
-let setcentertofit s =
-  setop CenterToFit ();
-  args.coord <- s
-
-let setattachfile s =
-  let a = {ofilename = s; odescription = None; orelationship = None} in
-    match args.op with
-    | Some (AttachFile t) -> args.op <- Some (AttachFile (a::t))
-    | None -> setop (AttachFile [a]) ()
-    | Some _ -> detect_duplicate_op (AttachFile [a])
-
-let setattachfiledescription s =
-  match args.op with
-  | Some (AttachFile (h::_)) -> h.odescription <- Some s
-  | _ -> error "No attachment to add description for. Must specify attachment first."
-
-let setattachfilerelationship s =
-  match args.op with
-  | Some (AttachFile (h::_)) -> h.orelationship <- Some s
-  | _ -> error "No attachment to add relationship for. Must specify attachement first."
-
-let setfontsize s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    if f > 0. then Cpdfdrawcontrol.fontsize := f else error "Negative font size specified"
-
-let setlinewidth s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    if f > 0. then args.linewidth <- f else error "Negative line width specified"
-
-let setimposemargin s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    args.impose_margin <- f
-
-let setmargin s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    args.margin <- Some f
-
-let setimposelinewidth s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    if f > 0. then args.impose_linewidth <- f else error "Negative impose line width specified" 
-
-let setimposespacing s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    args.impose_spacing <- f
-
-let setleading s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    Cpdfdrawcontrol.addop (Cpdfdraw.Leading f)
-
-let setcharspace s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    Cpdfdrawcontrol.addop (Cpdfdraw.CharSpace f)
-
-let setwordspace s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    Cpdfdrawcontrol.addop (Cpdfdraw.WordSpace f)
-
-let setrise s =
-  let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    Cpdfdrawcontrol.addop (Cpdfdraw.Rise f)
-
-let setaddtext s =
-  setop (AddText s) ()
-
-let setcolor s =
-  args.color <- Cpdfdrawcontrol.parse_colour s
-
-let setredactionannotationoutlinecolor s =
-  args.redaction_annotation_outline_color <- Cpdfdrawcontrol.parse_colour s
-
-let setredactionannotationmaincolor s =
-  args.redaction_annotation_fill_color <- Cpdfdrawcontrol.parse_colour s
-
-let setredactionannotationtextcolor s =
-  args.redaction_annotation_text_color <- Cpdfdrawcontrol.parse_colour s
-
-let setopacity o =
-  args.opacity <- o
-
-let setaddbookmarks s =
-  setop (AddBookmarks s) ()
-
-let setaddbookmarksjson s =
-  setop (AddBookmarks s) ();
-  args.format_json <- true
-
-let setlistfontsjson () =
-  setop Fonts ();
-  args.format_json <- true
-
-let setinfojson () =
-  setop Info ();
-  args.format_json <- true
-
-let setpageinfojson () =
-  setop PageInfo ();
-  args.format_json <- true
-
-let setprintpagelabelsjson () =
-  setop PrintPageLabels ();
-  args.format_json <- true
-
-let setlistbookmarksjson () =
-  setop ListBookmarks ();
-  args.format_json <- true
-
-let setlistannotationsjson () =
-  setop ListAnnotations ();
-  args.format_json <- true
-
-let setstampon f =
-  setop (StampOn f) ();
-  (* Due to an earlier bad decision (default position), we have this nasty hack *)
-  if args.position = Cpdfposition.TopLeft (100., 100.) then args.position <- Cpdfposition.BottomLeft (0., 0.)
-
-let setstampunder f =
-  setop (StampUnder f) ();
-  if args.position = Cpdfposition.TopLeft (100., 100.) then args.position <- Cpdfposition.BottomLeft (0., 0.)
-
-let setstampasxobject f =
-  setop (StampAsXObject f) ()
-
-let setcombinepages f =
-  setop (CombinePages f) ()
-
-let setposcenter s =
-  let x, y = Cpdfcoord.parse_coordinate empty s in
-    args.position <- Cpdfposition.PosCentre (x, y)
-
-let setposleft s =
-  let x, y = Cpdfcoord.parse_coordinate empty s in
-    args.position <- Cpdfposition.PosLeft (x, y)
-
-let setposright s =
-  let x, y = Cpdfcoord.parse_coordinate empty s in
-    args.position <- Cpdfposition.PosRight (x, y)
-
-let settop n =
-  args.position <- Cpdfposition.Top (Cpdfcoord.parse_single_number empty n);
-  args.justification <- Cpdfutil.CentreJustify
-
-let settopleft n =
-  let coord =
-    match Cpdfcoord.parse_coordinate empty n with
-    | (a, b) -> Cpdfposition.TopLeft (a, b)
-    | exception _ ->
-        let x = Cpdfcoord.parse_single_number empty n in
-          Cpdfposition.TopLeft (x, x)
-  in
-    args.position <- coord;
-    args.justification <- Cpdfutil.LeftJustify
-
-let settopright n =
-  let coord =
-    match Cpdfcoord.parse_coordinate empty n with
-    | (a, b) -> Cpdfposition.TopRight (a, b)
-    | exception _ ->
-        let x = Cpdfcoord.parse_single_number empty n in
-          Cpdfposition.TopRight (x, x)
-  in
-    args.position <- coord;
-    args.justification <- Cpdfutil.RightJustify
-
-let setleft n =
-  args.position <- Cpdfposition.Left (Cpdfcoord.parse_single_number empty n);
-  args.justification <- Cpdfutil.LeftJustify
-
-let setbottomleft n =
-  let coord =
-    match Cpdfcoord.parse_coordinate empty n with
-    | (a, b) -> Cpdfposition.BottomLeft (a, b)
-    | exception _ ->
-        let x = Cpdfcoord.parse_single_number empty n in
-          Cpdfposition.BottomLeft (x, x)
-  in
-    args.position <- coord;
-    args.justification <- Cpdfutil.LeftJustify
-
-let setbottom n =
-  args.position <- Cpdfposition.Bottom (Cpdfcoord.parse_single_number empty n);
-  args.justification <- Cpdfutil.CentreJustify
-
-let setbottomright n =
-  let coord =
-    match Cpdfcoord.parse_coordinate empty n with
-    | (a, b) -> Cpdfposition.BottomRight (a, b)
-    | exception _ ->
-        let x = Cpdfcoord.parse_single_number empty n in
-          Cpdfposition.BottomRight (x, x)
-  in
-    args.position <- coord;
-    args.justification <- Cpdfutil.RightJustify
-
-let setright n =
-  args.position <- Cpdfposition.Right (Cpdfcoord.parse_single_number empty n);
-  args.justification <- Cpdfutil.RightJustify
-
-let setdiagonal n =
-  args.position <- Cpdfposition.Diagonal;
-  args.justification <- Cpdfutil.CentreJustify
-
-let setreversediagonal n =
-  args.position <- Cpdfposition.ReverseDiagonal;
-  args.justification <- Cpdfutil.CentreJustify
-
-let setcenter n =
-  args.position <- Cpdfposition.Centre;
-  args.justification <- Cpdfutil.CentreJustify
-
-(* Calculate -bates automatically so that n is applied to the first page in the range *)  
-let setbatesrange n =
-  let first_page =
-    let range = Cpdfpagespec.parse_pagespec_without_pdf (get_pagespec ()) in
-      fold_left min max_int range
-  in
-    args.bates <- n + 1 - first_page
-
-let set_input s =
-  args.original_filename <- s;
-  args.inputs <- (InFile s, "all", "", "", ref false, None)::args.inputs
-
-let set_json_input s =
-  args.original_filename <- s;
-  args.create_objstm <- true;
-  let fh = open_in_bin s in
-  let pdf = Cpdfjson.of_input (Pdfio.input_of_channel fh) in
-    close_in fh;
-    args.inputs <- (AlreadyInMemory (pdf, s), "all", "", "", ref false, None)::args.inputs
-
-let set_input_dir s =
-  let names = sort compare (leafnames_of_dir s) in
-  let names =
-    if args.idir_only_pdfs then
-      option_map
-        (fun x ->
-          if String.length x > 4 && String.lowercase_ascii (String.sub x (String.length x - 4) 4) = ".pdf"
-            then Some x else None)
-        names
-    else
-      names
-  in
-    args.inputs <-
-      (rev
-        (map
-          (fun n -> (InFile (s ^ Filename.dir_sep ^ n), "all", "", "", ref false, None)) names))
-  @ args.inputs
-
-let setdebug () =
-  set Pdfread.read_debug;
-  set Pdfwrite.write_debug;
-  set Pdfcrypt.crypt_debug;
-  set Pdfops.debug;
-  args.debug <- true
-
-let setboxes () =
-  args.boxes <- true
-
-let set_no_encrypt_metadata () =
-  args.encrypt_metadata <- false
-
-let set_retain_numbering () =
-  args.retain_numbering <- true
-
-let set_remove_duplicate_fonts () =
-  args.remove_duplicate_fonts <- true
-
-let setencoding enc () =
-  args.encoding <- enc
-
-let setscaletofitscale f =
-  args.scale <- f
-
-let setscalecontents f =
-  detect_duplicate_op (ScaleContents f);
-  args.op <- Some (ScaleContents f);
-  args.position <- Cpdfposition.Diagonal (* Will be center *)
-
-let setsqueeze () =
-  args.squeeze <- true;
-  args.create_objstm <- true
-
-let setcreatoraswego s =
-  args.creator <- Some s
-
-let setproduceraswego s =
-  args.producer <- Some s
-
-let setprepend s =
-  args.op <- Some (Prepend s)
-
-let setpostpend s =
-  args.op <- Some (Postpend s)
+               let fixed =
+                 let buf = ref [] in
+                   iter
+                     (function '-' -> buf =@ [' '; '-'; ' '] | x -> buf =| x)
+                     (explode s);
+                   implode (rev !buf)
+               in
+                 args.inputs <- (a, fixed, d, e, f, g)::t
 
 (* Parsing the control file *)
 let rec getuntilendquote prev = function
@@ -1753,373 +1326,19 @@ let rec parse_chars args = function
       let this, rest = getarg [] (h::t) in
         parse_chars (this::args) rest
 
-let parse_control_file name =
-  (parse_chars []
-     (charlist_of_bytes (Pdfio.bytes_of_input_channel (open_in_bin name))))
-
-let parse_control_file_json name =
-  try
-    match Cpdfyojson.Safe.from_file name with
-    | `List ls -> map (function `String s -> s | _ -> raise Exit) ls
-    | _ -> raise Exit
-  with
-    Exit -> error "Syntax error in JSON control file."
-
-let setencryptcollect () =
-  encrypt_to_collect := 3
-
-let setcopyfont s =
-  detect_duplicate_op (CopyFont s);
-  args.op <- Some (CopyFont s)
-
-let setfontpage i =
-  args.copyfontpage <- i
-
-let setcopyfontname s =
-  args.copyfontname <- Some s
-
-let setpadevery i =
-  detect_duplicate_op (PadEvery i);
-  if i > 0 then
-    args.op <- Some (PadEvery i)
-  else
-    error "PadEvery: must be > 0"
-
-let setpadwith filename =
-  args.padwith <- Some filename
-
-let setpadmultiple i =
-  detect_duplicate_op (PadMultiple i);
-  args.op <- Some (PadMultiple i)
-
-let setpadmultiplebefore i =
-  detect_duplicate_op (PadMultipleBefore i);
-  args.op <- Some (PadMultipleBefore i)
-
-let setfast () =
-  args.fast <- true
-
-(* Explicitly add a range. Parse it and replace the top input file with the range. *)
-let setrange spec =
-  args.dashrange <- spec;
-  match args.inputs with
-    (x, _, c, d, e, f)::more ->
-      args.inputs <- (x, spec, c, d, e, f) :: more
-  | x -> ()
-
-let setrevision n =
-  if n < 0 then error "Revision number must not be negative" else
-    match args.inputs with
-      (a, b, c, d, e, _)::more ->
-        args.inputs <- (a, b, c, d, e, Some n) :: more
-    | [] ->
-        Pdfe.log "Warning. -revision ignored. Put it after the filename.\n"
-
 let setimageresolution f =
   detect_duplicate_op (ImageResolution f);
   args.op <- Some (ImageResolution f)
 
-let setimpath p =
-  Cpdfutil.check_injectible p;
-  args.path_to_im <- p
-
-let setjbig2encpath p =
-  Cpdfutil.check_injectible p;
-  args.path_to_jbig2enc <- p
-
-let setjbig2decpath p =
-  Cpdfutil.check_injectible p;
-  args.path_to_jbig2dec <- p
-
-let setp2ppath p =
-  Cpdfutil.check_injectible p;
-  args.path_to_p2p <- p
-
-let setfrombox s =
-  detect_duplicate_op CopyBox;
-  args.op <- Some CopyBox;
-  args.frombox <- Some s
-
-let settobox s =
-  args.tobox <- Some s
-
-let setmediaboxifmissing () =
-  args.mediabox_if_missing <- true
-
-let settopage s =
-  args.topage <- Some s
-
-let setstdinuser u =
-  match args.inputs with
-  |  (StdIn, x, _, o, f, g)::t -> args.inputs <- (StdIn, x, u, o, f, g)::t
-  | _ -> error "-stdin-user: must follow -stdin"
-
-let setstdinowner o =
-  match args.inputs with
-  |  (StdIn, x, u, _, f, g)::t -> args.inputs <- (StdIn, x, u, o, f, g)::t
-  | _ -> error "-stdin-owner: must follow -stdin"
-
-let setopenatpage n =
-  detect_duplicate_op (OpenAtPage n);
-  args.op <- Some (OpenAtPage n)
-
-let setopenatpagefit n =
-  detect_duplicate_op (OpenAtPageFit n);
-  args.op <- Some (OpenAtPageFit n)
-
-let setopenatpagecustom n =
-  detect_duplicate_op (OpenAtPageCustom n);
-  args.op <- Some (OpenAtPageCustom n)
-
-let setlabelstyle s =
-  let style =
-    match s with
-    | "DecimalArabic" -> Pdfpagelabels.DecimalArabic
-    | "UppercaseRoman" -> Pdfpagelabels.UppercaseRoman
-    | "LowercaseRoman" -> Pdfpagelabels.LowercaseRoman
-    | "UppercaseLetters" -> Pdfpagelabels.UppercaseLetters
-    | "LowercaseLetters" -> Pdfpagelabels.LowercaseLetters
-    | "NoLabelPrefixOnly" -> Pdfpagelabels.NoLabelPrefixOnly
-    | _ -> error ("Unknown label style " ^ s)
-  in
-    args.labelstyle <- style
-
-let setlabelprefix s =
-  args.labelprefix <- Some s
-
-let setlabelstartval i =
-  args.labelstartval <- i
-
-let setlabelsprogress () =
-  args.labelsprogress <- true
-
-let setrecrypt () =
-  args.recrypt <- true
-
-let setremovedictentry s =
-  detect_duplicate_op (RemoveDictEntry s);
-  args.op <- Some (RemoveDictEntry s)
-
 let logto = ref None
-
-let setsqueezelogto s =
-  logto := Some s
-
-let setstayonerror () =
-  set stay_on_error
-
-let setembedstd14 s =
-  Cpdfdrawcontrol.embedstd14 := Some s
-
-let sethardbox box =
-  detect_duplicate_op (HardBox box);
-  args.op <- Some (HardBox box)
-
-let setalsosetxml () =
-  args.alsosetxml <- true
-
-let setjustsetxml () =
-  args.justsetxml <- true
-
-let setsetmetadatadate d =
-  detect_duplicate_op (SetMetadataDate d);
-  args.op <- Some (SetMetadataDate d)
-
-let setgsmalformed () =
-  args.gs_malformed <- true
-
-let setmergeaddbookmarks () =
-  args.merge_add_bookmarks <- true
-
-let setmergeaddbookmarksusetitles () =
-  args.merge_add_bookmarks_use_titles <- true
-
-let setbookmarksopentolevel l =
-  detect_duplicate_op (BookmarksOpenToLevel l);
-  args.op <- Some (BookmarksOpenToLevel l)
-
-let setcreatepdfpages i =
-  args.createpdf_pages <- i
-
-let setcreatepdfpapersize s =
-  args.createpdf_pagesize <-
-    let w, h = Cpdfcoord.parse_coordinate (Pdf.empty ()) s in
-    Pdfpaper.make Pdfunits.PdfPoint w h
-
-let setimpose s =
-  setop (Impose true) ();
-  args.coord <- s
-
-let setimposexy s =
-  setop (Impose false) ();
-  args.coord <- s
-
-let setchop s =
-  let x, y = Cpdfcoord.parse_coordinate empty s in
-  setop (Chop (int_of_float x, int_of_float y)) ()
-
-let setchopv x =
-  setop (ChopHV (false, Cpdfcoord.parse_single_number (Pdf.empty ()) x)) ()
-
-let setchoph y =
-  setop (ChopHV (true, Cpdfcoord.parse_single_number (Pdf.empty ()) y)) ()
-
-let setreplacedictentry s =
-  setop (ReplaceDictEntry s) ()
-
-let setprintdictentry s =
-  setop (PrintDictEntry s) ()
 
 let pdf_or_json s =
   match explode s with
   | 'P'::'D'::'F'::r -> Pdfread.parse_single_object (implode r)
   | _ -> Cpdfjson.object_of_json (Cpdfyojson.Safe.from_string s)
 
-let setreplacedictentryvalue s =
-  try
-    let pdfobj = pdf_or_json s in
-      args.replace_dict_entry_value <- pdfobj
-  with
-    e -> error (Printf.sprintf "Failed to parse replacement value: %s\n" (Printexc.to_string e))
-
-let setdictentrysearch s =
-  try
-    let pdfobj = pdf_or_json s in
-      args.dict_entry_search <- Some pdfobj
-  with
-    e -> error (Printf.sprintf "Failed to parse search term: %s\n" (Printexc.to_string e))
-
-let setprintfontencoding s =
-  setop (PrintFontEncoding s) ()
-
-let settypeset s =
-  setop (Typeset s) ()
-
-let setsubformat s =
-  args.subformat <- Some (Cpdfua.subformat_of_string s)
-
-let settableofcontentstitle s =
-  args.toc_title <- s
-
-let settocnobookmark () =
-  args.toc_bookmark <- false
-
-let setidironlypdfs () =
-  args.idir_only_pdfs <- true
-
-let setnowarnrotate () =
-  args.no_warn_rotate <- true
-
-let whingemalformed () =
-  Pdfe.log "Command line must be of exactly the form\ncpdf <infile> -gs <path> -gs-malformed-force -o <outfile>\n";
-  exit 1
-
-let setstderrtostdout () =
-  Pdfe.logger := (fun s -> print_string s; flush stdout)
-
-let settextwidth s =
-  args.op <- Some (TextWidth s)
-
-let setdraw () =
-  args.op <- Some Draw;
-  Cpdfdrawcontrol.drawing := true
-
-let setdrawstructtree () =
-  args.draw_struct_tree <- true
-
-let setextractfontfile s =
-  args.op <- Some (ExtractFontFile s)
-
-let setlistimagesjson () =
-  setop ListImages ();
-  args.format_json <- true
-
-let set_jbig2_global f =
-  jbig2_global := Some (Pdfio.bytes_of_string (contents_of_file f))
-
-let clear_jbig2_global () =
-  jbig2_global := None
-
-let setjpegquality q =
-  args.jpegquality <- q
- 
-let setjpegqualitylossless q =
-  args.jpegqualitylossless <- q
-
 let setjpeg2000qualitylossless q =
   args.jpeg2000qualitylossless <- q
-
-let setjpegtojpegscale q =
-  args.jpegtojpegscale <- q
-
-let setjpegtojpegdpi q =
-  args.jpegtojpegdpi <- q
-
-let set1bppmethod m =
-  args.onebppmethod <- m
-
-let setpixelthreshold i =
-  args.pixel_threshold <- i
-
-let setlengththreshold i =
-  args.length_threshold <- i
-
-let setpercentagethreshold i =
-  args.percentage_threshold <- i
-
-let setdpithreshold i =
-  args.dpi_threshold <- i
-
-let setlosslessresample i =
-  args.resample_factor <- i
-
-let setlosslessresampledpi i =
-  args.resample_factor <- -.i
-
-let setresampleinterpolate () =
-  args.resample_interpolate <- true
-
-let setjbig2_lossy_threshold f =
-  args.jbig2_lossy_threshold <- f
-
-let setprocessimagesinfo () =
-  set Cpdfimage.debug_image_processing
-
-let setextractstream s =
-  args.op <- Some (ExtractStream s)
-
-let setextractstreamdecomp s =
-  args.op <- Some (ExtractStream s);
-  args.extract_stream_decompress <- true
-
-let setprintobj s =
-  args.op <- Some (PrintObj s)
-
-let setprintobjjson s =
-  args.format_json <- true;
-  args.op <- Some (PrintObj s)
-
-let setreplaceobj s =
-  match String.split_on_char '=' s with
-  | [a; b] -> args.op <- Some (ReplaceObj (a, b))
-  | _ -> error "replace_obj: bad specification"
-
-let expand_namespace = function
-  | "PDF" -> standard_namespace
-  | "PDF2" -> pdf2_namespace
-  | x -> x
-
-let setreadableops () =
-  Pdfops.whitespace := "\n";
-  Pdfops.always_add_whitespace := true;
-  Pdfops.write_comments := true
-
-let addeltinfo s =
-  match String.split_on_char '=' s with
-  | h::t ->
-      let pdfobj = pdf_or_json (String.concat "" t) in
-        Cpdfdrawcontrol.eltinfo h pdfobj
-  | [] -> error "addeltinfo: bad format"
 
 let annotation_subtypes_of_string s =
   match Pdfread.parse_single_object ("[" ^ s ^ "]") with
@@ -2129,35 +1348,6 @@ let annotation_subtypes_of_string s =
 
 let rfindpdf = ref (fun () -> Pdf.empty ())
 
-(* A redaction preset is a comma-separated unordeded list containing at most one from each list:
-
-   What to delete: text, all-content
-   Structure removal: process-metadata
-   Santization: sanitize
-
-These are directly translated into their equivalent command line options, and we perform them now. *)
-let perform_redaction_preset = function
-  | "all-content" ->
-      args.redact_vectors <- parse_redaction_spec "remove,touches";
-      args.redact_images <- parse_redaction_spec "remove,touches";
-      args.redact_inline_images <- parse_redaction_spec "remove,touches";
-      args.redact_annotations <- parse_redaction_spec "remove,touches"
-  | "all-content-scan" ->
-      args.redact_vectors <- parse_redaction_spec "remove,touches";
-      args.redact_images <- parse_redaction_spec "chop";
-      args.redact_inline_images <- parse_redaction_spec "remove,touches";
-      args.redact_annotations <- parse_redaction_spec "remove,touches"
-  | "process-metadata" ->
-      args.redact_bookmarks <- parse_link_redaction_spec "remove,touches";
-      args.redact_links <- parse_link_redaction_spec "remove,touches";
-      args.redact_structure <- parse_structure_redaction_spec "remove,innermost"
-  | "sanitize" ->
-      args.redact_sanitize <- true
-  | x -> error ("Unknown redaction pre-set " ^ x)
-
-let parse_redaction_preset s =
-  iter perform_redaction_preset (String.split_on_char ',' s)
-
 let specs =
   [("-version",
       Arg.Unit (setop Version),
@@ -2166,10 +1356,16 @@ let specs =
       Arg.Unit (setop Summary),
       "");
    ("-o",
-       Arg.String setout,
+       Arg.String
+         (fun name ->
+            args.out <- File name;
+            spray_outputs := name::!spray_outputs),
        " Set the output file, if appropriate");
    ("-i",
-       Arg.String set_input,
+       Arg.String
+         (fun s ->
+            args.original_filename <- s;
+            args.inputs <- (InFile s, "all", "", "", ref false, None)::args.inputs),
        " Add an input file");
    ("-png",
        Arg.String set_input_png,
@@ -2184,37 +1380,75 @@ let specs =
        Arg.String set_input_jbig2,
        " Load from a JBIG2 fragment, converting to PDF");
    ("-jbig2-global",
-       Arg.String set_jbig2_global,
+       Arg.String (fun f -> jbig2_global := Some (Pdfio.bytes_of_string (contents_of_file f))),
        " Load a JBIG2 global stream");
    ("-jbig2-global-clear",
-       Arg.Unit clear_jbig2_global,
+       Arg.Unit (fun () -> jbig2_global := None),
        " Forget any JBIG2 global stream");
    ("-idir",
-       Arg.String set_input_dir,
+       Arg.String
+         (fun s ->
+            let names = sort compare (leafnames_of_dir s) in
+            let names =
+              if args.idir_only_pdfs then
+                option_map
+                  (fun x ->
+                    if String.length x > 4 && String.lowercase_ascii (String.sub x (String.length x - 4) 4) = ".pdf"
+                      then Some x else None)
+                  names
+              else
+                names
+            in
+              args.inputs <-
+                (rev
+                  (map
+                    (fun n -> (InFile (s ^ Filename.dir_sep ^ n), "all", "", "", ref false, None)) names))
+            @ args.inputs),
        " Add a directory of files");
    ("-idir-only-pdfs",
-       Arg.Unit setidironlypdfs,
+       Arg.Unit (fun () -> args.idir_only_pdfs <- true),
        " Have -idir ignore files not ending in .pdf");
+   (* If a password begins with a dash, we allow -pw=<password> too *)
    ("-pw",
-       Arg.String setdashpassword,
+       Arg.String anon_fun,
        " Supply a password explicitly -pw=<password>");
    ("-stdin",
-       Arg.Unit setstdin,
+       Arg.Unit
+         (fun () ->
+            if keep (function (StdIn, _, _, _, _, _) -> true | _ -> false) args.inputs = [] then
+              args.inputs <- (StdIn, "all", "", "", ref false, None)::args.inputs
+            else
+              error (Printf.sprintf "Can't use -stdin twice.")),
        " Read input from standard input");
    ("-stdin-owner",
-       Arg.String setstdinowner,
+       Arg.String
+         (fun o ->
+            match args.inputs with
+            |  (StdIn, x, u, _, f, g)::t -> args.inputs <- (StdIn, x, u, o, f, g)::t
+            | _ -> error "-stdin-owner: must follow -stdin"),
        " Owner password for -stdin");
    ("-stdin-user",
-       Arg.String setstdinuser,
+       Arg.String
+         (fun u ->
+            match args.inputs with
+            |  (StdIn, x, _, o, f, g)::t -> args.inputs <- (StdIn, x, u, o, f, g)::t
+            | _ -> error "-stdin-user: must follow -stdin"),
        " User password for -stdin");
    ("-stdout",
-       Arg.Unit setstdout,
+       Arg.Unit (fun () -> args.out <- Stdout),
        " Send result to standard output");
    ("-error-on-malformed",
        Arg.Set Pdfread.error_on_malformed,
        " Do not try to read malformed files");
+   (* Explicitly add a range. Parse it and replace the top input file with the range. *)
    ("-range",
-      Arg.String setrange,
+      Arg.String
+        (fun spec ->
+           args.dashrange <- spec;
+           match args.inputs with
+             (x, _, c, d, e, f)::more ->
+               args.inputs <- (x, spec, c, d, e, f) :: more
+           | x -> ()),
       " Explicitly add a range");
    ("-progress",
       Arg.Unit (fun () -> set Cpdfutil.progress),
@@ -2226,7 +1460,14 @@ let specs =
       Arg.Int (fun n -> args.collate <- n),
       " Collate ranges in multiples when merging");
    ("-revision",
-      Arg.Int setrevision,
+      Arg.Int
+        (fun n ->
+           if n < 0 then error "Revision number must not be negative" else
+             match args.inputs with
+               (a, b, c, d, e, _)::more ->
+                 args.inputs <- (a, b, c, d, e, Some n) :: more
+             | [] ->
+                 Pdfe.log "Warning. -revision ignored. Put it after the filename.\n"),
       " Choose revision to read from");
    ("-revisions",
       Arg.Unit (setop Revisions),
@@ -2253,19 +1494,19 @@ let specs =
        Arg.String (fun _ -> ()),
        " Deprecated: does nothing. Linearization is built in.");
    ("-recrypt",
-       Arg.Unit setrecrypt,
+       Arg.Unit (fun () -> args.recrypt <- true),
        " Keep this file's encryption when writing");
    ("-raw",
-      Arg.Unit (setencoding Cpdfmetadata.Raw),
+      Arg.Unit (fun () -> args.encoding <- Cpdfmetadata.Raw),
       " Do not process text");
    ("-stripped",
-      Arg.Unit (setencoding Cpdfmetadata.Stripped),
+      Arg.Unit (fun () -> args.encoding <- Cpdfmetadata.Stripped),
       " Process text by simple stripping to ASCII");
    ("-utf8",
-      Arg.Unit (setencoding Cpdfmetadata.UTF8),
+      Arg.Unit (fun () -> args.encoding <- Cpdfmetadata.UTF8),
       " Process text by conversion to UTF8 Unicode");
    ("-fast",
-      Arg.Unit setfast,
+      Arg.Unit (fun () -> args.fast <- true),
       " Speed over correctness with malformed documents");
    ("-args",
       Arg.Unit (fun () -> ()),
@@ -2277,52 +1518,88 @@ let specs =
        Arg.Unit (setop Merge),
        " Merge a number of files into one");
    ("-retain-numbering",
-       Arg.Unit set_retain_numbering,
+       Arg.Unit (fun () -> args.retain_numbering <- true),
        " Don't renumber pages when merging");
    ("-merge-add-bookmarks",
-       Arg.Unit setmergeaddbookmarks,
+       Arg.Unit (fun () -> args.merge_add_bookmarks <- true),
        " Add bookmarks for each file to merged file");
    ("-merge-add-bookmarks-use-titles",
-       Arg.Unit setmergeaddbookmarksusetitles,
+       Arg.Unit (fun () -> args.merge_add_bookmarks_use_titles <- true),
        " Use title of document rather than filename");
    ("-process-struct-trees",
        Arg.Unit (fun () -> args.process_struct_trees <- true),
        " Process structure trees");
    ("-remove-duplicate-fonts",
-       Arg.Unit set_remove_duplicate_fonts,
+       Arg.Unit (fun () -> args.remove_duplicate_fonts <- true),
        " Remove duplicate fonts when merging");
    ("-split",
        Arg.Unit (setop Split),
        " Split a file into individual pages");
    ("-chunk",
-       Arg.Int setchunk,
+       Arg.Int
+         (fun c ->
+            if c > 0
+              then args.chunksize <- c
+              else error "Negative chunk size invalid"),
        " Set chunk size for -split (default 1)");
    ("-split-bookmarks",
        Arg.Int (fun i -> setop (SplitOnBookmarks i) ()),
        " Split a file at bookmarks at a given level");
    ("-split-max",
-       Arg.String setsplitmax,
+       Arg.String
+         (fun s ->
+            let read_int s' =
+              try int_of_string (implode (rev s')) with
+                _ -> error (Printf.sprintf "Could not read file size specification %s" s)
+            in
+            let size =
+              match rev (explode (String.uppercase_ascii s)) with
+              | 'B'::'I'::'G'::s -> 1024 * 1024 * 1024 * read_int s
+              | 'B'::'G'::s -> 1000 * 1000 * 1000 * read_int s
+              | 'B'::'I'::'M'::s -> 1024 * 1024 * read_int s
+              | 'B'::'M'::s -> 1000 * 1000 * read_int s
+              | 'B'::'I'::'K'::s -> 1024 * read_int s
+              | 'B'::'K'::s -> 1000 * read_int s
+              | s -> read_int s
+            in
+              setop (SplitMax size) ()),
        " Split a file to files of a given size");
    ("-spray",
        Arg.Unit (setop Spray),
        " Split a file by alternating pages");
    ("-scale-page",
-      Arg.String setscale,
+      Arg.String
+        (fun s ->
+           setop Scale ();
+           args.coord <- s),
       " -scale-page \"sx sy\" scales by (sx, sy)");
    ("-scale-to-fit",
-      Arg.String setscaletofit,
+      Arg.String
+        (fun s ->
+           setop ScaleToFit ();
+           args.coord <- s),
       " -scale-to-fit \"x y\" scales to page size (x, y)");
    ("-stretch",
-      Arg.String setstretch,
+      Arg.String
+        (fun s ->
+           setop Stretch ();
+           args.coord <- s),
       " -stretch \"x y\" scales without preserving aspect ratio");
    ("-center-to-fit",
-      Arg.String setcentertofit,
+      Arg.String
+        (fun s ->
+           setop CenterToFit ();
+           args.coord <- s),
       " -center-to-fit \"x y\" centers pages on page size (x, y)");
    ("-scale-contents",
-      Arg.Float setscalecontents,
+      Arg.Float
+        (fun f ->
+           detect_duplicate_op (ScaleContents f);
+           args.op <- Some (ScaleContents f);
+           args.position <- Cpdfposition.Diagonal (* Will be center *)),
       "  Scale contents by the given factor");
    ("-scale-to-fit-scale",
-      Arg.Float setscaletofitscale,
+      Arg.Float (fun f -> args.scale <- f),
       " -scale-to-fit-scale (1.0 = 100%)");
    ("-scale-to-fit-rotate-clockwise",
       Arg.Unit (fun () -> args.scale_to_fit_rotate <- 90),
@@ -2331,16 +1608,30 @@ let specs =
       Arg.Unit (fun () -> args.scale_to_fit_rotate <- -90),
       " Prepare for -scale-to-fit by rotating pages");
    ("-shift",
-      Arg.String setshift,
+      Arg.String
+        (fun s ->
+           setop Shift ();
+           args.coord <- s),
       " -shift \"dx dy\" shifts the chosen pages");
    ("-shift-boxes",
-      Arg.String setshiftboxes,
+      Arg.String
+        (fun s ->
+           setop ShiftBoxes ();
+           args.coord <- s),
       " -shift-boxes \"dx dy\" shifts boxes on the chosen pages");
    ("-rotate",
-       Arg.Int setrotate,
+       Arg.Int
+         (fun i ->
+            if i = 0 || i = 90 || i = 180 || i = 270
+              then setop (Rotate i) ()
+              else error "bad rotation: 0, 90, 180, 270 only"),
        " Set rotation of pages to 0, 90, 180, 270");
    ("-rotateby",
-       Arg.Int setrotateby,
+       Arg.Int
+         (fun i ->
+            if i = 0 || i = 90 || i = 180 || i = 270
+              then setop (Rotateby i) ()
+              else error "bad rotation: 0, 90, 180, 270 only"),
        " Rotate pages by 90, 180 or 270 degrees");
    ("-rotate-contents",
        Arg.Float (fun f -> setop (RotateContents f) ()),
@@ -2352,7 +1643,7 @@ let specs =
       Arg.Unit (fun () -> args.prerotate <- true),
       " Calls -upright on pages before modifying them, if required");
    ("-no-warn-rotate",
-      Arg.Unit setnowarnrotate,
+      Arg.Unit (fun () -> args.no_warn_rotate <- true),
       " Do not warn on pages of PDFs which are not upright");
    ("-hflip",
        Arg.Unit (setop HFlip),
@@ -2361,22 +1652,40 @@ let specs =
        Arg.Unit (setop VFlip),
        " Flip pages vertically");
    ("-crop",
-       Arg.String setcrop,
+       Arg.String
+         (fun s ->
+            setop Crop ();
+            args.rectangle <- s),
        " Crop specified pages (synonym for -cropbox)");
    ("-cropbox",
-       Arg.String setcrop,
+       Arg.String
+         (fun s ->
+            setop Crop ();
+            args.rectangle <- s),
        " Crop specified pages");
    ("-artbox",
-       Arg.String setart,
+       Arg.String
+         (fun s ->
+            setop Art ();
+            args.rectangle <- s),
        " Set art box for specified pages");
    ("-bleedbox",
-       Arg.String setbleed,
+       Arg.String
+         (fun s ->
+            setop Bleed ();
+            args.rectangle <- s),
        " Set bleed box for specified pages");
    ("-trimbox",
-       Arg.String settrim,
+       Arg.String
+         (fun s ->
+            setop Trim ();
+            args.rectangle <- s),
        " Set trim box for specified pages");
    ("-hard-box",
-       Arg.String sethardbox,
+       Arg.String
+         (fun box ->
+            detect_duplicate_op (HardBox box);
+            args.op <- Some (HardBox box)),
        " Hard crop specified pages to the given box");
    ("-show-boxes",
        Arg.Unit (setop ShowBoxes),
@@ -2399,16 +1708,25 @@ let specs =
    ("-remove-artbox",
        Arg.Unit (setop RemoveArt),
        " Remove art box on specified pages");
-   ("-frombox", Arg.String setfrombox, " Set box to copy from");
-   ("-tobox", Arg.String settobox, " Set box to copy to");
+   ("-frombox",
+      Arg.String
+        (fun s ->
+           detect_duplicate_op CopyBox;
+           args.op <- Some CopyBox;
+           args.frombox <- Some s),
+      " Set box to copy from");
+   ("-tobox", Arg.String (fun s -> args.tobox <- Some s), " Set box to copy to");
    ("-mediabox-if-missing",
-    Arg.Unit setmediaboxifmissing,
+    Arg.Unit (fun () -> args.mediabox_if_missing <- true),
     " If copy from box missing, substitute media box");
    ("-mediabox",
-       Arg.String setmediabox,
+       Arg.String
+         (fun s ->
+            setop MediaBox ();
+            args.rectangle <- s),
        " Set media box on specified pages");
    ("-encrypt",
-       Arg.Unit setencryptcollect,
+       Arg.Unit (fun () -> encrypt_to_collect := 3),
        " Encrypt a document");
    ("-decrypt",
       Arg.Unit (setop Decrypt),
@@ -2425,7 +1743,7 @@ let specs =
    ("-no-assemble", Arg.Unit (fun () -> args.no_assemble <- true), " No assembling");
    ("-no-hq-print", Arg.Unit (fun () -> args.no_hq_print <- true), " No high quality printing");
    ("-no-encrypt-metadata",
-       Arg.Unit set_no_encrypt_metadata,
+       Arg.Unit (fun () -> args.encrypt_metadata <- false),
        " Don't encrypt metadata (AES only)");
    ("-decompress",
        Arg.Unit (setop Decompress),
@@ -2440,7 +1758,10 @@ let specs =
       Arg.Unit (setop ListBookmarks),
       " List Bookmarks");
    ("-list-bookmarks-json",
-      Arg.Unit setlistbookmarksjson,
+      Arg.Unit
+        (fun () ->
+           setop ListBookmarks ();
+           args.format_json <- true),
       " List Bookmarks in JSON format");
    ("-preserve-actions",
       Arg.Unit (fun () -> args.preserve_actions <- true),
@@ -2449,61 +1770,89 @@ let specs =
       Arg.Unit (setop RemoveBookmarks),
       " Remove bookmarks from a file");
    ("-add-bookmarks",
-      Arg.String setaddbookmarks,
+      Arg.String (fun s -> setop (AddBookmarks s) ()),
       " Add bookmarks from the given file");
    ("-add-bookmarks-json",
-      Arg.String setaddbookmarksjson,
+      Arg.String
+        (fun s ->
+           setop (AddBookmarks s) ();
+           args.format_json <- true),
       " Add bookmarks from the given file in JSON format");
    ("-bookmarks-open-to-level",
-      Arg.Int setbookmarksopentolevel,
+      Arg.Int
+        (fun l ->
+           detect_duplicate_op (BookmarksOpenToLevel l);
+           args.op <- Some (BookmarksOpenToLevel l)),
       " Open bookmarks to this level (0 = all closed)");
    ("-presentation",
       Arg.Unit (setop Presentation),
       " Make a presentation");
    ("-trans",
-      Arg.String settrans,
+      Arg.String (fun s -> args.transition <- Some s),
       " Set the transition method for -presentation");
    ("-duration",
-      Arg.Float setduration,
+      Arg.Float (fun f -> args.duration <- Some f),
       " Set the display duration for -presentation");
    ("-vertical",
-      Arg.Unit setvertical,
+      Arg.Unit (fun () -> args.horizontal <- false),
       " Set dimension for Split and Blinds styles");
    ("-outward",
-      Arg.Unit setoutward,
+      Arg.Unit (fun () -> args.inward <- false),
       " Set direction for Split and Box styles");
    ("-direction",
-      Arg.Int setdirection,
+      Arg.Int
+        (fun i ->
+           args.direction <-
+             match i with
+             | 0 | 90 | 180 | 270 | 315 -> i
+             | _ -> error "Bad direction. Must be 0, 90, 180, 270, 315"),
       " Set direction for Wipe and Glitter styles");
    ("-effect-duration",
-      Arg.Float seteffectduration,
+      Arg.Float (fun f -> args.effect_duration <- f),
       " Set the effect duration in seconds");
    ("-stamp-on",
-      Arg.String setstampon,
+      Arg.String
+        (fun f ->
+           setop (StampOn f) ();
+           (* Due to an earlier bad decision (default position), we have this nasty hack *)
+           if args.position = Cpdfposition.TopLeft (100., 100.) then args.position <- Cpdfposition.BottomLeft (0., 0.)),
       " Stamp a file on some pages of another");
    ("-stamp-under",
-      Arg.String setstampunder,
+      Arg.String
+        (fun f ->
+           setop (StampUnder f) ();
+           if args.position = Cpdfposition.TopLeft (100., 100.) then args.position <- Cpdfposition.BottomLeft (0., 0.)),
       " Stamp a file under some pages of another");
    ("-scale-stamp-to-fit",
       Arg.Unit (fun () -> args.scale_stamp_to_fit <- true),
       " Scale the stamp to fit the page");
    ("-combine-pages",
-      Arg.String setcombinepages,
+      Arg.String (fun f -> setop (CombinePages f) ()),
       " Combine two files by merging individual pages");
    ("-add-text",
-      Arg.String setaddtext,
+      Arg.String (fun s -> setop (AddText s) ()),
       " Superimpose text on the given range of pages");
    ("-remove-text",
       Arg.Unit (setop RemoveText),
       " Remove text previously added by cpdf");
    ("-add-rectangle",
-      Arg.String setrectangle,
+      Arg.String
+        (fun s ->
+           setop AddRectangle ();
+           args.coord <- s),
       " Add a rectangle to the page");
    ("-bates",
       Arg.Int (fun n -> args.bates <- n),
       " Set the base bates number");
+   (* Calculate -bates automatically so that n is applied to the first page in the range *)
    ("-bates-at-range",
-      Arg.Int setbatesrange,
+      Arg.Int
+        (fun n ->
+           let first_page =
+             let range = Cpdfpagespec.parse_pagespec_without_pdf (get_pagespec ()) in
+               fold_left min max_int range
+           in
+             args.bates <- n + 1 - first_page),
       " Set the base bates number at first page in range");
    ("-bates-pad-to",
       Arg.Int (fun n -> args.batespad <- Some n),
@@ -2512,76 +1861,152 @@ let specs =
       Arg.String Cpdfdrawcontrol.setfont,
       " Set the font");
    ("-font-size",
-      Arg.String setfontsize,
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             if f > 0. then Cpdfdrawcontrol.fontsize := f else error "Negative font size specified"),
       " Set the font size");
    ("-load-ttf",
       Arg.String Cpdfdrawcontrol.loadttf,
       " Use a TrueType font");
    ("-embed-std14",
-      Arg.String setembedstd14,
+      Arg.String (fun s -> Cpdfdrawcontrol.embedstd14 := Some s),
       " Embed standard 14 fonts");
    ("-color",
-      Arg.String setcolor,
+      Arg.String (fun s -> args.color <- Cpdfdrawcontrol.parse_colour s),
       " Set the color");
    ("-redact-outline-color",
-      Arg.String setredactionannotationoutlinecolor,
+      Arg.String (fun s -> args.redaction_annotation_outline_color <- Cpdfdrawcontrol.parse_colour s),
       " Set redaction annotation outline color");
    ("-redact-color",
-      Arg.String setredactionannotationmaincolor,
+      Arg.String (fun s -> args.redaction_annotation_fill_color <- Cpdfdrawcontrol.parse_colour s),
       " Set redaction annotation main color");
    ("-redact-text-color",
-      Arg.String setredactionannotationtextcolor,
+      Arg.String (fun s -> args.redaction_annotation_text_color <- Cpdfdrawcontrol.parse_colour s),
       " Set redaction annotation text color");
    ("-opacity",
-      Arg.Float setopacity,
+      Arg.Float (fun o -> args.opacity <- o),
       " Set the text opacity");
    ("-outline",
       Arg.Unit (fun () -> args.outline <- true),
       " Use outline mode for text");
    ("-linewidth",
-      Arg.String setlinewidth,
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             if f > 0. then args.linewidth <- f else error "Negative line width specified"),
       " Set line width for outline text");
    ("-pos-center",
-      Arg.String setposcenter,
+      Arg.String
+        (fun s ->
+           let x, y = Cpdfcoord.parse_coordinate empty s in
+             args.position <- Cpdfposition.PosCentre (x, y)),
       " Set position relative to center of baseline");
    ("-pos-left",
-      Arg.String setposleft,
+      Arg.String
+        (fun s ->
+           let x, y = Cpdfcoord.parse_coordinate empty s in
+             args.position <- Cpdfposition.PosLeft (x, y)),
       " Set position relative to left of baseline");
    ("-pos-right",
-      Arg.String setposright,
+      Arg.String
+        (fun s ->
+           let x, y = Cpdfcoord.parse_coordinate empty s in
+             args.position <- Cpdfposition.PosRight (x, y)),
       " Set position relative to right of baseline");
    ("-top",
-      Arg.String settop,
+      Arg.String
+        (fun n ->
+           args.position <- Cpdfposition.Top (Cpdfcoord.parse_single_number empty n);
+           args.justification <- Cpdfutil.CentreJustify),
       " Set position relative to center top of page");
    ("-topleft",
-      Arg.String settopleft,
+      Arg.String
+        (fun n ->
+           let coord =
+             match Cpdfcoord.parse_coordinate empty n with
+             | (a, b) -> Cpdfposition.TopLeft (a, b)
+             | exception _ ->
+                 let x = Cpdfcoord.parse_single_number empty n in
+                   Cpdfposition.TopLeft (x, x)
+           in
+             args.position <- coord;
+             args.justification <- Cpdfutil.LeftJustify),
       " Set position relative to top left of page");
    ("-topright",
-      Arg.String settopright,
+      Arg.String
+        (fun n ->
+           let coord =
+             match Cpdfcoord.parse_coordinate empty n with
+             | (a, b) -> Cpdfposition.TopRight (a, b)
+             | exception _ ->
+                 let x = Cpdfcoord.parse_single_number empty n in
+                   Cpdfposition.TopRight (x, x)
+           in
+             args.position <- coord;
+             args.justification <- Cpdfutil.RightJustify),
       " Set position relative to top right of page");
    ("-left",
-      Arg.String setleft,
+      Arg.String
+        (fun n ->
+           args.position <- Cpdfposition.Left (Cpdfcoord.parse_single_number empty n);
+           args.justification <- Cpdfutil.LeftJustify),
       " Set position relative to center left of page");
    ("-bottomleft",
-      Arg.String setbottomleft,
+      Arg.String
+        (fun n ->
+           let coord =
+             match Cpdfcoord.parse_coordinate empty n with
+             | (a, b) -> Cpdfposition.BottomLeft (a, b)
+             | exception _ ->
+                 let x = Cpdfcoord.parse_single_number empty n in
+                   Cpdfposition.BottomLeft (x, x)
+           in
+             args.position <- coord;
+             args.justification <- Cpdfutil.LeftJustify),
       " Set position relative to bottom left of page");
    ("-bottom",
-      Arg.String setbottom,
+      Arg.String
+        (fun n ->
+           args.position <- Cpdfposition.Bottom (Cpdfcoord.parse_single_number empty n);
+           args.justification <- Cpdfutil.CentreJustify),
       " Set position relative to center bottom of page");
    ("-bottomright",
-      Arg.String setbottomright,
+      Arg.String
+        (fun n ->
+           let coord =
+             match Cpdfcoord.parse_coordinate empty n with
+             | (a, b) -> Cpdfposition.BottomRight (a, b)
+             | exception _ ->
+                 let x = Cpdfcoord.parse_single_number empty n in
+                   Cpdfposition.BottomRight (x, x)
+           in
+             args.position <- coord;
+             args.justification <- Cpdfutil.RightJustify),
       " Set position relative to bottom right of page");
    ("-right",
-      Arg.String setright,
+      Arg.String
+        (fun n ->
+           args.position <- Cpdfposition.Right (Cpdfcoord.parse_single_number empty n);
+           args.justification <- Cpdfutil.RightJustify),
       " Set position relative to center right of page");
    ("-diagonal",
-      Arg.Unit setdiagonal,
+      Arg.Unit
+        (fun () ->
+           args.position <- Cpdfposition.Diagonal;
+           args.justification <- Cpdfutil.CentreJustify),
       " Place text diagonally across page");
    ("-reverse-diagonal",
-      Arg.Unit setreversediagonal,
+      Arg.Unit
+        (fun () ->
+           args.position <- Cpdfposition.ReverseDiagonal;
+           args.justification <- Cpdfutil.CentreJustify),
       " Place text diagonally across page from top left");
    ("-center",
-      Arg.Unit setcenter,
+      Arg.Unit
+        (fun () ->
+           args.position <- Cpdfposition.Centre;
+           args.justification <- Cpdfutil.CentreJustify),
       " Place text in the center of the page");
    ("-justify-left",
       Arg.Unit (fun () -> args.justification <- Cpdfutil.LeftJustify),
@@ -2626,10 +2051,16 @@ let specs =
       Arg.Unit (setop TwoUpStack),
       " Stack 2 pages onto one twice the size");
    ("-impose",
-      Arg.String setimpose,
+      Arg.String
+        (fun s ->
+           setop (Impose true) ();
+           args.coord <- s),
       " Impose onto given page size");
    ("-impose-xy",
-      Arg.String setimposexy,
+      Arg.String
+        (fun s ->
+           setop (Impose false) ();
+           args.coord <- s),
       " Impose x by y (zero means unlimited)");
    ("-impose-columns",
       Arg.Unit (fun () -> args.impose_columns <- true),
@@ -2641,22 +2072,34 @@ let specs =
       Arg.Unit (fun () -> args.impose_btt <- true),
       " Impose bottom-to-top");
    ("-impose-margin",
-      Arg.String setimposemargin,
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             args.impose_margin <- f),
       " Add margin around whole imposed page");
    ("-impose-spacing",
-      Arg.String setimposespacing,
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             args.impose_spacing <- f),
       " Add spacing around each imposed page");
    ("-impose-linewidth",
-      Arg.String setimposelinewidth,
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             if f > 0. then args.impose_linewidth <- f else error "Negative impose line width specified" ),
       " Imposition divider line width (0=none)");
    ("-chop",
-      Arg.String setchop,
+      Arg.String
+        (fun s ->
+           let x, y = Cpdfcoord.parse_coordinate empty s in
+           setop (Chop (int_of_float x, int_of_float y)) ()),
       " Chop x by y");
    ("-chop-h",
-      Arg.String setchoph,
+      Arg.String (fun y -> setop (ChopHV (true, Cpdfcoord.parse_single_number (Pdf.empty ()) y)) ()),
       " Chop horizontally");
    ("-chop-v",
-      Arg.String setchopv,
+      Arg.String (fun x -> setop (ChopHV (false, Cpdfcoord.parse_single_number (Pdf.empty ()) x)) ()),
       " Chop vertically");
    ("-chop-columns",
       Arg.Unit (fun () -> args.impose_columns <- true),
@@ -2674,49 +2117,73 @@ let specs =
       Arg.Unit (setop PadAfter),
       " Add a blank page after the given pages");
    ("-pad-every",
-      Arg.Int setpadevery,
+      Arg.Int
+        (fun i ->
+           detect_duplicate_op (PadEvery i);
+           if i > 0 then
+             args.op <- Some (PadEvery i)
+           else
+             error "PadEvery: must be > 0"),
       " Add a blank page after every n pages");
    ("-pad-with",
-      Arg.String setpadwith,
+      Arg.String (fun filename -> args.padwith <- Some filename),
       " Use a given PDF instead of a blank page");
    ("-pad-multiple",
-      Arg.Int setpadmultiple,
+      Arg.Int
+        (fun i ->
+           detect_duplicate_op (PadMultiple i);
+           args.op <- Some (PadMultiple i)),
       " Pad the document to a multiple of n pages");
    ("-pad-multiple-before",
-      Arg.Int setpadmultiplebefore,
+      Arg.Int
+        (fun i ->
+           detect_duplicate_op (PadMultipleBefore i);
+           args.op <- Some (PadMultipleBefore i)),
       " Pad the document at beginning to a multiple of n pages");
    ("-list-annotations",
       Arg.Unit (setop ListAnnotations),
       " List annotations");
    ("-list-annotations-json",
-      Arg.Unit setlistannotationsjson,
+      Arg.Unit
+        (fun () ->
+           setop ListAnnotations ();
+           args.format_json <- true),
       " List annotations in JSON format");
    ("-copy-annotations",
-      Arg.String setcopyannotations,
+      Arg.String (fun s -> setop (CopyAnnotations s) ()),
       " Copy annotations from given file");
    ("-remove-annotations",
       Arg.Unit (setop RemoveAnnotations),
       " Remove annotations");
    ("-set-annotations",
-      Arg.String setsetannotations,
+      Arg.String (fun s -> setop (SetAnnotations s) ()),
       " Set annotations from JSON file");
    ("-list-fonts",
        Arg.Unit (setop Fonts),
        " Output font list");
    ("-list-fonts-json",
-       Arg.Unit setlistfontsjson,
+       Arg.Unit
+         (fun () ->
+            setop Fonts ();
+            args.format_json <- true),
        " Output font list in JSON format");
    ("-info",
        Arg.Unit (setop Info),
        " Output file information");
    ("-info-json",
-       Arg.Unit setinfojson,
+       Arg.Unit
+         (fun () ->
+            setop Info ();
+            args.format_json <- true),
        " Output file information in JSON format");
    ("-page-info",
        Arg.Unit (setop PageInfo),
        " Output page information");
    ("-page-info-json",
-       Arg.Unit setpageinfojson,
+       Arg.Unit
+         (fun () ->
+            setop PageInfo ();
+            args.format_json <- true),
        " Output page information in JSON format");
    ("-set-author",
        Arg.String (fun s -> setop (SetAuthor s) ()),
@@ -2749,10 +2216,10 @@ let specs =
       Arg.Unit (setop SetUntrapped),
       " Mark as not trapped");
    ("-also-set-xmp",
-      Arg.Unit setalsosetxml,
+      Arg.Unit (fun () -> args.alsosetxml <- true),
       " Also set XMP metadata");
    ("-just-set-xmp",
-      Arg.Unit setjustsetxml,
+      Arg.Unit (fun () -> args.justsetxml <- true),
       " Just set XMP metadata, not old-fashioned metadata");
    ("-create-metadata",
       Arg.Unit (setop CreateMetadata),
@@ -2767,13 +2234,22 @@ let specs =
       Arg.String (fun s -> setop (SetNonFullScreenPageMode s) ()),
       " Set non full screen page mode if page mode is FullScreen");
    ("-open-at-page",
-      Arg.String setopenatpage,
+      Arg.String
+        (fun n ->
+           detect_duplicate_op (OpenAtPage n);
+           args.op <- Some (OpenAtPage n)),
       " Set initial page");
    ("-open-at-page-fit",
-      Arg.String setopenatpagefit,
+      Arg.String
+        (fun n ->
+           detect_duplicate_op (OpenAtPageFit n);
+           args.op <- Some (OpenAtPageFit n)),
       " Set initial page, scaling to fit");
    ("-open-at-page-custom",
-      Arg.String setopenatpagecustom,
+      Arg.String
+        (fun n ->
+           detect_duplicate_op (OpenAtPageCustom n);
+           args.op <- Some (OpenAtPageCustom n)),
       " Set initial page, with custom scaling");
    ("-set-metadata",
       Arg.String (fun s -> setop (SetMetadata s) ()),
@@ -2791,25 +2267,46 @@ let specs =
        Arg.Unit (setop ExtractMetadata),
        " Extract all document metadata to file");
    ("-set-metadata-date",
-       Arg.String setsetmetadatadate,
+       Arg.String
+         (fun d ->
+            detect_duplicate_op (SetMetadataDate d);
+            args.op <- Some (SetMetadataDate d)),
        " Set the XMP metadata date property");
    ("-hide-toolbar",
-      Arg.String hidetoolbar,
+      Arg.String
+        (fun b ->
+           try setop (HideToolbar (bool_of_string b)) () with
+             _ -> error "HideToolBar: must use true or false"),
       " Hide the viewer's toolbar");
    ("-hide-menubar",
-      Arg.String hidemenubar,
+      Arg.String
+        (fun b ->
+           try setop (HideMenubar (bool_of_string b)) () with
+             _ -> error "HideMenuBar: must use true or false"),
       " Hide the viewer's menubar");
    ("-hide-window-ui",
-      Arg.String hidewindowui,
+      Arg.String
+        (fun b ->
+           try setop (HideWindowUI (bool_of_string b)) () with
+             _ -> error "HideWindowUI: must use true or false"),
       " Hide the viewer's scroll bars etc.");
    ("-fit-window",
-      Arg.String fitwindow,
+      Arg.String
+        (fun b ->
+           try setop (FitWindow (bool_of_string b)) () with
+             _ -> error "FitWindow: must use true or false"),
       " Resize document's window to fit size of page");
    ("-center-window",
-      Arg.String centerwindow,
+      Arg.String
+        (fun b ->
+           try setop (CenterWindow (bool_of_string b)) () with
+             _ -> error "CenterWindow: must use true or false"),
       " Position window in the center of screen");
    ("-display-doc-title",
-      Arg.String displaydoctitle,
+      Arg.String
+        (fun b ->
+           try setop (DisplayDocTitle (bool_of_string b)) () with
+             _ -> error "DisplayDocTitle: must use true or false"),
       " Display document's title in the title bar");
    ("-set-language",
       Arg.String (fun s -> setop (SetLanguage s) ()),
@@ -2830,16 +2327,30 @@ let specs =
       Arg.Unit (setop DumpAttachedFiles),
       " Dump attachments to disk");
    ("-attach-file",
-      Arg.String setattachfile,
+      Arg.String
+        (fun s ->
+           let a = {ofilename = s; odescription = None; orelationship = None} in
+             match args.op with
+             | Some (AttachFile t) -> args.op <- Some (AttachFile (a::t))
+             | None -> setop (AttachFile [a]) ()
+             | Some _ -> detect_duplicate_op (AttachFile [a])),
       " Attach a file");
    ("-afd",
-      Arg.String setattachfiledescription,
+      Arg.String
+        (fun s ->
+           match args.op with
+           | Some (AttachFile (h::_)) -> h.odescription <- Some s
+           | _ -> error "No attachment to add description for. Must specify attachment first."),
       " Add description to attached file");
    ("-afr",
-      Arg.String setattachfilerelationship,
+      Arg.String
+        (fun s ->
+           match args.op with
+           | Some (AttachFile (h::_)) -> h.orelationship <- Some s
+           | _ -> error "No attachment to add relationship for. Must specify attachement first."),
       " Add relationship to attached file");
    ("-to-page",
-      Arg.String settopage,
+      Arg.String (fun s -> args.topage <- Some s),
       " Attach file to given page instead of document");
    ("-remove-files",
       Arg.Unit (setop RemoveAttachedFiles),
@@ -2848,7 +2359,10 @@ let specs =
       Arg.Unit (setop ListImages),
       " List images");
    ("-list-images-json",
-      Arg.Unit setlistimagesjson,
+      Arg.Unit
+        (fun () ->
+           setop ListImages ();
+           args.format_json <- true),
       " List images in JSON format");
    ("-list-images-used",
       Arg.Unit (fun () -> setop (ImageResolution max_float) ()),
@@ -2866,13 +2380,16 @@ let specs =
       Arg.Unit (fun () -> args.inline <- true),
       " Include inline images");
    ("-copy-font",
-      Arg.String setcopyfont,
+      Arg.String
+        (fun s ->
+           detect_duplicate_op (CopyFont s);
+           args.op <- Some (CopyFont s)),
       " Copy a named font");
    ("-copy-font-page",
-      Arg.Int setfontpage,
+      Arg.Int (fun i -> args.copyfontpage <- i),
       " Set the page a copied font is drawn from");
    ("-copy-font-name",
-      Arg.String setcopyfontname,
+      Arg.String (fun s -> args.copyfontname <- Some s),
       " Set the name of the font to copy");
    ("-remove-fonts",
       Arg.Unit (setop RemoveFonts),
@@ -2890,7 +2407,7 @@ let specs =
       Arg.String (fun s -> args.removeonly <- Some s),
       " Only remove named image");
    ("-boxes",
-      Arg.Unit setboxes,
+      Arg.Unit (fun () -> args.boxes <- true),
       " Add crossed boxes to -draft option");
    ("-remove-all-text",
       Arg.Unit (setop RemoveAllText),
@@ -2905,7 +2422,7 @@ let specs =
       Arg.Unit (setop BlackFills),
       " Blacken fills in document");
    ("-thinlines",
-       Arg.String setthinlines,
+       Arg.String (fun s -> setop (ThinLines (Cpdfcoord.parse_single_number empty s)) ()),
        " Set minimum line thickness to the given width");
    ("-remove-clipping",
       Arg.Unit (setop RemoveClipping),
@@ -2920,13 +2437,16 @@ let specs =
       Arg.Int (fun i -> setop (SetVersion i) ()),
       " Set PDF version number");
    ("-copy-id-from",
-      Arg.String setcopyid,
+      Arg.String (fun s -> setop (CopyId s) ()),
       " Copy one file's ID tag to another");
    ("-print-page-labels",
       Arg.Unit (setop PrintPageLabels),
       " Print page labels");
    ("-print-page-labels-json",
-      Arg.Unit setprintpagelabelsjson,
+      Arg.Unit
+        (fun () ->
+           setop PrintPageLabels ();
+           args.format_json <- true),
       " Print page labels in JSON format");
    ("-remove-page-labels",
       Arg.Unit (setop RemovePageLabels),
@@ -2938,37 +2458,64 @@ let specs =
       Arg.String (fun s -> setop (AddPageLabelsJSON s) ()),
       " Add or replace page labels from JSON");
    ("-label-style",
-      Arg.String setlabelstyle,
+      Arg.String
+        (fun s ->
+           let style =
+             match s with
+             | "DecimalArabic" -> Pdfpagelabels.DecimalArabic
+             | "UppercaseRoman" -> Pdfpagelabels.UppercaseRoman
+             | "LowercaseRoman" -> Pdfpagelabels.LowercaseRoman
+             | "UppercaseLetters" -> Pdfpagelabels.UppercaseLetters
+             | "LowercaseLetters" -> Pdfpagelabels.LowercaseLetters
+             | "NoLabelPrefixOnly" -> Pdfpagelabels.NoLabelPrefixOnly
+             | _ -> error ("Unknown label style " ^ s)
+           in
+             args.labelstyle <- style),
       " Set label style (default DecimalArabic)");
    ("-label-prefix",
-      Arg.String setlabelprefix,
+      Arg.String (fun s -> args.labelprefix <- Some s),
       " Set label prefix (default none)");
    ("-label-startval",
-      Arg.Int setlabelstartval,
+      Arg.Int (fun i -> args.labelstartval <- i),
       " Set label start value (default 1)");
    ("-labels-progress",
-      Arg.Unit setlabelsprogress,
+      Arg.Unit (fun () -> args.labelsprogress <- true),
       " Label start value progresses with multiple ranges");
    ("-remove-dict-entry",
-    Arg.String setremovedictentry,
+    Arg.String
+      (fun s ->
+         detect_duplicate_op (RemoveDictEntry s);
+         args.op <- Some (RemoveDictEntry s)),
     " Remove an entry from all dictionaries");
    ("-replace-dict-entry",
-    Arg.String setreplacedictentry,
+    Arg.String (fun s -> setop (ReplaceDictEntry s) ()),
     " Remove an entry from all dictionaries");
    ("-replace-dict-entry-value",
-    Arg.String setreplacedictentryvalue,
+    Arg.String
+      (fun s ->
+         try
+           let pdfobj = pdf_or_json s in
+             args.replace_dict_entry_value <- pdfobj
+         with
+           e -> error (Printf.sprintf "Failed to parse replacement value: %s\n" (Printexc.to_string e))),
     " Replacement value for -replace-dict-entry");
    ("-dict-entry-search",
-    Arg.String setdictentrysearch,
+    Arg.String
+      (fun s ->
+         try
+           let pdfobj = pdf_or_json s in
+             args.dict_entry_search <- Some pdfobj
+         with
+           e -> error (Printf.sprintf "Failed to parse search term: %s\n" (Printexc.to_string e))),
     " Search string for -remove-dict-entry and -replace-dict-entry");
    ("-print-dict-entry",
-    Arg.String setprintdictentry,
+    Arg.String (fun s -> setop (PrintDictEntry s) ()),
     " Print dictionary values of a given key");
    ("-producer",
-    Arg.String setproduceraswego,
+    Arg.String (fun s -> args.producer <- Some s),
     " Change the /Producer entry in the /Info dictionary");
    ("-creator",
-    Arg.String setcreatoraswego,
+    Arg.String (fun s -> args.creator <- Some s),
     " Change the /Creator entry in the /Info dictionary");
    ("-list-spot-colors",
     Arg.Unit (setop ListSpotColours),
@@ -2983,34 +2530,47 @@ let specs =
     Arg.String (fun s -> args.subformat <- Some Cpdfua.PDFUA2; args.title <- Some s; setop CreatePDF ()),
     " Create a new PDF/UA-2 with the given title");
    ("-create-pdf-pages",
-    Arg.Int setcreatepdfpages,
+    Arg.Int (fun i -> args.createpdf_pages <- i),
     " Number of pages for new PDF");
    ("-create-pdf-papersize",
-    Arg.String setcreatepdfpapersize,
+    Arg.String
+      (fun s ->
+         args.createpdf_pagesize <-
+           let w, h = Cpdfcoord.parse_coordinate (Pdf.empty ()) s in
+           Pdfpaper.make Pdfunits.PdfPoint w h),
     " Paper size for new PDF");
    ("-prepend-content",
-    Arg.String setprepend,
+    Arg.String (fun s -> args.op <- Some (Prepend s)),
     " Prepend content to page");
    ("-postpend-content",
-    Arg.String setpostpend,
+    Arg.String (fun s -> args.op <- Some (Postpend s)),
     " Postpend content to page");
    ("-gs",
     Arg.String (fun s -> Cpdfutil.check_injectible s; args.path_to_ghostscript <- s),
     " Path to gs executable");
    ("-gs-malformed",
-    Arg.Unit setgsmalformed,
+    Arg.Unit (fun () -> args.gs_malformed <- true),
     " Also try to reconstruct malformed files with gs");
    ("-gs-quiet",
     Arg.Unit (fun () -> args.gs_quiet <- true),
     " Make gs go into quiet mode");
    ("-gs-malformed-force",
-     Arg.Unit whingemalformed,
+     Arg.Unit
+       (fun () ->
+          Pdfe.log "Command line must be of exactly the form\ncpdf <infile> -gs <path> -gs-malformed-force -o <outfile>\n";
+          exit 1),
      " See manual for usage.");
    ("-im",
-    Arg.String setimpath,
+    Arg.String
+      (fun p ->
+         Cpdfutil.check_injectible p;
+         args.path_to_im <- p),
     " Path to magick executable");
    ("-p2p",
-     Arg.String setp2ppath,
+     Arg.String
+       (fun p ->
+          Cpdfutil.check_injectible p;
+          args.path_to_p2p <- p),
      " Path to pnmtopng executable");
    ("-extract-images",
      Arg.Unit (setop ExtractImages),
@@ -3031,28 +2591,34 @@ let specs =
      Arg.Unit (setop ProcessImages),
      " Process images within PDF");
    ("-process-images-info",
-     Arg.Unit setprocessimagesinfo,
+     Arg.Unit (fun () -> set Cpdfimage.debug_image_processing),
      " Show info when processing images");
    ("-process-images-force",
      Arg.Unit (fun () -> args.process_images_force <- true),
      " Force reprocessing even when size increases");
    ("-jbig2enc",
-     Arg.String setjbig2encpath,
+     Arg.String
+       (fun p ->
+          Cpdfutil.check_injectible p;
+          args.path_to_jbig2enc <- p),
      " Path to jbig2enc executable");
    ("-jbig2dec",
-     Arg.String setjbig2decpath,
+     Arg.String
+       (fun p ->
+          Cpdfutil.check_injectible p;
+          args.path_to_jbig2dec <- p),
      " Path to jbig2dec executable");
    ("-jpeg-to-jpeg",
-     Arg.Float setjpegquality,
+     Arg.Float (fun q -> args.jpegquality <- q),
      " Set JPEG quality for existing JPEGs");
    ("-jpeg-to-jpeg-scale",
-     Arg.Float setjpegtojpegscale,
+     Arg.Float (fun q -> args.jpegtojpegscale <- q),
      " Set the percentage scale for -jpeg-to-jpeg");
    ("-jpeg-to-jpeg-dpi",
-     Arg.Float setjpegtojpegdpi,
+     Arg.Float (fun q -> args.jpegtojpegdpi <- q),
      " Set the DPI target for -jpeg-to-jpeg");
    ("-lossless-to-jpeg",
-     Arg.Float setjpegqualitylossless,
+     Arg.Float (fun q -> args.jpegqualitylossless <- q),
      " Set JPEG quality for existing lossless images");
    ("-lossless-to-jpeg2000",
      Arg.Float setjpeg2000qualitylossless,
@@ -3061,37 +2627,40 @@ let specs =
      Arg.Float (fun x -> setjpeg2000qualitylossless ~-.x),
      " Set JPEG2000 quality for existing lossless images");
    ("-1bpp-method",
-     Arg.String set1bppmethod,
+     Arg.String (fun m -> args.onebppmethod <- m),
      " Set 1bpp compression method for existing images");
    ("-jbig2-lossy-threshold",
-     Arg.Float setjbig2_lossy_threshold,
+     Arg.Float (fun f -> args.jbig2_lossy_threshold <- f),
      " Set jbig2enc lossy threshold");
    ("-pixel-threshold",
-     Arg.Int setpixelthreshold,
+     Arg.Int (fun i -> args.pixel_threshold <- i),
      " Only process images with more pixels than this");
    ("-length-threshold",
-     Arg.Int setlengththreshold,
+     Arg.Int (fun i -> args.length_threshold <- i),
      " Only process images with data longer than this");
    ("-percentage-threshold",
-     Arg.Float setpercentagethreshold,
+     Arg.Float (fun i -> args.percentage_threshold <- i),
      " Only substitute lossy image when smaller than this");
    ("-dpi-threshold",
-     Arg.Float setdpithreshold,
+     Arg.Float (fun i -> args.dpi_threshold <- i),
      " Only process image when always higher than this dpi");
    ("-lossless-resample",
-     Arg.Float setlosslessresample,
+     Arg.Float (fun i -> args.resample_factor <- i),
      " Resample lossless images to given part of original");
    ("-lossless-resample-dpi",
-     Arg.Float setlosslessresampledpi,
+     Arg.Float (fun i -> args.resample_factor <- -.i),
      " Resample lossless images to given DPI");
    ("-resample-interpolate",
-     Arg.Unit setresampleinterpolate,
+     Arg.Unit (fun () -> args.resample_interpolate <- true),
      " Interpolate when resampling");
    ("-squeeze",
-     Arg.Unit setsqueeze,
+     Arg.Unit
+       (fun () ->
+          args.squeeze <- true;
+          args.create_objstm <- true),
      " Squeeze");
    ("-squeeze-log-to",
-     Arg.String setsqueezelogto,
+     Arg.String (fun s -> logto := Some s),
      " Squeeze log location");
    ("-squeeze-no-pagedata",
      Arg.Unit (fun () -> args.squeeze_pagedata <- false),
@@ -3121,7 +2690,14 @@ let specs =
      Arg.Unit (fun () -> args.jsoncleanstrings <- true),
      " Convert UTF16BE strings to PDFDocEncoding when possible");
    ("-j",
-     Arg.String set_json_input,
+     Arg.String
+       (fun s ->
+          args.original_filename <- s;
+          args.create_objstm <- true;
+          let fh = open_in_bin s in
+          let pdf = Cpdfjson.of_input (Pdfio.input_of_channel fh) in
+            close_in fh;
+            args.inputs <- (AlreadyInMemory (pdf, s), "all", "", "", ref false, None)::args.inputs),
      " Load a PDF JSON file");
    ("-ocg-list",
      Arg.Unit (setop OCGList),
@@ -3151,34 +2727,34 @@ let specs =
      Arg.Unit (setop OCGRemove),
      " Remove all optional content markers");
    ("-stamp-as-xobject",
-     Arg.String setstampasxobject,
+     Arg.String (fun f -> setop (StampAsXObject f) ()),
      " Stamp a file as a form xobject in another");
    ("-print-font-table",
-     Arg.String setprintfontencoding,
+     Arg.String (fun s -> setop (PrintFontEncoding s) ()),
      " Print the /ToUnicode table for a given font, if present.");
    ("-print-font-table-page",
-     Arg.Int setfontpage,
+     Arg.Int (fun i -> args.copyfontpage <- i),
      " Set page for -print-font-table");
    ("-extract-font",
-     Arg.String setextractfontfile,
+     Arg.String (fun s -> args.op <- Some (ExtractFontFile s)),
      " Extract a font");
    ("-table-of-contents",
      Arg.Unit (setop TableOfContents),
      " Typeset a table of contents from bookmarks");
    ("-toc-title",
-     Arg.String settableofcontentstitle,
+     Arg.String (fun s -> args.toc_title <- s),
      " Set (or clear if empty) the TOC title");
    ("-toc-no-bookmark",
-     Arg.Unit settocnobookmark,
+     Arg.Unit (fun () -> args.toc_bookmark <- false),
      " Don't add the table of contents to the bookmarks");
    ("-toc-dot-leaders",
      Arg.Unit (fun () -> args.dot_leader <- true),
      " Add a dot leader to TOC entries");
    ("-typeset",
-     Arg.String settypeset,
+     Arg.String (fun s -> setop (Typeset s) ()),
      " Typeset a text file as a PDF");
    ("-subformat",
-     Arg.String setsubformat,
+     Arg.String (fun s -> args.subformat <- Some (Cpdfua.subformat_of_string s)),
      " Set subformat");
    ("-title",
      Arg.String (fun s -> args.title <- Some s),
@@ -3190,10 +2766,15 @@ let specs =
      Arg.Unit (setop (Composition true)),
      " Show composition of PDF in JSON format");
    ("-text-width",
-     Arg.String settextwidth,
+     Arg.String (fun s -> args.op <- Some (TextWidth s)),
      " Find width of a line of text");
-   ("-draw", Arg.Unit setdraw, " Begin drawing");
-   ("-draw-struct-tree", Arg.Unit setdrawstructtree, " Build structure trees when drawing.");
+   ("-draw",
+      Arg.Unit
+        (fun () ->
+           args.op <- Some Draw;
+           Cpdfdrawcontrol.drawing := true),
+      " Begin drawing");
+   ("-draw-struct-tree", Arg.Unit (fun () -> args.draw_struct_tree <- true), " Build structure trees when drawing.");
    ("-tag", Arg.String Cpdfdrawcontrol.addtag, " Begin structure item");
    ("-stag", Arg.String Cpdfdrawcontrol.addstag, " Begin structure branch");
    ("-end-tag", Arg.Unit Cpdfdrawcontrol.endtag, " End structure item");
@@ -3203,9 +2784,22 @@ let specs =
    ("-artifact", Arg.Unit (fun _ -> Cpdfdrawcontrol.artifact ()), " Begin an artifact");
    ("-end-artifact", Arg.Unit (fun _ -> Cpdfdrawcontrol.endartifact ()), " End an artifact");
    ("-no-auto-artifacts", Arg.Unit (fun _ -> Cpdfdrawcontrol.autoartifacts false), " Don't mark untagged content as artifacts");
-   ("-eltinfo", Arg.String addeltinfo, " Add element information");
+   ("-eltinfo",
+      Arg.String
+        (fun s ->
+           match String.split_on_char '=' s with
+           | h::t ->
+               let pdfobj = pdf_or_json (String.concat "" t) in
+                 Cpdfdrawcontrol.eltinfo h pdfobj
+           | [] -> error "addeltinfo: bad format"),
+      " Add element information");
    ("-end-eltinfo", Arg.String (fun s -> Cpdfdrawcontrol.endeltinfo s), " Erase element information");
-   ("-namespace", Arg.String (fun s -> Cpdfdrawcontrol.addnamespace (expand_namespace s)), " Set the structure tree namespace");
+   ("-namespace",
+      Arg.String
+        (fun s ->
+           Cpdfdrawcontrol.addnamespace
+             (match s with "PDF" -> standard_namespace | "PDF2" -> pdf2_namespace | x -> x)),
+      " Set the structure tree namespace");
    ("-rolemap", Arg.String (fun s -> Cpdfdrawcontrol.setrolemap s), " Set a role map");
    ("-rect", Arg.String Cpdfdrawcontrol.addrect, " Draw rectangle");
    ("-to", Arg.String Cpdfdrawcontrol.addto, " Move to");
@@ -3254,21 +2848,57 @@ let specs =
    ("-para", Arg.String Cpdfdrawcontrol.addpara, " Add a paragraph of text");
    ("-paras", Arg.String Cpdfdrawcontrol.addparas, " Add paragraphs of text, splitting on newlines");
    ("-indent", Arg.Float (fun f -> Cpdfdrawcontrol.indent := Some f), " Set indent for paragraphs");
-   ("-leading", Arg.String setleading, " Set leading");
-   ("-charspace", Arg.String setcharspace, " Set character spacing");
-   ("-wordspace", Arg.String setwordspace, " Set word space");
+   ("-leading",
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             Cpdfdrawcontrol.addop (Cpdfdraw.Leading f)),
+      " Set leading");
+   ("-charspace",
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             Cpdfdrawcontrol.addop (Cpdfdraw.CharSpace f)),
+      " Set character spacing");
+   ("-wordspace",
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             Cpdfdrawcontrol.addop (Cpdfdraw.WordSpace f)),
+      " Set word space");
    ("-textscale", Arg.Float (fun f -> Cpdfdrawcontrol.addop (Cpdfdraw.TextScale f)), " Set text scale");
    ("-rendermode", Arg.Int (fun i -> Cpdfdrawcontrol.addop (Cpdfdraw.RenderMode i)), " Set text rendering mode");
-   ("-rise", Arg.String setrise, " Set text rise");
+   ("-rise",
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             Cpdfdrawcontrol.addop (Cpdfdraw.Rise f)),
+      " Set text rise");
    ("-nl", Arg.Unit (fun () -> Cpdfdrawcontrol.addop Cpdfdraw.Newline), " New line");
    ("-newpage", Arg.Unit Cpdfdrawcontrol.addnewpage, " Move to a fresh page");
-   ("-extract-stream", Arg.String setextractstream, " Extract a stream");
-   ("-extract-stream-decompress", Arg.String setextractstreamdecomp, " Extract a stream, decompressing");
+   ("-extract-stream", Arg.String (fun s -> args.op <- Some (ExtractStream s)), " Extract a stream");
+   ("-extract-stream-decompress",
+      Arg.String
+        (fun s ->
+           args.op <- Some (ExtractStream s);
+           args.extract_stream_decompress <- true),
+      " Extract a stream, decompressing");
    ("-replace-stream", Arg.String (fun s -> args.op <- Some (ReplaceStream s)), " Replace a stream");
    ("-replace-stream-with", Arg.String (fun s -> args.replace_stream_with <- s), " File to replace stream with");
-   ("-obj", Arg.String setprintobj, " Print object");
-   ("-obj-json", Arg.String setprintobjjson, " Print object in JSON format");
-   ("-replace-obj", Arg.String setreplaceobj, " Replace object");
+   ("-obj", Arg.String (fun s -> args.op <- Some (PrintObj s)), " Print object");
+   ("-obj-json",
+      Arg.String
+        (fun s ->
+           args.format_json <- true;
+           args.op <- Some (PrintObj s)),
+      " Print object in JSON format");
+   ("-replace-obj",
+      Arg.String
+        (fun s ->
+           match String.split_on_char '=' s with
+           | [a; b] -> args.op <- Some (ReplaceObj (a, b))
+           | _ -> error "replace_obj: bad specification"),
+      " Replace object");
    ("-remove-obj", Arg.String (fun s -> setop (RemoveObj s) ()), " Remove object");
    ("-json", Arg.Unit (fun () -> args.format_json <- true), " Format output as JSON");
    ("-verify", Arg.String (fun s -> setop (Verify s) ()), " Verify conformance to a standard");
@@ -3281,7 +2911,37 @@ let specs =
    ("-remove-struct-tree", Arg.Unit (fun () -> setop RemoveStructTree ()), " Remove entire structure tree");
    ("-mark-as-artifact", Arg.Unit (fun () -> setop MarkAsArtifact ()), " Mark whole file as artifact");
    ("-redact", Arg.Unit (fun () -> setop Redact ()), " Redact entire pages");
-   ("-redact-preset", Arg.String parse_redaction_preset, " Set redaction parameters from a pre-set.");
+   (* A redaction preset is a comma-separated unordeded list containing at most one from each list:
+
+      What to delete: text, all-content
+      Structure removal: process-metadata
+      Santization: sanitize
+
+   These are directly translated into their equivalent command line options, and we perform them now. *)
+   ("-redact-preset",
+      Arg.String
+        (fun s ->
+           iter
+             (function
+              | "all-content" ->
+                  args.redact_vectors <- parse_redaction_spec "remove,touches";
+                  args.redact_images <- parse_redaction_spec "remove,touches";
+                  args.redact_inline_images <- parse_redaction_spec "remove,touches";
+                  args.redact_annotations <- parse_redaction_spec "remove,touches"
+              | "all-content-scan" ->
+                  args.redact_vectors <- parse_redaction_spec "remove,touches";
+                  args.redact_images <- parse_redaction_spec "chop";
+                  args.redact_inline_images <- parse_redaction_spec "remove,touches";
+                  args.redact_annotations <- parse_redaction_spec "remove,touches"
+              | "process-metadata" ->
+                  args.redact_bookmarks <- parse_link_redaction_spec "remove,touches";
+                  args.redact_links <- parse_link_redaction_spec "remove,touches";
+                  args.redact_structure <- parse_structure_redaction_spec "remove,innermost"
+              | "sanitize" ->
+                  args.redact_sanitize <- true
+              | x -> error ("Unknown redaction pre-set " ^ x))
+             (String.split_on_char ',' s)),
+      " Set redaction parameters from a pre-set.");
    ("-redact-shape", Arg.String (fun s -> setop (RedactShape s) ()), " Redact shape");
    ("-redact-apply", Arg.Unit (fun s -> setop RedactApply ()), " Apply redaction annotations");
    ("-redact-apply-appearance", Arg.Unit (fun () -> args.redact_apply_appearance <- true), " Use appearance when applying redaction annotation");
@@ -3316,12 +2976,26 @@ let specs =
    ("-remove-procsets", Arg.Unit (fun () -> setop RemoveProcsets ()), " Remove procsets");
    ("-sig-info", Arg.Unit (fun () -> setop SigInfo ()), " Show digital signature information");
    ("-update", Arg.Unit (fun () -> args.update <- true), " Update file by appending");
-   ("-debug", Arg.Unit setdebug, " Show debug information");
+   ("-debug",
+      Arg.Unit
+        (fun () ->
+           set Pdfread.read_debug;
+           set Pdfwrite.write_debug;
+           set Pdfcrypt.crypt_debug;
+           set Pdfops.debug;
+           args.debug <- true),
+      " Show debug information");
    ("-debug-crypt", Arg.Unit (fun () -> args.debugcrypt <- true), " Show encryption debug information");
    ("-debug-malformed", Arg.Set Pdfread.debug_always_treat_malformed, " Always treat files as malformed");
-   ("-debug-stderr-to-stdout", Arg.Unit setstderrtostdout, " Log to stdout instead of stderr");
-   ("-debug-readable-ops", Arg.Unit setreadableops, " Use newlines as whitespace in page content streams");
-   ("-stay-on-error", Arg.Unit setstayonerror, " Do not call exit() after an error");
+   ("-debug-stderr-to-stdout", Arg.Unit (fun () -> Pdfe.logger := (fun s -> print_string s; flush stdout)), " Log to stdout instead of stderr");
+   ("-debug-readable-ops",
+      Arg.Unit
+        (fun () ->
+           Pdfops.whitespace := "\n";
+           Pdfops.always_add_whitespace := true;
+           Pdfops.write_comments := true),
+      " Use newlines as whitespace in page content streams");
+   ("-stay-on-error", Arg.Unit (fun () -> set stay_on_error), " Do not call exit() after an error");
    ("-remove-stream-content", Arg.Unit (fun () -> setop RemoveStreamContent ()), " Remove stream content for debugging");
    ("-text-90", Arg.Unit (fun () -> args.text_rotation <- Cpdfaddtext.Rot90), " Rotate text to 90 degrees");
    ("-text-180", Arg.Unit (fun () -> args.text_rotation <- Cpdfaddtext.Rot180), " Rotate text to 180 degrees");
@@ -3355,7 +3029,12 @@ let specs =
    ("-redact-auto-size", Arg.Unit (fun () -> args.redact_overlay_auto_size <- true), " Auto size overlay text");
    ("-flatten-annotations", Arg.Unit (fun () -> setop FlattenAnnotations ()), " Flatten Annotations");
    ("-redact-opacity", Arg.Float (fun f -> args.redaction_annotation_applied_opacity <- f), " Set redaction annotation applied opacity");
-   ("-margin", Arg.String (fun s -> setmargin s), " Set page magin");
+   ("-margin",
+      Arg.String
+        (fun s ->
+           let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
+             args.margin <- Some f),
+      " Set page magin");
    ("-sanitize", Arg.Unit (setop Sanitize), " Sanitize document");
    ("-remove-page-comments", Arg.Unit (setop RemovePageComments), " Remove page comments");
    ("-only-invisible", Arg.Unit (fun () -> args.only_invisible <- true), " Only remove invisible text");
@@ -5875,9 +5554,20 @@ direct textual substitution of the file, before any expansion of ANDs *)
 let rec expand_args_inner prev = function
     [] -> rev prev
   | "-args"::filename::r ->
-      expand_args_inner (rev (parse_control_file filename) @ prev) r
+      let parsed =
+        parse_chars [] (charlist_of_bytes (Pdfio.bytes_of_input_channel (open_in_bin filename)))
+      in
+        expand_args_inner (rev parsed @ prev) r
   | "-args-json"::filename::r ->
-      expand_args_inner (rev (parse_control_file_json filename) @ prev) r
+      let parsed =
+        try
+          match Cpdfyojson.Safe.from_file filename with
+          | `List ls -> map (function `String s -> s | _ -> raise Exit) ls
+          | _ -> raise Exit
+        with
+          Exit -> error "Syntax error in JSON control file."
+      in
+        expand_args_inner (rev parsed @ prev) r
   | h::t -> expand_args_inner (h::prev) t
 
 let expand_args argv =
