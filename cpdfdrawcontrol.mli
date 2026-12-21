@@ -1,15 +1,29 @@
 (** Cpdfcommand draw control *)
 
-val embed_font : (unit -> Cpdfembed.cpdffont) ref
-val getfontname : (unit -> string) ref
-val getfontsize : (unit -> float) ref
-val getindent : (unit -> float option) ref
-val setfontname : (string -> unit) ref
-val setfontsize : (float -> unit) ref
-val setdrawing : (unit -> unit) ref
-val setembedstd14 : (bool -> string -> unit) ref
+(** The kind of the current font. *)
+type font =
+  | StandardFont of Pdftext.standard_font
+  | EmbeddedFont of string
+  | OtherFont of string
+
+(** The current font settings, also used by Cpdfcommand outside drawing. *)
+val font : font ref
+val fontname : string ref
+val fontsize : float ref
+val fontencoding : Pdftext.encoding ref
+val embedstd14 : string option ref
+val indent : float option ref
+
+(** True when in drawing mode. Font changes then add a font pack to the drawing. *)
+val drawing : bool ref
+
+(** Reset all of the above to their defaults. *)
+val reset_font_state : unit -> unit
+
+val embed_font : unit -> Cpdfembed.cpdffont
+val setfont : string -> unit
 val ttfs : (string, (string * Cpdfembed.cpdffont)) Hashtbl.t
-val loadttf : (string -> unit) ref
+val loadttf : string -> unit
 val loadttfseparate : string -> string -> unit
 val fontpack_initialised : bool ref
 val drawops : (string * Cpdfdraw.drawops list) list ref

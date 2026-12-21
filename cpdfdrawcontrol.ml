@@ -3,19 +3,33 @@ open Pdfutil
 open Cpdferror
 open Cpdfutil
 
-let embed_font = ref (fun () -> Printf.printf "BAD *\n%!"; Cpdfembed.ExistingNamedFont)
-let setdrawing = ref (fun () -> Printf.printf "BAD **\n%!")
-let getfontname = ref (fun () -> Printf.printf "BAD ***\n%!"; "")
-let getfontsize = ref (fun () -> Printf.printf "BAD ****\n%!"; 0.)
-let setfontname = ref (fun _ -> Printf.printf "BAD *****\n%!")
-let setfontsize = ref (fun _ -> Printf.printf "BAD ******\n%!")
-let loadttf = ref (fun _ -> Printf.printf "BAD *******\n%!")
-let setembedstd14 = ref (fun _ _ -> Printf.printf "BAD ********\n%!")
-let getindent = ref (fun () -> Printf.printf "BAD *********\n%!"; None)
+(* The current font and paragraph settings, used when drawing, and by
+Cpdfcommand for other text operations too. *)
+type font =
+  | StandardFont of Pdftext.standard_font
+  | EmbeddedFont of string
+  | OtherFont of string
+
+let font = ref (StandardFont Pdftext.TimesRoman)
+let fontname = ref "Times-Roman"
+let fontsize = ref 12.
+let fontencoding = ref Pdftext.WinAnsiEncoding
+let embedstd14 : string option ref = ref None
+let indent : float option ref = ref None
+
+(* True when in drawing mode: font changes then add a font pack to the drawing. *)
+let drawing = ref false
+
+let reset_font_state () =
+  font := StandardFont Pdftext.TimesRoman;
+  fontname := "Times-Roman";
+  fontsize := 12.;
+  fontencoding := Pdftext.WinAnsiEncoding;
+  embedstd14 := None;
+  indent := None;
+  drawing := false
 
 let ttfs = null_hash ()
-
-let loadttfseparate name filename = !loadttf (name ^ "=" ^ filename)
 
 let fontpack_initialised = ref false
 
@@ -33,6 +47,84 @@ let addop o =
   match !drawops with
   | (n, ops)::t -> drawops := (n, (o::ops))::t
   | [] -> error "no drawops"
+
+(* Errors from here are reported as Cpdfcommand reports its own errors. *)
+let hard_error s = raise (Cpdferror.HardError s)
+
+let addop_font o =
+  begin match o with Cpdfdraw.FontPack _ -> set fontpack_initialised | _ -> () end;
+  addop o
+
+let embed_font_inner f =
+  match f with
+  | StandardFont f ->
+      begin match !embedstd14 with
+      | Some dirname ->
+          begin try
+            let fontfile, fontname = Cpdfembed.load_substitute dirname f in
+              Cpdfembed.EmbedInfo {fontfile; fontname; encoding = !fontencoding}
+          with
+            e -> hard_error (Printf.sprintf "Can't load font for embedding: %s\n" (Printexc.to_string e))
+          end
+      | None ->
+          Cpdfembed.PreMadeFontPack (Cpdfembed.fontpack_of_standardfont (Pdftext.StandardFont (f, !fontencoding)))
+      end
+  | OtherFont _ ->
+      Cpdfembed.ExistingNamedFont
+  | EmbeddedFont name ->
+      try
+        let name', f = Hashtbl.find ttfs name in
+          fontname := name';
+          f
+      with
+        Not_found -> hard_error (Printf.sprintf "Font %s not found" name)
+
+let embed_font () = embed_font_inner !font
+
+let setfont f =
+  try
+    let name, _ = Hashtbl.find ttfs f in
+      font := EmbeddedFont f;
+      fontname := name
+  with
+    Not_found ->
+      let convert f = (* convert from written PDF representation to internal PDF string e.g # sequences *)
+        match Pdfread.lex_name (Pdfio.input_of_string f) with Pdfgenlex.LexName s -> s | _ -> assert false
+      in
+      font :=
+        begin match Pdftext.standard_font_of_name ("/" ^ f) with
+        | Some x -> StandardFont x
+        | None ->
+            if f <> "" && hd (explode f) <> '/' then hard_error ("Font not found " ^ f);
+            OtherFont (convert f)
+        end;
+      fontname :=
+        begin match Pdftext.standard_font_of_name ("/" ^ f) with
+        | Some _ -> f
+        | None -> convert f
+        end;
+      (* If drawing, add the font pack as an op. *)
+      if !drawing then addop_font (Cpdfdraw.FontPack (f, embed_font (), null_hash ()))
+
+let loadttf n =
+  let name, filename =
+    match String.split_on_char '=' n with
+    | [name; filename] -> name, filename
+    | _ -> hard_error "loadttf: bad file specification. Should be <name>=<filename>"
+  in
+    try
+      let fontfile = Pdfio.bytes_of_string (contents_of_file filename) in
+      let fname = Filename.remove_extension (Filename.basename filename) in
+        Hashtbl.replace
+          ttfs
+          name
+          (fname, Cpdfembed.EmbedInfo {fontfile; fontname = fname; encoding = !fontencoding});
+        (* If drawing, add the font pack as an op. *)
+        if !drawing then addop_font (Cpdfdraw.FontPack (fname, embed_font_inner (EmbeddedFont name), null_hash ()))
+    with
+      _ -> hard_error "addtff: could not load TTF"
+
+let loadttfseparate name filename = loadttf (name ^ "=" ^ filename)
 
 let endxobj () =
   match !drawops with
@@ -362,20 +454,20 @@ let addnewline () =
 let add_default_fontpack fontname =
   if not !fontpack_initialised then
     begin
-      addop (Cpdfdraw.FontPack (fontname, !embed_font (), null_hash ()));
+      addop (Cpdfdraw.FontPack (fontname, embed_font (), null_hash ()));
       set fontpack_initialised
     end
    
 let addtext s =
   begin match !drawops with _::_::_ -> () | _ -> error "-text must be in a -bt / -et section" end;
-    add_default_fontpack (!getfontname ());
-    addop (Cpdfdraw.Font (!getfontname (), !getfontsize ()));
+    add_default_fontpack !fontname;
+    addop (Cpdfdraw.Font (!fontname, !fontsize));
     addop (Cpdfdraw.Text s)
 
 let addspecialtext s =
   begin match !drawops with _::_::_ -> () | _ -> error "-stext must be in a -bt / -et section" end;
-    add_default_fontpack (!getfontname ());
-    addop (Cpdfdraw.Font (!getfontname (), !getfontsize ()));
+    add_default_fontpack !fontname;
+    addop (Cpdfdraw.Font (!fontname, !fontsize));
     addop (Cpdfdraw.SpecialText s)
 
 (* "L200pt=....." *)
@@ -396,8 +488,8 @@ let jws s =
 
 let addpara s =
   begin match !drawops with _::_::_ -> () | _ -> error "-para must be in a -bt / -et section" end;
-  add_default_fontpack (!getfontname ());
-  addop (Cpdfdraw.Font (!getfontname (), !getfontsize ()));
+  add_default_fontpack !fontname;
+  addop (Cpdfdraw.Font (!fontname, !fontsize));
   let j, w, s = jws s in
     addop (Cpdfdraw.Para (None, j, w, [s]))
 
@@ -411,9 +503,8 @@ let split_on_newlines s =
 
 let addparas s =
   begin match !drawops with _::_::_ -> () | _ -> error "-paras must be in a -bt / -et section" end;
-  add_default_fontpack (!getfontname ());
-  addop (Cpdfdraw.Font (!getfontname (), !getfontsize ()));
+  add_default_fontpack !fontname;
+  addop (Cpdfdraw.Font (!fontname, !fontsize));
   let j, w, s = jws s in
   let splits = split_on_newlines s in
-  let indent = !getindent () in
-    addop (Cpdfdraw.Para (indent, j, w, splits))
+    addop (Cpdfdraw.Para (!indent, j, w, splits))

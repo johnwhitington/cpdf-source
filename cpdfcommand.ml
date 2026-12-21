@@ -514,11 +514,6 @@ let output_pdfs : Pdf.t list ref = ref []
 let standard_namespace = "http://iso.org/pdf/ssn"
 let pdf2_namespace = "http://iso.org/pdf2/ssn"
 
-type font =
-  | StandardFont of Pdftext.standard_font
-  | EmbeddedFont of string
-  | OtherFont of string
-
 let parse_link_redaction_spec = function
   | "remove,touches" -> Cpdfredact.LinkRemoveTouching
   | "remove,page" -> Cpdfredact.LinkRemovePage
@@ -580,11 +575,6 @@ type args =
    mutable inward : bool;
    mutable direction : int;
    mutable effect_duration : float;
-   mutable font : font;
-   mutable fontname : string;
-   mutable fontencoding : Pdftext.encoding;
-   mutable fontsize : float;
-   mutable embedstd14 : string option;
    mutable color : Cpdfutil.colour;
    mutable redaction_annotation_outline_color : Cpdfutil.colour;
    mutable redaction_annotation_fill_color : Cpdfutil.colour;
@@ -705,7 +695,6 @@ type args =
    mutable verify_single : string option;
    mutable draw_struct_tree : bool;
    mutable subformat : Cpdfua.subformat option;
-   mutable indent : float option;
    mutable title : string option;
    mutable rast_device : string;
    mutable rast_res : float;
@@ -770,10 +759,6 @@ let args =
    inward = true;
    direction = 0;
    effect_duration = 1.;
-   font = StandardFont Pdftext.TimesRoman;
-   fontname = "Times-Roman";
-   fontsize = 12.;
-   fontencoding = Pdftext.WinAnsiEncoding;
    color = Cpdfutil.RGB (0., 0., 0.);
    redaction_annotation_outline_color = Cpdfutil.RGB (0.858826, 0.203918, 0.145096);
    redaction_annotation_fill_color = Cpdfutil.RGB (0., 0., 0.);
@@ -844,7 +829,6 @@ let args =
    was_decrypted_with_owner = false;
    producer = None;
    creator = None;
-   embedstd14 = None;
    padwith = None;
    alsosetxml = false;
    justsetxml = false;
@@ -895,7 +879,6 @@ let args =
    verify_single = None;
    draw_struct_tree = false;
    subformat = None;
-   indent = None;
    title = None;
    rast_device = "png16m";
    rast_res = 144.;
@@ -965,10 +948,7 @@ let reset_arguments () =
   args.inward <- true;
   args.direction <- 0;
   args.effect_duration <- 1.;
-  args.font <- StandardFont Pdftext.TimesRoman;
-  args.fontname <- "Times-Roman";
-  args.fontsize <- 12.;
-  args.fontencoding <- Pdftext.WinAnsiEncoding;
+  Cpdfdrawcontrol.reset_font_state ();
   args.color <- Cpdfutil.RGB (0., 0., 0.);
   args.redaction_annotation_outline_color <- Cpdfutil.RGB (0.858826, 0.203918, 0.145096);
   args.redaction_annotation_fill_color <- Cpdfutil.RGB (0., 0., 0.);
@@ -1023,7 +1003,6 @@ let reset_arguments () =
   args.labelprefix <- None;
   args.labelstartval <- 1;
   args.labelsprogress <- false;
-  args.embedstd14 <- None;
   args.padwith <- None;
   args.alsosetxml <- false;
   args.justsetxml <- false;
@@ -1070,7 +1049,6 @@ let reset_arguments () =
   args.verify_single <- None;
   args.draw_struct_tree <- false;
   args.subformat <- None;
-  args.indent <- None;
   args.title <- None;
   args.rast_device <- "png16m";
   args.rast_res <- 144.;
@@ -1480,7 +1458,7 @@ let setattachfilerelationship s =
 
 let setfontsize s =
   let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
-    if f > 0. then args.fontsize <- f else error "Negative font size specified"
+    if f > 0. then Cpdfdrawcontrol.fontsize := f else error "Negative font size specified"
 
 let setlinewidth s =
   let f = Cpdfcoord.parse_single_number (Pdf.empty ()) s in
@@ -1931,10 +1909,7 @@ let setstayonerror () =
   set stay_on_error
 
 let setembedstd14 s =
-  args.embedstd14 <- Some s
-
-let _ =
-  Cpdfdrawcontrol.setembedstd14 := (fun b dir -> if b then args.embedstd14 <- Some dir else args.embedstd14 <- None)
+  Cpdfdrawcontrol.embedstd14 := Some s
 
 let sethardbox box =
   detect_duplicate_op (HardBox box);
@@ -2039,91 +2014,6 @@ let whingemalformed () =
   Pdfe.log "Command line must be of exactly the form\ncpdf <infile> -gs <path> -gs-malformed-force -o <outfile>\n";
   exit 1
 
-let addop o =
-  begin match o with Cpdfdraw.FontPack _ -> set Cpdfdrawcontrol.fontpack_initialised | _ -> () end;
-  begin match args.op with Some Draw -> () | _ -> error "Need to be in drawing mode for this." end;
-  Cpdfdrawcontrol.addop o
-
-let embed_font_inner font =
-  match font with
-  | StandardFont f ->
-    (*  Printf.printf "embed_font: StandardFont\n";*)
-      begin match args.embedstd14 with
-      | Some dirname -> 
-          begin try
-            let fontfile, fontname = Cpdfembed.load_substitute dirname f in
-              Cpdfembed.EmbedInfo {fontfile; fontname; encoding = args.fontencoding}
-          with
-            e -> error (Printf.sprintf "Can't load font for embedding: %s\n" (Printexc.to_string e))
-          end
-      | None -> 
-          PreMadeFontPack (Cpdfembed.fontpack_of_standardfont (Pdftext.StandardFont (f, args.fontencoding)))
-      end
-  | OtherFont f ->
-      ExistingNamedFont
-  | EmbeddedFont name ->
-      (*Printf.printf "embed_font: TTF\n";*)
-      try
-        let fontname, font = Hashtbl.find Cpdfdrawcontrol.ttfs name in
-          args.fontname <- fontname;
-          font
-      with
-        Not_found -> error (Printf.sprintf "Font %s not found" name)
-
-let embed_font () = embed_font_inner args.font
-
-let _ = Cpdfdrawcontrol.embed_font := embed_font
-
-let _ = Cpdfdrawcontrol.setdrawing := (fun () -> args.op <- Some Draw)
-
-let setfont f =
-  (*Printf.printf "Cpdfcommand.setfont: |%s|\n%!" f;*)
-  try
-    let fontname, _ = Hashtbl.find Cpdfdrawcontrol.ttfs f in
-      args.font <- EmbeddedFont f;
-      args.fontname <- fontname
-  with
-    Not_found ->
-      let convert f = (* convert from written PDF representation to internal PDF string e.g # sequences *)
-        match Pdfread.lex_name (Pdfio.input_of_string f) with Pdfgenlex.LexName s -> s | _ -> assert false
-      in
-      args.font <-
-        begin match Pdftext.standard_font_of_name ("/" ^ f) with
-        | Some x -> StandardFont x
-        | None ->
-            if f <> "" && hd (explode f) <> '/' then error ("Font not found " ^ f);
-            OtherFont (convert f)
-        end;
-      args.fontname <-
-        begin match Pdftext.standard_font_of_name ("/" ^ f) with
-        | Some x -> f
-        | None -> convert f
-        end;
-      (* If drawing, add the font pack as an op. *)
-      begin match args.op with Some Draw -> addop (Cpdfdraw.FontPack (f, embed_font (), null_hash ())) | _ -> () end
-
-let loadttf n =
-  (*Printf.printf "loadttf: %s\n" n;*)
-  let name, filename =
-    match String.split_on_char '=' n with
-    | [name; filename] -> name, filename
-    | _ -> error "loadttf: bad file specification. Should be <name>=<filename>"
-  in
-    try
-      let fontfile = Pdfio.bytes_of_string (contents_of_file filename) in
-      let fontname = Filename.remove_extension (Filename.basename filename) in 
-        Hashtbl.replace
-          Cpdfdrawcontrol.ttfs
-          name
-          (fontname, Cpdfembed.EmbedInfo {fontfile; fontname; encoding = args.fontencoding});
-        (* If drawing, add the font pack as an op. *)
-        begin match args.op with
-          Some Draw -> addop (Cpdfdraw.FontPack (fontname, embed_font_inner (EmbeddedFont name), null_hash ())) | _ -> () end
-    with
-      _ -> error "addtff: could not load TTF"
-
-let () = Cpdfdrawcontrol.loadttf := loadttf
-
 let setstderrtostdout () =
   Pdfe.logger := (fun s -> print_string s; flush stdout)
 
@@ -2131,19 +2021,14 @@ let settextwidth s =
   args.op <- Some (TextWidth s)
 
 let setdraw () =
-  args.op <- Some Draw
+  args.op <- Some Draw;
+  Cpdfdrawcontrol.drawing := true
 
 let setdrawstructtree () =
   args.draw_struct_tree <- true
 
 let setextractfontfile s =
   args.op <- Some (ExtractFontFile s)
-
-let () = Cpdfdrawcontrol.getfontname := fun () -> args.fontname
-let () = Cpdfdrawcontrol.getfontsize := fun () -> args.fontsize
-let () = Cpdfdrawcontrol.setfontname := setfont
-let () = Cpdfdrawcontrol.setfontsize := fun s -> args.fontsize <- s
-let () = Cpdfdrawcontrol.getindent := fun () -> args.indent
 
 let setlistimagesjson () =
   setop ListImages ();
@@ -2624,13 +2509,13 @@ let specs =
       Arg.Int (fun n -> args.batespad <- Some n),
       " Pad the bates number with leading zeroes to width");
    ("-font",
-      Arg.String setfont,
+      Arg.String Cpdfdrawcontrol.setfont,
       " Set the font");
    ("-font-size",
       Arg.String setfontsize,
       " Set the font size");
    ("-load-ttf",
-      Arg.String loadttf,
+      Arg.String Cpdfdrawcontrol.loadttf,
       " Use a TrueType font");
    ("-embed-std14",
       Arg.String setembedstd14,
@@ -3368,7 +3253,7 @@ let specs =
    ("-stext", Arg.String Cpdfdrawcontrol.addspecialtext, " Draw text with %specials");
    ("-para", Arg.String Cpdfdrawcontrol.addpara, " Add a paragraph of text");
    ("-paras", Arg.String Cpdfdrawcontrol.addparas, " Add paragraphs of text, splitting on newlines");
-   ("-indent", Arg.Float (fun f -> args.indent <- Some f), " Set indent for paragraphs");
+   ("-indent", Arg.Float (fun f -> Cpdfdrawcontrol.indent := Some f), " Set indent for paragraphs");
    ("-leading", Arg.String setleading, " Set leading");
    ("-charspace", Arg.String setcharspace, " Set character spacing");
    ("-wordspace", Arg.String setwordspace, " Set word space");
@@ -5275,7 +5160,7 @@ let rec go () =
   | AddText text ->
       let pdf = get_single_pdf args.op false in
         let range = parse_pagespec pdf (get_pagespec ()) in
-          let cpdffont = embed_font () in
+          let cpdffont = Cpdfdrawcontrol.embed_font () in
             warn_prerotate range pdf;
             let pdf =
               if args.prerotate then prerotate range pdf else pdf
@@ -5286,9 +5171,9 @@ let rec go () =
             in
               write_pdf false
                 (Cpdfaddtext.addtexts
-                   args.linewidth args.outline args.fast args.fontname
+                   args.linewidth args.outline args.fast !Cpdfdrawcontrol.fontname
                    cpdffont args.bates args.batespad args.color args.position
-                   args.linespacing args.fontsize args.underneath text range
+                   args.linespacing !Cpdfdrawcontrol.fontsize args.underneath text range
                    args.relative_to_box args.opacity
                    args.justification args.midline args.topline args.text_rotation filename
                    args.coord ~raw:(args.encoding = Raw) args.url_border pdf)
@@ -5610,31 +5495,31 @@ let rec go () =
         Cpdffont.print_font_table pdf fontname args.copyfontpage
   | TableOfContents ->
       let pdf = get_single_pdf args.op false in
-      let cpdffont = embed_font () in
+      let cpdffont = Cpdfdrawcontrol.embed_font () in
       let pdf =
         Cpdftoc.typeset_table_of_contents
-          ~font:cpdffont ~fontsize:args.fontsize ~title:args.toc_title
+          ~font:cpdffont ~fontsize:!Cpdfdrawcontrol.fontsize ~title:args.toc_title
           ~bookmark:args.toc_bookmark ~dotleader:args.dot_leader ~process_struct_tree:args.process_struct_trees ?subformat:args.subformat pdf
       in
         write_pdf false pdf
   | Typeset filename ->
       let text = Pdfio.bytes_of_input_channel (open_in_bin filename) in
-      let cpdffont = embed_font () in
+      let cpdffont = Cpdfdrawcontrol.embed_font () in
       let pdf =
         Cpdftexttopdf.typeset
           ~process_struct_tree:args.process_struct_trees ?subformat:args.subformat ?title:args.title ?margin:args.margin ~font:cpdffont ~papersize:args.createpdf_pagesize
-          ~fontsize:args.fontsize ~colour:args.color ~opacity:args.opacity ~linespacing:args.linespacing ~linewidth:args.linewidth ~outline:args.outline text
+          ~fontsize:!Cpdfdrawcontrol.fontsize ~colour:args.color ~opacity:args.opacity ~linespacing:args.linespacing ~linewidth:args.linewidth ~outline:args.outline text
       in
         write_pdf false pdf
   | TextWidth s ->
       let rawwidth =
-        match args.font with
-        | StandardFont f ->
+        match !Cpdfdrawcontrol.font with
+        | Cpdfdrawcontrol.StandardFont f ->
             Pdfstandard14.textwidth false WinAnsiEncoding f s
         | _ ->
             error "-text-width only works for the standard 14 fonts"
       in
-        let w = (float rawwidth *. args.fontsize) /. 1000. in
+        let w = (float rawwidth *. !Cpdfdrawcontrol.fontsize) /. 1000. in
           Printf.printf "%f\n" w
   | Draw ->
       let pdf = get_single_pdf args.op false in
@@ -5936,8 +5821,8 @@ let rec go () =
           ~overlay_justification:args.justification
           ~overlay_repeat:args.redact_overlay_repeat
           ~overlay_auto_size:args.redact_overlay_auto_size
-          ~font:(embed_font ())
-          ~fontsize:args.fontsize
+          ~font:(Cpdfdrawcontrol.embed_font ())
+          ~fontsize:!Cpdfdrawcontrol.fontsize
           ~text_opacity:args.opacity
           ~linespacing:args.linespacing
           ~linewidth:args.linewidth
