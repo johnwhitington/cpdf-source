@@ -5,12 +5,257 @@ open Cpdfutil
 
 let debug_image_processing = ref false
 
-let image_command x =
-  begin match Sys.getenv_opt "CPDF_SHOW_EXT" with
-  | Some "true" -> flprint ("\n" ^ x ^ "\n")
+(* An external command to be run later, perhaps in parallel with others, and
+what to do with its exit code afterwards. [temps] are the temporary files it
+uses, removed if the job is abandoned. [size] is the size of its input. *)
+type job =
+  {command : string;
+   finish : int -> unit;
+   temps : string list;
+   size : int}
+
+(* Messages printed while processing images. While [process] is running, the
+messages for each object are kept in a buffer and printed in order, so that
+running external commands in parallel does not change the output. *)
+let msg_buffer : Buffer.t option ref = ref None
+
+(* While [with_deferred_jobs] (below) has jobs queued, output is queued behind
+them: standard output, raw standard error, and calls to [Pdfe.log]. *)
+type deferred_item =
+  | Out of string
+  | Err of string
+  | Log of string
+  | Deferred of job
+
+let deferred_active = ref false
+let deferred_queue : deferred_item list ref = ref [] (* reversed *)
+
+let msg s =
+  match !msg_buffer with
+  | Some b -> Buffer.add_string b s
+  | None ->
+      if !deferred_active && !deferred_queue <> []
+        then deferred_queue := Out s :: !deferred_queue
+        else flprint s
+
+let msgf fmt = Printf.ksprintf msg fmt
+
+let show_command x =
+  match Sys.getenv_opt "CPDF_SHOW_EXT" with
+  | Some "true" -> msg ("\n" ^ x ^ "\n")
   | _ -> ()
-  end;
+
+let image_command x =
+  show_command x;
   Sys.command x
+
+let job command ~temps finish =
+  show_command command;
+  let size = match temps with f::_ -> (try (Unix.stat f).Unix.st_size with Unix.Unix_error _ -> 0) | [] -> 0 in
+    Some {command; finish; temps; size}
+
+let remove_quietly f = try Sys.remove f with Sys_error _ -> ()
+
+(* Run a shell command, returning its exit code as Sys.command does. We use
+Unix.system for commands run in parallel: on macOS, Sys.command's system()
+runs only one command at a time across threads. *)
+let shell_command c =
+  match Unix.system c with
+  | Unix.WEXITED n -> n
+  | Unix.WSIGNALED _ | Unix.WSTOPPED _ -> 255
+
+(* Run [step] for each item, in order. Each step does its work on the main
+domain, possibly returning a job. The jobs' commands are run in parallel, in
+batches, and their [finish] functions called on the main domain in order. Each
+step's messages, and its job's, are printed in order. An exception from a step
+or a job is raised once everything before it is finished, as if the steps and
+jobs had been run one after another. *)
+let max_pending_bytes = 64 * 1024 * 1024
+let max_pending_jobs = 256
+
+let run_steps (iter_steps : ((unit -> job option) -> unit) -> unit) =
+  let pending = ref [] in
+  let pending_bytes = ref 0 in
+  let pending_jobs = ref 0 in
+  let print b = flprint (Buffer.contents b) in
+  let run_pending () =
+    let items = Array.of_list (rev !pending) in
+    pending := [];
+    pending_bytes := 0;
+    pending_jobs := 0;
+    (* Each command's standard error goes to a file, replayed when the job is
+    finished, so it appears where it would have if the commands had been run
+    one after another. *)
+    let jobs =
+      Array.of_list
+        (option_map
+          (function (_, Some j) -> Some (j, Filename.temp_file "cpdf" "stderr") | _ -> None)
+          (Array.to_list items))
+    in
+    let codes = Pdfutil.parallel_map (fun (j, err) -> shell_command (j.command ^ " 2>" ^ Filename.quote err)) jobs in
+    let k = ref 0 in
+    let i = ref 0 in
+      try
+        while !i < Array.length items do
+          let b, job = items.(!i) in
+            print b;
+            begin match job with
+            | None -> ()
+            | Some j ->
+                let code = codes.(!k) in
+                let err = snd jobs.(!k) in
+                  incr k;
+                  prerr_string (try contents_of_file err with Sys_error _ -> "");
+                  flush stderr;
+                  remove_quietly err;
+                  match code with Ok c -> j.finish c | Error e -> raise e
+            end;
+            incr i
+        done
+      with e ->
+        for x = !i + 1 to Array.length items - 1 do
+          match snd items.(x) with Some j -> iter remove_quietly j.temps | None -> ()
+        done;
+        Array.iteri (fun x (_, err) -> if x >= !k then remove_quietly err) jobs;
+        raise e
+  in
+  let step f =
+    let b = Buffer.create 80 in
+    msg_buffer := Some b;
+    match f () with
+    | exception e ->
+        msg_buffer := None;
+        run_pending ();
+        print b;
+        raise e
+    | None when !pending = [] ->
+        msg_buffer := None;
+        print b
+    | job ->
+        msg_buffer := None;
+        pending := (b, job) :: !pending;
+        begin match job with
+        | Some j -> pending_bytes += j.size; pending_jobs += 1
+        | None -> ()
+        end;
+        if !pending_bytes >= max_pending_bytes || !pending_jobs >= max_pending_jobs then run_pending ()
+  in
+    begin try iter_steps step with e -> msg_buffer := None; raise e end;
+    run_pending ()
+
+(* Deferred jobs, for operations whose external commands do not fit one per
+step. While [with_deferred_jobs f] is running [f], [run_or_defer] queues a
+command instead of running it, and any output after that (from [msg],
+[deferred_eprint] or [Pdfe.log]) is queued behind it. When the queue is
+flushed, the commands are run in parallel. Then, in order, each command's
+standard error is replayed and its finish function called, and the queued
+output is printed, so output is as if each command had been run when it was
+queued. Call [flush_deferred] before anything which reads the results of queued
+commands, and [deferred_claim] with the names of files about to be written. *)
+let deferred_bytes = ref 0
+let deferred_jobs = ref 0
+let deferred_names : (string, unit) Hashtbl.t = Hashtbl.create 16
+let saved_logger = ref Pdfe.default
+let saved_suppress = ref false
+
+(* Log through the real logger, with duplicate suppression as configured. *)
+let real_log s =
+  let l = !Pdfe.logger and sup = !Pdfe.suppress_adjacent_duplicates in
+    Pdfe.logger := !saved_logger;
+    Pdfe.suppress_adjacent_duplicates := !saved_suppress;
+    Fun.protect
+      ~finally:(fun () -> Pdfe.logger := l; Pdfe.suppress_adjacent_duplicates := sup)
+      (fun () -> Pdfe.log s)
+
+let queue_logger s =
+  if !deferred_queue <> [] then deferred_queue := Log s :: !deferred_queue else real_log s
+
+let deferred_eprint s =
+  if !deferred_active && !deferred_queue <> []
+    then deferred_queue := Err s :: !deferred_queue
+    else (prerr_string s; flush stderr)
+
+let flush_deferred () =
+  if !deferred_queue <> [] then
+    begin
+      let items = Array.of_list (rev !deferred_queue) in
+      deferred_queue := [];
+      deferred_bytes := 0;
+      deferred_jobs := 0;
+      Hashtbl.clear deferred_names;
+      if length (keep (function Deferred _ -> true | _ -> false) (Array.to_list items)) = 1 then
+        (* A single job is just run in its place, as if not deferred. *)
+        Array.iter
+          (function
+           | Out s -> flprint s
+           | Err s -> prerr_string s; flush stderr
+           | Log s -> real_log s
+           | Deferred j -> j.finish (shell_command j.command))
+          items
+      else
+      let jobs =
+        Array.of_list
+          (option_map
+            (function Deferred j -> Some (j, Filename.temp_file "cpdf" "stderr") | _ -> None)
+            (Array.to_list items))
+      in
+      let codes = Pdfutil.parallel_map (fun (j, err) -> shell_command (j.command ^ " 2>" ^ Filename.quote err)) jobs in
+      let k = ref 0 in
+        Fun.protect
+          ~finally:(fun () -> Array.iteri (fun x (_, err) -> if x >= !k then remove_quietly err) jobs)
+          (fun () ->
+            Array.iter
+              (function
+               | Out s -> flprint s
+               | Err s -> prerr_string s; flush stderr
+               | Log s -> real_log s
+               | Deferred j ->
+                   let code = codes.(!k) and err = snd jobs.(!k) in
+                     incr k;
+                     prerr_string (try contents_of_file err with Sys_error _ -> "");
+                     flush stderr;
+                     remove_quietly err;
+                     match code with Ok c -> j.finish c | Error e -> raise e)
+              items)
+    end
+
+(* Flush first if any of these files is the subject of a queued job. *)
+let deferred_claim names =
+  if !deferred_active && List.exists (Hashtbl.mem deferred_names) names then flush_deferred ()
+
+(* Run a command now, or queue it. [outputs] are the files it reads or writes. *)
+let run_or_defer ~outputs command finish =
+  show_command command;
+  if not !deferred_active then finish (Sys.command command) else
+    begin
+      deferred_claim outputs;
+      let size = match outputs with f::_ -> (try (Unix.stat f).Unix.st_size with Unix.Unix_error _ -> 0) | [] -> 0 in
+        deferred_queue := Deferred {command; finish; temps = outputs; size} :: !deferred_queue;
+        iter (fun n -> Hashtbl.replace deferred_names n ()) outputs;
+        deferred_bytes += size;
+        deferred_jobs += 1;
+        if !deferred_bytes >= max_pending_bytes || !deferred_jobs >= max_pending_jobs then flush_deferred ()
+    end
+
+(* An exit while jobs are queued, e.g. from Cpdfutil.check_injectible, first
+runs them, as they would have been run already. *)
+let () = at_exit (fun () -> if !deferred_active then (try flush_deferred () with _ -> ()))
+
+let with_deferred_jobs f =
+  saved_logger := !Pdfe.logger;
+  saved_suppress := !Pdfe.suppress_adjacent_duplicates;
+  Pdfe.logger := queue_logger;
+  Pdfe.suppress_adjacent_duplicates := false;
+  deferred_active := true;
+  Fun.protect
+    ~finally:(fun () ->
+      deferred_active := false;
+      Pdfe.logger := !saved_logger;
+      Pdfe.suppress_adjacent_duplicates := !saved_suppress)
+    (fun () ->
+      match f () with
+      | x -> flush_deferred (); x
+      | exception e -> flush_deferred (); raise e)
 
 let complain_jbig2enc path =
   if path = "" then error "Specify jbig2enc location with -jbig2enc"
@@ -97,6 +342,7 @@ let jbig2_serial = ref 0
 let jbig2_globals = null_hash ()
 
 let write_stream name stream =
+  deferred_claim [name];
   let fh = open_out_bin name in
     Pdfio.bytes_to_output_channel fh stream;
     close_out fh
@@ -136,6 +382,7 @@ let write_image ~raw ?path_to_p2p ?path_to_im pdf resources name image =
   | Pdfimage.Raw (w, h, Pdfimage.BPP24, stream) ->
       let pnm = name ^ ".pnm" in
       let png = name ^ ".png" in
+      deferred_claim [pnm; png];
       let fh = open_out_bin pnm in
         pnm_to_channel_24 fh w h stream;
         close_out fh;
@@ -145,24 +392,20 @@ let write_image ~raw ?path_to_p2p ?path_to_im pdf resources name image =
             None ->
               if not raw then Pdfe.log "Neither pnm2png nor imagemagick found. Specify with -p2p or -im\n"
           | Some path_to_im ->
-            begin match
-              image_command (Filename.quote_command path_to_im [pnm; png])
-            with
-              0 -> remove pnm
-            | _ -> 
-              Pdfe.log "Call to imagemagick failed: did you specify -p2p or -im correctly?\n";
-              remove pnm
-            end
+            run_or_defer ~outputs:[pnm; png] (Filename.quote_command path_to_im [pnm; png])
+              (function
+               | 0 -> remove pnm
+               | _ ->
+                 Pdfe.log "Call to imagemagick failed: did you specify -p2p or -im correctly?\n";
+                 remove pnm)
           end
         | Some path_to_p2p ->
-          begin match
-            image_command (Filename.quote_command path_to_p2p ~stdout:png ["-gamma"; "0.45"; "-quiet"; pnm])
-          with
-          | 0 -> remove pnm
-          | _ ->
-              Pdfe.log "Call to pnmtopng failed: did you specify -p2p correctly?\n";
-              remove pnm
-          end
+          run_or_defer ~outputs:[pnm; png] (Filename.quote_command path_to_p2p ~stdout:png ["-gamma"; "0.45"; "-quiet"; pnm])
+            (function
+             | 0 -> remove pnm
+             | _ ->
+                 Pdfe.log "Call to pnmtopng failed: did you specify -p2p correctly?\n";
+                 remove pnm)
         end
   | _ ->
       Pdfe.log (Printf.sprintf "Unsupported image type when extracting image %s " name)
@@ -171,6 +414,7 @@ let written = ref []
 
 let combine_image_and_mask ?path_to_im name maskname stem =
   (* Look for name.png or name.jpg, maskname.png. Make name-maskname-combined.png *)
+  flush_deferred ();
   let full_name =
     if Sys.file_exists (name ^ ".png") then name ^ ".png"
     else if Sys.file_exists (name ^ ".jpg") then name ^ ".jpg"
@@ -253,6 +497,7 @@ let extract_inline_images_form ~raw ?path_to_p2p ?path_to_im encoding pdf pnum s
     extract_inline_images ~raw ?path_to_p2p ?path_to_im encoding pdf fakepage pnum serial stem
 
 let extract_images ~merge_masks ~inline ?(raw=false) ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf range stem =
+  with_deferred_jobs (fun () ->
   Hashtbl.clear jbig2_globals;
   jbig2_serial := 0;
   if dedup || dedup_per_page then written := [];
@@ -265,7 +510,7 @@ let extract_images ~merge_masks ~inline ?(raw=false) ?path_to_p2p ?path_to_im en
       let serial = ref 0 in
         iter2
           (fun page pnum ->
-             Cpdfutil.progress_page pnum;
+             if !Cpdfutil.progress then deferred_eprint (string_of_int pnum);
              if dedup_per_page then written := [];
              let xobjects =
                match Pdf.lookup_direct pdf "/XObject" page.Pdfpage.resources with
@@ -302,10 +547,10 @@ let extract_images ~merge_masks ~inline ?(raw=false) ?path_to_p2p ?path_to_im en
                      extract_inline_images ~raw ?path_to_p2p ?path_to_im encoding pdf page pnum serial stem;
                      iter (extract_inline_images_form ~raw ?path_to_p2p ?path_to_im encoding pdf pnum serial stem) forms;
                    end;
-                 Cpdfutil.progress_endpage ())
+                 if !Cpdfutil.progress then deferred_eprint ".")
           pages
           (indx pages);
-          Cpdfutil.progress_done ()
+          if !Cpdfutil.progress then deferred_eprint "\n")
 
 let extract_single_image ~merge_masks ?(raw=false) ?path_to_p2p ?path_to_im encoding pdf objnum stem =
   let name = ref [] in
@@ -926,17 +1171,18 @@ let jpeg_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_thres
   complain_convert path_to_convert;
   let w = match Pdf.lookup_direct pdf "/Width" dict with Some (Pdf.Integer i) -> i | _ -> error "bad width" in
   let h = match Pdf.lookup_direct pdf "/Height" dict with Some (Pdf.Integer i) -> i | _ -> error "bad height" in
-  if w * h < pixel_threshold then (if !debug_image_processing then Printf.printf "pixel threshold not met\n%!") else
+  if w * h < pixel_threshold then (if !debug_image_processing then msgf "pixel threshold not met\n%!"; None) else
+  begin
   Pdf.getstream s;
   let size = match Pdf.lookup_direct pdf "/Length" dict with Some (Pdf.Integer i) -> i | _ -> 0 in
-  if size < length_threshold then (if !debug_image_processing then Printf.printf "length threshold not met\n%!") else
+  if size < length_threshold then (if !debug_image_processing then msgf "length threshold not met\n%!"; None) else
   let out = Filename.temp_file "cpdf" "convertin.jpg" in
   let out2 = Filename.temp_file "cpdf" "convertout.jpg" in
   let components = suitable_num pdf dict in
   let fh = open_out_bin out in
     begin match s with Pdf.Stream {contents = _, Pdf.Got d} -> Pdfio.bytes_to_output_channel fh d | _ -> () end;
     close_out fh;
-    let retcode =
+    let command =
     let scaling =
       if jpeg_to_jpeg_scale <> 100. then
         [(if interpolate then "-sample" else "-resize"); string_of_float jpeg_to_jpeg_scale ^ "%"]
@@ -948,8 +1194,9 @@ let jpeg_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_thres
         (if components = 3 then ["-define"; "colorspace:auto-grayscale=false"; "-type"; "truecolor"] else [])
         @ [out2])
       in
-        image_command command
+        command
     in
+    job command ~temps:[out; out2] (fun retcode ->
     if retcode = 0 then
       begin
         try
@@ -961,10 +1208,10 @@ let jpeg_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_thres
               let data = Pdfio.bytes_of_input_channel result in
               let w, h = try Cpdfjpeg.jpeg_dimensions data with e -> try close_in result; Cpdfjpeg.backup_jpeg_dimensions ~path_to_im:path_to_convert out2 with e -> (-1, -1) in
               if (w, h) = (-1, -1) then
-                Printf.printf "Could not determine JPEG dimensions. Skipping.\n%!"
+                msgf "Could not determine JPEG dimensions. Skipping.\n%!"
               else
                 begin
-                  if !debug_image_processing then Printf.printf "JPEG to JPEG %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+                  if !debug_image_processing then msgf "JPEG to JPEG %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
                   reference :=
                     Pdf.add_dict_entry (Pdf.add_dict_entry (Pdf.add_dict_entry dict "/Length" (Pdf.Integer newsize)) "/Width" (Pdf.Integer w)) "/Height" (Pdf.Integer h),
                     Pdf.Got data
@@ -972,34 +1219,36 @@ let jpeg_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_thres
             end
           else
            begin
-             if !debug_image_processing then Printf.printf "no size reduction\n%!"
+             if !debug_image_processing then msgf "no size reduction\n%!"
            end;
           close_in result
        with e ->
-         if !debug_image_processing then Printf.printf "Error %S\n%!" (Printexc.to_string e);
+         if !debug_image_processing then msgf "Error %S\n%!" (Printexc.to_string e);
          remove out;
          remove out2
       end
     else
-      if !debug_image_processing then Printf.printf "external process failed\n%!";
+      if !debug_image_processing then msgf "external process failed\n%!";
     remove out;
-    remove out2
+    remove out2)
+  end
 
 let jpeg2000_to_jpeg2000 pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~jpeg_to_jpeg_scale ~interpolate ~q ~path_to_convert s dict reference =
   if q < 0. || q > 100. then error "Out of range quality. Must be 0..100";
   complain_convert path_to_convert;
   let w = match Pdf.lookup_direct pdf "/Width" dict with Some (Pdf.Integer i) -> i | _ -> error "bad width" in
   let h = match Pdf.lookup_direct pdf "/Height" dict with Some (Pdf.Integer i) -> i | _ -> error "bad height" in
-  if w * h < pixel_threshold then (if !debug_image_processing then Printf.printf "pixel threshold not met\n%!") else
+  if w * h < pixel_threshold then (if !debug_image_processing then msgf "pixel threshold not met\n%!"; None) else
+  begin
   Pdf.getstream s;
   let size = match Pdf.lookup_direct pdf "/Length" dict with Some (Pdf.Integer i) -> i | _ -> 0 in
-  if size < length_threshold then (if !debug_image_processing then Printf.printf "length threshold not met\n%!") else
+  if size < length_threshold then (if !debug_image_processing then msgf "length threshold not met\n%!"; None) else
   let out = Filename.temp_file "cpdf" "convertin.jp2" in
   let out2 = Filename.temp_file "cpdf" "convertout.jp2" in
   let fh = open_out_bin out in
     begin match s with Pdf.Stream {contents = _, Pdf.Got d} -> Pdfio.bytes_to_output_channel fh d | _ -> () end;
     close_out fh;
-    let retcode =
+    let command =
     let scaling =
       if jpeg_to_jpeg_scale <> 100. then
         [(if interpolate then "-sample" else "-resize"); string_of_float jpeg_to_jpeg_scale ^ "%"]
@@ -1009,8 +1258,9 @@ let jpeg2000_to_jpeg2000 pdf ~force ~pixel_threshold ~length_threshold ~percenta
       let command = 
         Filename.quote_command path_to_convert ([out] @ scaling @ ["-quality"; string_of_float q ^ "%"; out2])
       in
-        image_command command
+        command
     in
+    job command ~temps:[out; out2] (fun retcode ->
     if retcode = 0 then
       begin
         try
@@ -1022,10 +1272,10 @@ let jpeg2000_to_jpeg2000 pdf ~force ~pixel_threshold ~length_threshold ~percenta
               let data = Pdfio.bytes_of_input_channel result in
               let w, h = try Cpdfjpeg2000.jpeg2000_dimensions data with e -> (-1, -1) in
               if (w, h) = (-1, -1) then
-                Printf.printf "Could not determine JPEG2000 dimensions. Skipping.\n%!"
+                msgf "Could not determine JPEG2000 dimensions. Skipping.\n%!"
               else
                 begin
-                  if !debug_image_processing then Printf.printf "JPEG2000 to JPEG2000 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+                  if !debug_image_processing then msgf "JPEG2000 to JPEG2000 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
                   reference :=
                     Pdf.add_dict_entry (Pdf.add_dict_entry (Pdf.add_dict_entry dict "/Length" (Pdf.Integer newsize)) "/Width" (Pdf.Integer w)) "/Height" (Pdf.Integer h),
                     Pdf.Got data
@@ -1033,18 +1283,19 @@ let jpeg2000_to_jpeg2000 pdf ~force ~pixel_threshold ~length_threshold ~percenta
             end
           else
            begin
-             if !debug_image_processing then Printf.printf "no size reduction\n%!"
+             if !debug_image_processing then msgf "no size reduction\n%!"
            end;
           close_in result
        with e ->
-         if !debug_image_processing then Printf.printf "Error %S\n%!" (Printexc.to_string e);
+         if !debug_image_processing then msgf "Error %S\n%!" (Printexc.to_string e);
          remove out;
          remove out2
       end
     else
-      if !debug_image_processing then Printf.printf "external process failed\n%!";
+      if !debug_image_processing then msgf "external process failed\n%!";
     remove out;
-    remove out2
+    remove out2)
+  end
 
 let lossless_out pdf ~invert_cmyk ~pixel_threshold ~length_threshold extension s dict reference =
   let old = !reference in
@@ -1056,12 +1307,12 @@ let lossless_out pdf ~invert_cmyk ~pixel_threshold ~length_threshold extension s
   | -2, Some (Pdf.Integer (4 as bpc)) ->
       let w = match Pdf.lookup_direct pdf "/Width" dict with Some (Pdf.Integer i) -> i | _ -> error "bad width" in
       let h = match Pdf.lookup_direct pdf "/Height" dict with Some (Pdf.Integer i) -> i | _ -> error "bad height" in
-      if w * h < pixel_threshold then (if !debug_image_processing then Printf.printf "pixel threshold not met\n%!"; None) else
+      if w * h < pixel_threshold then (if !debug_image_processing then msgf "pixel threshold not met\n%!"; None) else
       let size = match Pdf.lookup_direct pdf "/Length" dict with Some (Pdf.Integer i) -> i | _ -> 0 in
-      if size < length_threshold then (if !debug_image_processing then Printf.printf "length threshold not met\n%!"; None) else
+      if size < length_threshold then (if !debug_image_processing then msgf "length threshold not met\n%!"; None) else
       begin
         Pdfcodec.decode_pdfstream_until_unknown pdf s;
-        match Pdf.lookup_direct pdf "/Filter" (fst !reference) with Some x -> restore (); if !debug_image_processing then Printf.printf "%S Unable to decompress\n%!" (Pdfwrite.string_of_pdf x); None | None ->
+        match Pdf.lookup_direct pdf "/Filter" (fst !reference) with Some x -> restore (); if !debug_image_processing then msgf "%S Unable to decompress\n%!" (Pdfwrite.string_of_pdf x); None | None ->
         let out = Filename.temp_file "cpdf" ("convertin" ^ (if suitable_num pdf dict < 4 then ".pnm" else ".cmyk")) in
         let out2 = Filename.temp_file "cpdf" ("convertout" ^ (if extension <> ".png" then extension else if suitable_num pdf dict < 4 then extension else ".cmyk")) in
         let fh = open_out_bin out in
@@ -1079,29 +1330,30 @@ let lossless_out pdf ~invert_cmyk ~pixel_threshold ~length_threshold extension s
       (match bpc with None -> "none" | Some x -> Pdfwrite.string_of_pdf x),
       (match Pdf.lookup_direct pdf "/Filter" dict with None -> "none" | Some x -> Pdfwrite.string_of_pdf x)
     in
-      print_string (Pdfwrite.string_of_pdf dict);
-      print_string (Printf.sprintf "%s (%s) [%s]\n" colspace bpc filter);
-      if !debug_image_processing then Printf.printf "colourspace not suitable\n%!";
+      msg (Pdfwrite.string_of_pdf dict);
+      msg (Printf.sprintf "%s (%s) [%s]\n" colspace bpc filter);
+      if !debug_image_processing then msgf "colourspace not suitable\n%!";
       restore ();
       None (* an image we cannot or do not handle *)
 
 let lossless_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~qlossless ~path_to_convert s dict reference =
   complain_convert path_to_convert;
   match lossless_out pdf ~invert_cmyk:true ~pixel_threshold ~length_threshold ".jpg" s dict reference with
-  | None -> ()
-  | Some (_, _, _, -2, _, _) ->
-      if !debug_image_processing then Printf.printf "skipping indexed colorspace\n%!"
+  | None -> None
+  | Some (out, out2, _, -2, _, _) ->
+      remove out;
+      remove out2;
+      if !debug_image_processing then msgf "skipping indexed colorspace\n%!";
+      None
   | Some (out, out2, size, components, w, h) ->
-  let retcode =
-    let command = 
+  let command =
       (Filename.quote_command path_to_convert
         ((if components = 4 then ["-depth"; "8"; "-size"; string_of_int w ^ "x" ^ string_of_int h] else []) @
         [out; "-quality"; string_of_float qlossless ^ "%"] @
         (if components = 1 then ["-colorspace"; "Gray"] else if components = 4 then ["-colorspace"; "CMYK"] else ["-type"; "truecolor"]) @
         [out2]))
-    in
-      image_command command
   in
+  job command ~temps:[out; out2] (fun retcode ->
   if retcode = 0 then
     begin
       try
@@ -1110,7 +1362,7 @@ let lossless_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_t
         let perc_ok = float newsize /. float size < percentage_threshold /. 100. in
         if newsize < size && perc_ok || force then
           begin
-            if !debug_image_processing then Printf.printf "lossless to JPEG %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+            if !debug_image_processing then msgf "lossless to JPEG %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
             reference :=
               (Pdf.add_dict_entry
                 (Pdf.add_dict_entry dict "/Length" (Pdf.Integer newsize))
@@ -1120,19 +1372,19 @@ let lossless_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_t
           end
         else
           begin
-            if !debug_image_processing then Printf.printf "no size reduction\n%!"
+            if !debug_image_processing then msgf "no size reduction\n%!"
           end;
           close_in result
       with
         e ->
-          if !debug_image_processing then Printf.printf "Failed with %S\n%!" (Printexc.to_string e);
+          if !debug_image_processing then msgf "Failed with %S\n%!" (Printexc.to_string e);
           remove out;
           remove out2
     end
   else
-    if !debug_image_processing then Printf.printf "Return code not zero\n%!";
+    if !debug_image_processing then msgf "Return code not zero\n%!";
   remove out;
-  remove out2
+  remove out2)
 
 let test_components pdf dict =
   match suitable_num pdf dict with -1 | -2 -> 1 | x -> x 
@@ -1152,14 +1404,13 @@ let lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~int
   complain_convert path_to_convert;
   let in_components = test_components pdf dict in
   let in_bpc = test_bpc pdf dict in
-  (*Printf.printf "***lossless_resample IN dictionary: %S\n" (Pdfwrite.string_of_pdf dict); *)
-  (*Printf.printf "\n***IN components = %i, bpc = %i\n" in_components in_bpc;*)
-  let out3 = Filename.temp_file "cpdf" "dimens" in 
+  (*msgf "***lossless_resample IN dictionary: %S\n" (Pdfwrite.string_of_pdf dict); *)
+  (*msgf "\n***IN components = %i, bpc = %i\n" in_components in_bpc;*)
   match lossless_out pdf ~invert_cmyk:false ~pixel_threshold ~length_threshold ".png" s dict reference with
-  | None -> ()
+  | None -> None
   | Some (out, out2, size, components, w, h) ->
-  let retcode =
-    let command = 
+  let out3 = Filename.temp_file "cpdf" "dimens" in
+  let command =
       (Filename.quote_command path_to_convert
         ((if components = 4 then ["-depth"; "8"; "-size"; string_of_int w ^ "x" ^ string_of_int h] else []) @ [out] @
         (if components = 1 then ["-define"; "png:color-type=0"; "-colorspace"; "Gray"]
@@ -1169,9 +1420,8 @@ let lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~int
         (if components = 4 then ["-format"; "%w %h"; "info:"] else [])))
       ^
         (if components = 4 then " >" ^ out3 else "") (* Quoting would mangle redirection. *)
-    in
-      image_command command
   in
+  job command ~temps:[out; out2; out3] (fun retcode ->
   try
   if retcode = 0 then
     begin
@@ -1192,7 +1442,7 @@ let lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~int
                   "/DecodeParms")
                 "/Filter"
             in
-            if !debug_image_processing then Printf.printf "lossless resample %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+            if !debug_image_processing then msgf "lossless resample %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
             reference := (dict, Pdf.Got (Pdfio.bytes_of_input_channel result))
           | _ -> 
             reference :=
@@ -1200,7 +1450,7 @@ let lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~int
               | Pdf.Stream {contents = Pdf.Dictionary d, data} as s ->
                   let out_components = test_components pdf s in
                   let out_bpc = test_bpc pdf s in
-                  (*Printf.printf "***OUT components = %i, bpc = %i\n" out_components out_bpc;*)
+                  (*msgf "***OUT components = %i, bpc = %i\n" out_components out_bpc;*)
                   let rgb_to_grey_special =
                     let was_rgb =
                       match Pdf.lookup_direct pdf "/ColorSpace" dict with
@@ -1209,24 +1459,24 @@ let lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~int
                     in
                       in_bpc = out_bpc && in_components = 3 && out_components = 1 && was_rgb
                   in
-                  (*Printf.printf "***rgb_to_grey_special = %b\n" rgb_to_grey_special;*)
+                  (*msgf "***rgb_to_grey_special = %b\n" rgb_to_grey_special;*)
                   if (out_components <> in_components || in_bpc <> out_bpc) && not rgb_to_grey_special then
                     begin
-                      if !debug_image_processing then Printf.printf "wrong bpc / components returned. Skipping.\n%!";
+                      if !debug_image_processing then msgf "wrong bpc / components returned. Skipping.\n%!";
                       !reference
                     end
                   else
                   begin
-                    if !debug_image_processing then Printf.printf "lossless resample %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+                    if !debug_image_processing then msgf "lossless resample %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
                     let d' = fold_right (fun (k, v) d -> if k <> "/ColorSpace" || rgb_to_grey_special then add k v d else d) d (match dict with Pdf.Dictionary x -> x | _ -> []) in
-                      (*Printf.printf "***lossless_resample OUT dictionary: %S\n" (Pdfwrite.string_of_pdf (Pdf.Dictionary d')); *)
+                      (*msgf "***lossless_resample OUT dictionary: %S\n" (Pdfwrite.string_of_pdf (Pdf.Dictionary d')); *)
                       (Pdf.Dictionary d', data)
                   end
               | _ -> assert false)
         end
       else
         begin
-          if !debug_image_processing then Printf.printf "no size reduction\n%!"
+          if !debug_image_processing then msgf "no size reduction\n%!"
         end;
         close_in result
     end;
@@ -1234,10 +1484,10 @@ let lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~int
     remove out2;
     remove out3
   with e ->
-    if !debug_image_processing then Printf.printf "Unable: %S\n" (Printexc.to_string e);
+    if !debug_image_processing then msgf "Unable: %S\n" (Printexc.to_string e);
     remove out;
     remove out2;
-    remove out3
+    remove out3)
 
 let lossless_resample_target_dpi objnum pdf ~force ~pixel_threshold ~length_threshold ~factor ~target_dpi_info ~interpolate ~path_to_convert s dict reference =
   try
@@ -1245,9 +1495,12 @@ let lossless_resample_target_dpi objnum pdf ~force ~pixel_threshold ~length_thre
       if real_factor < 100. then
         lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor:real_factor ~interpolate ~path_to_convert s dict reference
       else
-        if !debug_image_processing then Printf.printf "failed to meet dpi target\n%!"
+        begin
+          if !debug_image_processing then msgf "failed to meet dpi target\n%!";
+          None
+        end
   with
-    Not_found -> if !debug_image_processing then Printf.printf "Warning: orphaned image, skipping\n" (* Could not find DPI data - an orphan image. *)
+    Not_found -> if !debug_image_processing then msgf "Warning: orphaned image, skipping\n"; None (* Could not find DPI data - an orphan image. *)
 
 let jpeg_to_jpeg_wrapper objnum pdf ~force ~target_dpi_info ~pixel_threshold ~length_threshold ~percentage_threshold ~jpeg_to_jpeg_scale ~jpeg_to_jpeg_dpi ~interpolate ~q ~path_to_convert s dict reference =
   if jpeg_to_jpeg_dpi = 0. then
@@ -1259,9 +1512,12 @@ let jpeg_to_jpeg_wrapper objnum pdf ~force ~target_dpi_info ~pixel_threshold ~le
         if real_factor < 100. then
           jpeg_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~jpeg_to_jpeg_scale:real_factor ~interpolate ~q ~path_to_convert s dict reference
         else
-          if !debug_image_processing then Printf.printf "failed to meet dpi target\n%!"
+          begin
+            if !debug_image_processing then msgf "failed to meet dpi target\n%!";
+            None
+          end
     with
-      Not_found -> if !debug_image_processing then Printf.printf "Warning: orphaned image, skipping\n" (* Could not find DPI data - an orphan image. *)
+      Not_found -> if !debug_image_processing then msgf "Warning: orphaned image, skipping\n"; None (* Could not find DPI data - an orphan image. *)
 
 let jpeg2000_to_jpeg2000_wrapper objnum pdf ~force ~target_dpi_info ~pixel_threshold ~length_threshold ~percentage_threshold ~jpeg_to_jpeg_scale ~jpeg_to_jpeg_dpi ~interpolate ~q ~path_to_convert s dict reference =
   if jpeg_to_jpeg_dpi = 0. then
@@ -1273,9 +1529,12 @@ let jpeg2000_to_jpeg2000_wrapper objnum pdf ~force ~target_dpi_info ~pixel_thres
         if real_factor < 100. then
           jpeg2000_to_jpeg2000 pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~jpeg_to_jpeg_scale:real_factor ~interpolate ~q ~path_to_convert s dict reference
         else
-          if !debug_image_processing then Printf.printf "failed to meet dpi target\n%!"
+          begin
+            if !debug_image_processing then msgf "failed to meet dpi target\n%!";
+            None
+          end
     with
-      Not_found -> if !debug_image_processing then Printf.printf "Warning: orphaned image, skipping\n" (* Could not find DPI data - an orphan image. *)
+      Not_found -> if !debug_image_processing then msgf "Warning: orphaned image, skipping\n"; None (* Could not find DPI data - an orphan image. *)
 
 
 let recompress_1bpp_ccitt_lossless ?jbig2dec ~force ~pixel_threshold ~length_threshold pdf s dict reference =
@@ -1283,14 +1542,14 @@ let recompress_1bpp_ccitt_lossless ?jbig2dec ~force ~pixel_threshold ~length_thr
   let restore () = reference := old in
   let w = match Pdf.lookup_direct pdf "/Width" dict with Some (Pdf.Integer i) -> i | _ -> error "bad width" in
   let h = match Pdf.lookup_direct pdf "/Height" dict with Some (Pdf.Integer i) -> i | _ -> error "bad height" in
-  if w * h < pixel_threshold then (if !debug_image_processing then Printf.printf "pixel threshold not met\n%!") else
+  if w * h < pixel_threshold then (if !debug_image_processing then msgf "pixel threshold not met\n%!") else
   let size = match Pdf.lookup_direct pdf "/Length" dict with Some (Pdf.Integer i) -> i | _ -> 0 in
-  if size < length_threshold then (if !debug_image_processing then Printf.printf "length threshold not met\n%!") else
+  if size < length_threshold then (if !debug_image_processing then msgf "length threshold not met\n%!") else
     begin
       Pdfcodec.decode_pdfstream_until_unknown ?jbig2dec pdf s;
       match Pdf.lookup_direct pdf "/Filter" (fst !reference) with
       | Some x ->
-          if !debug_image_processing then Printf.printf "could not decode - skipping %s length %i\n%!" (Pdfwrite.string_of_pdf x) size;
+          if !debug_image_processing then msgf "could not decode - skipping %s length %i\n%!" (Pdfwrite.string_of_pdf x) size;
           restore ()
       | None ->
         let data = match s with Pdf.Stream {contents = _, Pdf.Got d} -> d | _ -> assert false in
@@ -1298,7 +1557,7 @@ let recompress_1bpp_ccitt_lossless ?jbig2dec ~force ~pixel_threshold ~length_thr
         let newsize = bytes_size compressed in
           if newsize < size || force then
             begin
-              if !debug_image_processing then Printf.printf "1bpp to CCITT %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+              if !debug_image_processing then msgf "1bpp to CCITT %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
               reference :=
                 (Pdf.add_dict_entry
                 (Pdf.add_dict_entry
@@ -1308,7 +1567,7 @@ let recompress_1bpp_ccitt_lossless ?jbig2dec ~force ~pixel_threshold ~length_thr
                 Pdf.Got (compressed)
             end
            else
-             if !debug_image_processing then Printf.printf "no size reduction\n%!"
+             if !debug_image_processing then msgf "no size reduction\n%!"
     end
 
 let recompress_1bpp_ccittg4_lossless ?jbig2dec ~force ~pixel_threshold ~length_threshold pdf s dict reference =
@@ -1316,15 +1575,15 @@ let recompress_1bpp_ccittg4_lossless ?jbig2dec ~force ~pixel_threshold ~length_t
   let restore () = reference := old in
   let w = match Pdf.lookup_direct pdf "/Width" dict with Some (Pdf.Integer i) -> i | _ -> error "bad width" in
   let h = match Pdf.lookup_direct pdf "/Height" dict with Some (Pdf.Integer i) -> i | _ -> error "bad height" in
-  (*if w <> 25 || h <> 6 then (if !debug_image_processing then Printf.printf "Debug skipping...\n%!") else*)
-  if w * h < pixel_threshold then (if !debug_image_processing then Printf.printf "pixel threshold not met\n%!") else
+  (*if w <> 25 || h <> 6 then (if !debug_image_processing then msgf "Debug skipping...\n%!") else*)
+  if w * h < pixel_threshold then (if !debug_image_processing then msgf "pixel threshold not met\n%!") else
   let size = match Pdf.lookup_direct pdf "/Length" dict with Some (Pdf.Integer i) -> i | _ -> 0 in
-  if size < length_threshold then (if !debug_image_processing then Printf.printf "length threshold not met\n%!") else
+  if size < length_threshold then (if !debug_image_processing then msgf "length threshold not met\n%!") else
     begin
       Pdfcodec.decode_pdfstream_until_unknown ?jbig2dec pdf s;
       match Pdf.lookup_direct pdf "/Filter" (fst !reference) with
       | Some x ->
-          if !debug_image_processing then Printf.printf "could not decode - skipping %s length %i\n%!" (Pdfwrite.string_of_pdf x) size;
+          if !debug_image_processing then msgf "could not decode - skipping %s length %i\n%!" (Pdfwrite.string_of_pdf x) size;
           restore ()
       | None ->
         let data = match s with Pdf.Stream {contents = _, Pdf.Got d} -> d | _ -> assert false in
@@ -1332,7 +1591,7 @@ let recompress_1bpp_ccittg4_lossless ?jbig2dec ~force ~pixel_threshold ~length_t
         let newsize = bytes_size compressed in
           if newsize < size || force then
             begin
-              if !debug_image_processing then Printf.printf "1bpp to CCITT G4 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+              if !debug_image_processing then msgf "1bpp to CCITT G4 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
               reference :=
                 (Pdf.add_dict_entry
                 (Pdf.add_dict_entry
@@ -1342,25 +1601,26 @@ let recompress_1bpp_ccittg4_lossless ?jbig2dec ~force ~pixel_threshold ~length_t
                 Pdf.Got (compressed)
             end
            else
-             if !debug_image_processing then Printf.printf "no size reduction\n%!"
+             if !debug_image_processing then msgf "no size reduction\n%!"
     end
 
-let recompress_1bpp_jbig2_lossless ?jbig2dec ~force ~pixel_threshold ~length_threshold ~path_to_jbig2enc pdf s dict reference =
+let recompress_1bpp_jbig2_lossless_job ?jbig2dec ~force ~pixel_threshold ~length_threshold ~path_to_jbig2enc pdf s dict reference =
   (* Small bug: if the lossless comes out larger than the lossy, and force is not in use, restore () will not restore the previous encoding: it will end up flated when the PDF is written. *)
   complain_jbig2enc path_to_jbig2enc;
   let old = !reference in
   let restore () = reference := old in
   let w = match Pdf.lookup_direct pdf "/Width" dict with Some (Pdf.Integer i) -> i | _ -> error "bad width" in
   let h = match Pdf.lookup_direct pdf "/Height" dict with Some (Pdf.Integer i) -> i | _ -> error "bad height" in
-  if w * h < pixel_threshold then (if !debug_image_processing then Printf.printf "pixel threshold not met\n%!") else (* (but also, jbig2enc fails on tiny images) *)
+  if w * h < pixel_threshold then (if !debug_image_processing then msgf "pixel threshold not met\n%!"; None) else (* (but also, jbig2enc fails on tiny images) *)
   let size = match Pdf.lookup_direct pdf "/Length" dict with Some (Pdf.Integer i) -> i | _ -> 0 in
-  if size < length_threshold then (if !debug_image_processing then Printf.printf "length threshold not met\n%!") else
+  if size < length_threshold then (if !debug_image_processing then msgf "length threshold not met\n%!"; None) else
   begin
     Pdfcodec.decode_pdfstream_until_unknown ?jbig2dec pdf s;
     match Pdf.lookup_direct pdf "/Filter" (fst !reference) with
     | Some x ->
-        if !debug_image_processing then Printf.printf "could not decode - skipping %s length %i\n%!" (Pdfwrite.string_of_pdf x) size;
-        restore ()
+        if !debug_image_processing then msgf "could not decode - skipping %s length %i\n%!" (Pdfwrite.string_of_pdf x) size;
+        restore ();
+        None
     | None ->
       let out = Filename.temp_file "cpdf" "convertin.pnm" in
       let out2 = Filename.temp_file "cpdf" "convertout.jbig2" in
@@ -1368,10 +1628,8 @@ let recompress_1bpp_jbig2_lossless ?jbig2dec ~force ~pixel_threshold ~length_thr
       let data = match s with Pdf.Stream {contents = _, Pdf.Got d} -> d | _ -> assert false in
         pnm_to_channel_1_inverted fh w h data;
         close_out fh;
-        let retcode =
-          let command = Filename.quote_command ~stdout:out2 path_to_jbig2enc ["-d"; "-p"; out] in
-            image_command command
-        in
+        let command = Filename.quote_command ~stdout:out2 path_to_jbig2enc ["-d"; "-p"; out] in
+        job command ~temps:[out; out2] (fun retcode ->
           if retcode <> 0 then
             restore ()
           else
@@ -1380,7 +1638,7 @@ let recompress_1bpp_jbig2_lossless ?jbig2dec ~force ~pixel_threshold ~length_thr
               let newsize = in_channel_length result in
               if newsize < size || force then
                 begin
-                  if !debug_image_processing then Printf.printf "1bpp to JBIG2 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+                  if !debug_image_processing then msgf "1bpp to JBIG2 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
                   reference :=
                     (Pdf.remove_dict_entry
                     (Pdf.add_dict_entry
@@ -1391,13 +1649,18 @@ let recompress_1bpp_jbig2_lossless ?jbig2dec ~force ~pixel_threshold ~length_thr
                 end
                else
                 begin
-                  if !debug_image_processing then Printf.printf "no size reduction\n%!"
+                  if !debug_image_processing then msgf "no size reduction\n%!"
                 end;
                 close_in result
             end;
           remove out;
-          remove out2
+          remove out2)
   end
+
+let recompress_1bpp_jbig2_lossless ?jbig2dec ~force ~pixel_threshold ~length_threshold ~path_to_jbig2enc pdf s dict reference =
+  match recompress_1bpp_jbig2_lossless_job ?jbig2dec ~force ~pixel_threshold ~length_threshold ~path_to_jbig2enc pdf s dict reference with
+  | None -> ()
+  | Some j -> j.finish (Sys.command j.command)
 
 (* Recompress 1bpp images to lossy jbig2 *)
 let preprocess_jbig2_lossy ?jbig2dec ~path_to_jbig2enc ~jbig2_lossy_threshold ~length_threshold ~pixel_threshold ~dpi_threshold inrange highdpi pdf =
@@ -1491,19 +1754,20 @@ let preprocess_jbig2_lossy ?jbig2dec ~path_to_jbig2enc ~jbig2_lossy_threshold ~l
 let lossless_to_jpeg2000 objnum pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~qlossless2000 ~path_to_convert s dict reference =
   complain_convert path_to_convert;
   match lossless_out pdf ~invert_cmyk:false ~pixel_threshold ~length_threshold ".jp2" s dict reference with
-  | None -> ()
-  | Some (_, _, _, -2, _, _) ->
-      if !debug_image_processing then Printf.printf "skipping indexed colorspace\n%!"
+  | None -> None
+  | Some (out, out2, _, -2, _, _) ->
+      remove out;
+      remove out2;
+      if !debug_image_processing then msgf "skipping indexed colorspace\n%!";
+      None
   | Some (out, out2, size, components, w, h) ->
-  let retcode =
-    let command = 
+  let command =
       (Filename.quote_command path_to_convert
         ((if components = 4 then ["-depth"; "8"; "-size"; string_of_int w ^ "x" ^ string_of_int h] else []) @
         [out; "-quality"; string_of_float qlossless2000 ^ "%"] @
         [out2]))
-    in
-      image_command command
   in
+  job command ~temps:[out; out2] (fun retcode ->
   if retcode = 0 then
     begin
       try
@@ -1512,7 +1776,7 @@ let lossless_to_jpeg2000 objnum pdf ~force ~pixel_threshold ~length_threshold ~p
         let perc_ok = float newsize /. float size < percentage_threshold /. 100. in
         if newsize < size && perc_ok || force then
           begin
-            if !debug_image_processing then Printf.printf "lossless to JPEG2000 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+            if !debug_image_processing then msgf "lossless to JPEG2000 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
             reference :=
               (Pdf.remove_dict_entry
                 (Pdf.add_dict_entry
@@ -1523,19 +1787,19 @@ let lossless_to_jpeg2000 objnum pdf ~force ~pixel_threshold ~length_threshold ~p
           end
         else
           begin
-            if !debug_image_processing then Printf.printf "no size reduction\n%!"
+            if !debug_image_processing then msgf "no size reduction\n%!"
           end;
           close_in result
       with
         e ->
-          if !debug_image_processing then Printf.printf "Failed with %S\n%!" (Printexc.to_string e);
+          if !debug_image_processing then msgf "Failed with %S\n%!" (Printexc.to_string e);
           remove out;
           remove out2
     end
   else
-    if !debug_image_processing then Printf.printf "Return code not zero\n%!";
+    if !debug_image_processing then msgf "Return code not zero\n%!";
   remove out;
-  remove out2
+  remove out2)
 
 let process
   ~force ~q ~qlossless ~qlossless2000 ~onebppmethod ~jbig2_lossy_threshold ~length_threshold ~percentage_threshold ~pixel_threshold ~dpi_threshold
@@ -1550,16 +1814,16 @@ let process
     let objnums, dpi =
       if dpi_threshold = 0. && factor > 0. && jpeg_to_jpeg_dpi = 0. then ([], []) else
         let results = image_resolution ~inline:false pdf range max_float in
-          (*iter (fun (_, _, _, _, wdpi, hdpi, objnum) -> Printf.printf "From image_resolution %f %f %i\n" wdpi hdpi objnum) results;*)
+          (*iter (fun (_, _, _, _, wdpi, hdpi, objnum) -> msgf "From image_resolution %f %f %i\n" wdpi hdpi objnum) results;*)
           let cmp (_, _, _, _, _, _, a) (_, _, _, _, _, _, b) = compare a b in
           let sets = collate cmp (sort cmp results) in
           let heads = map hd (map (sort (fun (_, _, _, _, a, b, _) (_, _, _, _, c, d, _) -> compare (fmin a b) (fmin c d))) sets) in
-          (*iter (fun (_, _, _, _, wdpi, hdpi, objnum) -> Printf.printf "Lowest resolution exemplar %f %f %i\n" wdpi hdpi objnum) heads;*)
+          (*iter (fun (_, _, _, _, wdpi, hdpi, objnum) -> msgf "Lowest resolution exemplar %f %f %i\n" wdpi hdpi objnum) heads;*)
           let needed = keep (fun (_, _, _, _, wdpi, hdpi, objnum) -> fmin wdpi hdpi > dpi_threshold) heads in
-          (*iter (fun (_, _, _, _, wdpi, hdpi, objnum) -> Printf.printf "keep %f %f %i\n" wdpi hdpi objnum) needed;*)
+          (*iter (fun (_, _, _, _, wdpi, hdpi, objnum) -> msgf "keep %f %f %i\n" wdpi hdpi objnum) needed;*)
             map (fun (_, _, _, _, _, _, objnum) -> objnum) needed,
             map (fun (_, _, _, _, wdpi, hdpi, objnum) -> (objnum, fmin wdpi hdpi)) heads
-            (*iter (fun (x, d) -> Printf.printf "obj %i at %f dpi\n" x d) r; r*)
+            (*iter (fun (x, d) -> msgf "obj %i at %f dpi\n" x d) r; r*)
     in
       hashset_of_list objnums, hashtable_of_dictionary dpi
   in
@@ -1582,72 +1846,82 @@ let process
         | Some (Pdf.Name "/Image"), Some (Pdf.Name "/DCTDecode" | Pdf.Array [Pdf.Name "/DCTDecode"]), _, _ ->
             if q < 100. || jpeg_to_jpeg_scale <> 100. || jpeg_to_jpeg_dpi <> 0.  then
               begin
-                if !debug_image_processing then Printf.printf "(%i/%i) Object %i (JPEG)... %!" !ndone nobjects objnum;
+                if !debug_image_processing then msgf "(%i/%i) Object %i (JPEG)... %!" !ndone nobjects objnum;
                 jpeg_to_jpeg_wrapper objnum pdf ~force ~target_dpi_info ~pixel_threshold ~length_threshold ~percentage_threshold ~jpeg_to_jpeg_scale ~jpeg_to_jpeg_dpi ~interpolate ~q ~path_to_convert s dict reference
               end
+            else
+              None
         | Some (Pdf.Name "/Image"), Some (Pdf.Name "/JPXDecode" | Pdf.Array [Pdf.Name "/JPXDecode"]), _, _ ->
             if qlossless2000 < 0. then
               begin
-                if !debug_image_processing then Printf.printf "(%i/%i) Object %i (JPEG2000)... %!" !ndone nobjects objnum;
+                if !debug_image_processing then msgf "(%i/%i) Object %i (JPEG2000)... %!" !ndone nobjects objnum;
                 jpeg2000_to_jpeg2000_wrapper objnum pdf ~force ~target_dpi_info ~pixel_threshold ~length_threshold ~percentage_threshold ~jpeg_to_jpeg_scale ~jpeg_to_jpeg_dpi ~interpolate ~q:~-.qlossless2000 ~path_to_convert s dict reference
               end
+            else
+              None
         | Some (Pdf.Name "/Image"), _, Some (Pdf.Integer 1), _
         | Some (Pdf.Name "/Image"), _, _, Some (Pdf.Boolean true) ->
             let jbig2dec = match path_to_jbig2dec with "" -> None | s -> Some s in
               begin match onebppmethod with
               | "JBIG2" ->
                   begin
-                    if !debug_image_processing then Printf.printf "(%i/%i) Object %i (1bpp)... %!" !ndone nobjects objnum;
+                    if !debug_image_processing then msgf "(%i/%i) Object %i (1bpp)... %!" !ndone nobjects objnum;
                     (* For now, for this and all 1bpp, force is always set to true. This is because
                     restore () can't restore the old compression, and things would end up
                     flated, which is worse than unchanged. In any event, it fits in well with
                     the behaviour of the jbig2lossy pre-processor, which always forces. TODO: In
                     the case of malformed or odd files where the decoding fails restore still isn't
                     good enough. But we don't have an example yet. *)
-                    recompress_1bpp_jbig2_lossless ?jbig2dec ~force:true ~pixel_threshold ~length_threshold ~path_to_jbig2enc pdf s dict reference
+                    recompress_1bpp_jbig2_lossless_job ?jbig2dec ~force:true ~pixel_threshold ~length_threshold ~path_to_jbig2enc pdf s dict reference
                   end
               | "CCITT" ->
                   begin
-                    if !debug_image_processing then Printf.printf "(%i/%i) Object %i (1bpp)... %!" !ndone nobjects objnum;
-                    recompress_1bpp_ccitt_lossless ?jbig2dec ~force:true ~pixel_threshold ~length_threshold pdf s dict reference
+                    if !debug_image_processing then msgf "(%i/%i) Object %i (1bpp)... %!" !ndone nobjects objnum;
+                    recompress_1bpp_ccitt_lossless ?jbig2dec ~force:true ~pixel_threshold ~length_threshold pdf s dict reference;
+                    None
                   end
               | "CCITTG4" ->
                   begin
-                    if !debug_image_processing then Printf.printf "(%i/%i) Object %i (1bpp)... %!" !ndone nobjects objnum;
-                    recompress_1bpp_ccittg4_lossless ?jbig2dec ~force:true ~pixel_threshold ~length_threshold pdf s dict reference
+                    if !debug_image_processing then msgf "(%i/%i) Object %i (1bpp)... %!" !ndone nobjects objnum;
+                    recompress_1bpp_ccittg4_lossless ?jbig2dec ~force:true ~pixel_threshold ~length_threshold pdf s dict reference;
+                    None
                   end
-              | "JBIG2Lossy" -> ()
-              | "None" -> ()
+              | "JBIG2Lossy" -> None
+              | "None" -> None
               | s -> error ("unknown 1bpp method " ^ s)
               end
         | Some (Pdf.Name "/Image"), _, _, _ ->
             (* FIXME Define a proper data type to replace the mess of numbers for classification of lossless transforms. Also above for JPEG. *)
             if qlossless < 101. then
               begin
-                if !debug_image_processing then Printf.printf "(%i/%i) Object %i (lossless)... %!" !ndone nobjects objnum;
+                if !debug_image_processing then msgf "(%i/%i) Object %i (lossless)... %!" !ndone nobjects objnum;
                 lossless_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~qlossless ~path_to_convert s dict reference
               end
             else if qlossless2000 < 101. then
               begin
-                if !debug_image_processing then Printf.printf "(%i/%i) Object %i (lossless)... %!" !ndone nobjects objnum;
-                lossless_to_jpeg2000 objnum pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~qlossless2000 ~path_to_convert s dict reference;
+                if !debug_image_processing then msgf "(%i/%i) Object %i (lossless)... %!" !ndone nobjects objnum;
+                lossless_to_jpeg2000 objnum pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~qlossless2000 ~path_to_convert s dict reference
               end
             else
               begin
                 if factor < 101. then
                   begin
-                    if !debug_image_processing then Printf.printf "(%i/%i) Object %i (lossless)... %!" !ndone nobjects objnum;
+                    if !debug_image_processing then msgf "(%i/%i) Object %i (lossless)... %!" !ndone nobjects objnum;
                     if factor < 0. then
                       lossless_resample_target_dpi objnum pdf ~force ~pixel_threshold ~length_threshold ~factor:~-.factor ~target_dpi_info ~interpolate ~path_to_convert s dict reference
                     else
                       lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~interpolate ~path_to_convert s dict reference
                   end
+                else
+                  None
               end
-        | _ -> () (* not an image *)
+        | _ -> None (* not an image *)
         end
-    | _ -> ndone += 1 (* not a stream *)
+        else
+          None
+    | _ -> ndone += 1; None (* not a stream *)
   in
-    Pdf.objiter process_obj pdf
+    run_steps (fun step -> Pdf.objiter (fun objnum s -> step (fun () -> process_obj objnum s)) pdf)
 
 let redact_lossless pdf ~path_to_convert (minx, miny, maxx, maxy) ~color s dict reference =
   complain_convert path_to_convert;
