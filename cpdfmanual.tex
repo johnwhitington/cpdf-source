@@ -79,6 +79,96 @@ International license.
 \cleardoublepage
 
 \pagestyle{plain}
+\chapter*{Installation}\label{chap:installation}\addcontentsline{toc}{chapter}{Installation}
+
+Cpdf is a command-line program. It has no windows or menus, and nothing useful happens if you double-click it.
+
+Cpdf is a single executable file, \texttt{cpdf} (\texttt{cpdf.exe} on Windows), with no other dependencies. To install it, copy it to a folder where the terminal looks for programs, so that the command \texttt{cpdf} works from any folder. Of course, for experimentation, you can just put it in the current directory with your work files.
+
+If you don't know how to do this, see the instructions for each platform below.
+
+\section*{Downloading}
+
+Binaries are available from:
+
+\begin{center}\url{https://github.com/coherentgraphics/cpdf-binaries}\end{center}
+
+\noindent There is one folder for each platform:
+
+\begin{center}
+\begin{tabular}{ll}
+\texttt{Windows-64bit} & Almost all Windows PCs\\
+\texttt{Windows-32bit} & Older 32-bit Windows\\
+\texttt{MacOS-ARM} & Macs with Apple silicon (M1 and later)\\
+\texttt{MacOS-Intel} & Macs with Intel processors\\
+\texttt{Linux-Intel-64bit} & Most Linux PCs\\
+\texttt{Linux-ARM-64bit} & 64-bit ARM Linux\\
+\texttt{Linux-Intel-32bit} & Older 32-bit Linux PCs\\
+\end{tabular}
+\end{center}
+
+\noindent Cpdf may also be available from your system's package manager (for example \texttt{brew install cpdf}, \texttt{winget install cpdf} or \texttt{apt-get install cpdf}), which installs it for you. The rest of this chapter describes installing the binaries by hand.
+
+\section*{Windows}
+
+First, make a folder for Cpdf, such as \texttt{C:\textbackslash Program Files\textbackslash cpdf} or, without administrator rights, a folder \texttt{bin} in your home folder (\texttt{C:\textbackslash Users\textbackslash <name>\textbackslash bin}). Copy \texttt{cpdf.exe} from the \texttt{Windows-64bit} or \texttt{Windows-32bit} folder into it.
+
+Windows marks downloaded files as coming from the internet, and may then show a ``Windows protected your PC'' or ``Open File -- Security Warning'' dialog when Cpdf is run. To prevent this, right-click \texttt{cpdf.exe}, choose \textsf{Properties}, tick \textsf{Unblock} at the bottom of the \textsf{General} tab, and click \textsf{OK}. (If the dialog appears anyway, click \textsf{More info} and then \textsf{Run anyway}.) The PowerShell command \texttt{Unblock-File} does the same job.
+
+Next, add the folder to your \texttt{PATH}, so that Windows can find Cpdf:
+
+\begin{enumerate}
+\item Click \textsf{Start}, type \texttt{environment variables}, and choose \textsf{Edit environment variables for your account}.
+\item Select \textsf{Path} under \textsf{User variables} and click \textsf{Edit}.
+\item Click \textsf{New}, type the folder name (for example \texttt{C:\textbackslash Program Files\textbackslash cpdf}), and click \textsf{OK} in each window.
+\end{enumerate}
+
+\noindent Open a new Command Prompt or PowerShell window (click \textsf{Start} and type \texttt{cmd}), since windows already open do not see the change, and type:
+
+\begin{framed}
+\noindent\small\verb!cpdf -version!
+\end{framed}
+
+\section*{macOS}
+
+Open the Terminal application (in \textsf{Applications} $\rightarrow$ \textsf{Utilities}). Type \texttt{cd} followed by a space, drag the \texttt{MacOS-ARM} or \texttt{MacOS-Intel} folder onto the Terminal window, and press Return. Then copy the file to \texttt{/usr/local/bin}, typing your password when asked:
+
+\begin{framed}
+\noindent\small\verb!sudo mkdir -p /usr/local/bin!\\
+\noindent\small\verb!sudo cp cpdf /usr/local/bin/!
+\end{framed}
+
+\noindent Now type \texttt{cpdf -version}. The executable is signed, but not notarized by Apple, so the first time you run a downloaded copy macOS may refuse with a message such as ``Apple could not verify `cpdf' is free of malware'' or ``cpdf cannot be opened because the developer cannot be verified''. Click \textsf{Done} or \textsf{Cancel} (not \textsf{Move to Trash}), then:
+
+\begin{enumerate}
+\item Open \textsf{System Settings} (\textsf{System Preferences} on older versions) and go to \textsf{Privacy \& Security}.
+\item Scroll down to the \textsf{Security} section, where there is a note that \texttt{cpdf} was blocked. Click \textsf{Open Anyway} (on older versions, \textsf{Allow Anyway}).
+\item Run \texttt{cpdf -version} again. If asked, click \textsf{Open Anyway} or \textsf{Open} and give your password.
+\end{enumerate}
+
+\noindent Alternatively, remove the quarantine mark which macOS attaches to downloaded files, and the warning will not appear at all:
+
+\begin{framed}
+\noindent\small\verb!sudo xattr -d com.apple.quarantine /usr/local/bin/cpdf!
+\end{framed}
+
+\section*{Linux}
+
+Open a terminal in the folder for your platform, and copy the file to \texttt{/usr/local/bin}:
+
+\begin{framed}
+\noindent\small\verb!chmod +x cpdf!\\
+\noindent\small\verb!sudo cp cpdf /usr/local/bin/!
+\end{framed}
+
+\noindent If you do not have administrator rights, copy it to \texttt{\textasciitilde/.local/bin} instead (creating that folder if need be), and make sure that folder is on your \texttt{PATH}. Check the installation by typing:
+
+\begin{framed}
+\noindent\small\verb!cpdf -version!
+\end{framed}
+
+\cleardoublepage
+
 \chapter*{Quickstart Examples}
 
 These examples demonstrate just a few of the facilities provided by the Coherent PDF Command Line Tools. See each chapter for more commands and full details.

@@ -14,6 +14,7 @@ theme:
   highlightjs: false
 nav:
   - index.md
+  - installation.md
   - basic-usage.md
   - merging-and-splitting.md
   - pages.md

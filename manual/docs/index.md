@@ -11,6 +11,9 @@ PDF files created by other means. There is a single command-line program
 `cpdf` (`cpdf.exe` under Microsoft Windows). The rest of this manual
 describes the options that may be given to this program.
 
+Cpdf is a command-line program, which must be installed before use: it
+cannot be run by double-clicking. See [Installation](installation.md).
+
 ## Quickstart Examples
 
 These examples demonstrate just a few of the facilities provided by the
