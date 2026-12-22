@@ -422,6 +422,16 @@ let rec ops_of_drawop struct_tree dryrun pdf endpage filename bates batespad num
           @ [Pdfops.Op_Do pdfname]
           @ (if struct_tree && !do_auto_tag then [Pdfops.Op_EMC] else [])
   | ImageXObject (s, obj) ->
+      let obj =
+        match obj with
+        | Pdf.Stream {contents = (Pdf.Dictionary d, stream)} ->
+            begin match lookup "/SMask" d with
+            | Some (Pdf.Stream _ as mask) ->
+                Pdf.Stream {contents = (Pdf.add_dict_entry (Pdf.Dictionary d) "/SMask" (Pdf.Indirect (Pdf.addobj pdf mask)), stream)}
+            | _ -> obj
+            end
+        | _ -> obj
+      in
       Hashtbl.replace (res ()).images s (fresh_name "/I", Pdf.addobj pdf obj); 
       []
   | NewPage -> Pdfe.log ("NewPage remaining in graphic stream"); assert false

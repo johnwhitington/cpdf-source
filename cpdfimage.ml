@@ -945,59 +945,141 @@ let images ~inline pdf range =
                        ("MaskObjNum", match maskobjnum with 0 -> `Null | n -> `Int n)])
              images)
 
-let obj_of_jpeg_data ~path_to_im data =
-  let w, h = 
-    try Cpdfjpeg.jpeg_dimensions data with _ ->
-      let temp = Filename.temp_file "cpdf" ".jpeg" in
-        contents_to_file ~filename:temp (string_of_bytes data);
-        let w, h = 
-          Cpdfjpeg.backup_jpeg_dimensions ~path_to_im temp
-        in
-          begin try Sys.remove temp with _ -> () end;
-          (w, h)
+let obj_of_jpeg_data data =
+  let w, h, components = Cpdfjpeg.jpeg_info data in
+  let colourspace, decode =
+    match components with
+    | 1 -> "/DeviceGray", []
+    | 3 -> "/DeviceRGB", []
+    | 4 ->
+        (* PDF viewers don't undo Adobe's inversion of CMYK, so we must ask. *)
+        "/DeviceCMYK",
+        if Cpdfjpeg.jpeg_has_adobe_marker data then
+          ["/Decode", Pdf.Array (map (fun x -> Pdf.Integer x) [1; 0; 1; 0; 1; 0; 1; 0])]
+        else
+          []
+    | n -> error (Printf.sprintf "JPEG with %i colour components not supported" n)
   in
   let d = 
     ["/Length", Pdf.Integer (Pdfio.bytes_size data);
      "/Filter", Pdf.Name "/DCTDecode";
      "/BitsPerComponent", Pdf.Integer 8;
-     "/ColorSpace", Pdf.Name "/DeviceRGB";
+     "/ColorSpace", Pdf.Name colourspace;
      "/Subtype", Pdf.Name "/Image";
      "/Width", Pdf.Integer w;
      "/Height", Pdf.Integer h]
+    @ decode
   in
     Pdf.Stream {contents = (Pdf.Dictionary d, Pdf.Got data)}, []
 
-(* Given all the IDAT data, decompress and depredicte, split the alpha channel
-   off, and recombine all the data into two new compressed data streams. *)
+(* Given all the IDAT data, decompress and depredict, split the alpha channel
+   off, and compress the colour and alpha data as two new streams. Samples are
+   8 or 16 bit. *)
 let split_mask png =
-  if png.Cpdfpng.bitdepth > 8 then error "Cannot use alpha PNGs with >8bpp" else
-  let data = Pdfcodec.decode_flate png.Cpdfpng.idat in
-  let channels = match png.colortype with 4 -> 1 | 6 -> 3 | _ -> error "obj_of_png_data/split_mask: bad colortype" in
-  let data = Pdfcodec.decode_predictor 15 (channels + 1) png.bitdepth png.width data in
-  let i = Pdfio.input_of_bytes data in
-  let predictor = false in
-  let (colourso, coloursr), (masko, maskr) =
-    Pdfio.input_output_of_bytes (png.width * png.height * channels),
-    Pdfio.input_output_of_bytes (png.width * png.height)
-  in
-    try
-      while true do
-        do_many (fun _ -> colourso.output_byte (int_of_char (unopt (i.input_char ())))) channels;
-        masko.output_byte (int_of_char (unopt (i.input_char ())))
+  let {Cpdfpng.width; height; bitdepth; colortype; idat} = png in
+  let channels = match colortype with 4 -> 1 | 6 -> 3 | _ -> error "obj_of_png_data/split_mask: bad colortype" in
+  if bitdepth <> 8 && bitdepth <> 16 then error "PNG has a bad bit depth" else
+  let data = Pdfcodec.decode_predictor 15 (channels + 1) bitdepth width (Pdfcodec.decode_flate idat) in
+  let alpha_bytes = bitdepth / 8 in
+  let colour_bytes = channels * alpha_bytes in
+  let pixel_bytes = colour_bytes + alpha_bytes in
+  let pixels = min (width * height) (bytes_size data / pixel_bytes) in
+  let colour = mkbytes (pixels * colour_bytes) in
+  let alpha = mkbytes (pixels * alpha_bytes) in
+    for p = 0 to pixels - 1 do
+      for b = 0 to colour_bytes - 1 do
+        bset colour (p * colour_bytes + b) (bget data (p * pixel_bytes + b))
       done;
-      (Pdfio.mkbytes 0, Some (Pdfio.mkbytes 0), predictor)
-    with
-      _ -> 
-        (Pdfcodec.encode_flate (Pdfio.extract_bytes_from_input_output colourso coloursr),
-         Some (Pdfcodec.encode_flate (Pdfio.extract_bytes_from_input_output masko maskr)),
-         predictor)
+      for b = 0 to alpha_bytes - 1 do
+        bset alpha (p * alpha_bytes + b) (bget data (p * pixel_bytes + colour_bytes + b))
+      done
+    done;
+    (Pdfcodec.encode_flate colour, Some (Pdfcodec.encode_flate alpha), false)
 
-let obj_of_png_data pdf data =
-  let png = Cpdfpng.read_png (Pdfio.input_of_bytes data) in
+(* The colour space for a palette PNG, and the number of palette entries. *)
+let palette_colourspace png =
+  match png.Cpdfpng.palette with
+  | Some p when bytes_size p > 0 && bytes_size p mod 3 = 0 && mem png.bitdepth [1; 2; 4; 8] ->
+      let entries = min (bytes_size p / 3) (1 lsl png.bitdepth) in
+        Pdf.Array
+          [Pdf.Name "/Indexed"; Pdf.Name "/DeviceRGB"; Pdf.Integer (entries - 1);
+           Pdf.String (String.sub (string_of_bytes p) 0 (entries * 3))]
+  | _ -> error "PNG has a missing or bad palette"
+
+(* If a palette PNG has any entries which are not opaque, look up each pixel
+   to build 8 bit mask data. The image data itself is not altered. *)
+let palette_mask png =
+  match png.Cpdfpng.transparency with
+  | None -> None
+  | Some alphas ->
+      let alpha = Array.init 256 (fun i -> if i < bytes_size alphas then bget alphas i else 255) in
+      if Array.for_all (( = ) 255) alpha then None else
+      let {Cpdfpng.width; height; bitdepth; idat} = png in
+      let data = Pdfcodec.decode_predictor 15 1 bitdepth width (Pdfcodec.decode_flate idat) in
+      let stride = (width * bitdepth + 7) / 8 in
+      if bytes_size data < stride * height then error "PNG has too little image data" else
+      let mask = mkbytes (width * height) in
+        for y = 0 to height - 1 do
+          for x = 0 to width - 1 do
+            let bit = x * bitdepth in
+            let byte = bget data (y * stride + bit / 8) in
+            let index = (byte lsr (8 - bitdepth - bit mod 8)) land ((1 lsl bitdepth) - 1) in
+              bset mask (y * width + x) alpha.(index)
+          done
+        done;
+        Some (Pdfcodec.encode_flate mask)
+
+(* A PNG without an alpha channel or palette may have a single transparent
+   colour, given as a 16 bit number for each component. *)
+let transparent_colour png =
+  match png.Cpdfpng.transparency, png.colortype with
+  | Some t, 0 when bytes_size t = 2 -> Some t
+  | Some t, 2 when bytes_size t = 6 -> Some t
+  | _ -> None
+
+(* This is a colour key mask in PDF... *)
+let colour_key_mask png =
+  match transparent_colour png with
+  | Some t when png.Cpdfpng.bitdepth < 16 ->
+      let value n = (bget t (n * 2) * 256 + bget t (n * 2 + 1)) land ((1 lsl png.bitdepth) - 1) in
+        ["/Mask", Pdf.Array (flatten (map (fun n -> let v = Pdf.Integer (value n) in [v; v]) (indx0 (many () (bytes_size t / 2)))))]
+  | _ -> []
+
+(* ...but Ghostscript and Poppler ignore those for 16 bit images, so then we
+   build 8 bit mask data instead. *)
+let transparent_colour_mask png =
+  match transparent_colour png with
+  | Some t when png.Cpdfpng.bitdepth = 16 ->
+      let {Cpdfpng.width; height; idat} = png in
+      let n = bytes_size t in
+      let data = Pdfcodec.decode_predictor 15 (n / 2) 16 width (Pdfcodec.decode_flate idat) in
+      if bytes_size data < width * height * n then error "PNG has too little image data" else
+      let mask = mkbytes (width * height) in
+        for p = 0 to width * height - 1 do
+          let rec matches b = b = n || bget data (p * n + b) = bget t b && matches (b + 1) in
+            bset mask p (if matches 0 then 0 else 255)
+        done;
+        Some (Pdfcodec.encode_flate mask)
+  | _ -> None
+
+(* Set importing when reading a user's PNG. When it is not set, palette PNGs,
+   interlaced PNGs, and 16 bit PNGs with alpha are rejected, and any transparent
+   colour is ignored. Image processing and redaction depend on
+   this when reading back the output of external programs, because they retain
+   the original colour space and bit depth. *)
+let obj_of_png_data ~importing pdf data =
+  let png = Cpdfpng.read_png ~importing (Pdfio.input_of_bytes data) in
+  if not importing && png.bitdepth > 8 && mem png.colortype [4; 6] then error "Cannot use alpha PNGs with >8bpp" else
   let imagedata, mask, predictor =
     match png.colortype with
     | 4 | 6 -> split_mask png
     | _ -> png.idat, None, true
+  in
+  let mask, mask_bitdepth =
+    match png.colortype with
+    | 3 -> palette_mask png, 8
+    | 0 | 2 when importing -> transparent_colour_mask png, 8
+    | _ -> mask, png.bitdepth
   in
   let smask =
     match mask with
@@ -1006,30 +1088,22 @@ let obj_of_png_data pdf data =
         let smask =
           Pdf.Stream
            {contents = (Pdf.Dictionary
-             (["/Length", Pdf.Integer (Pdfio.bytes_size data);
+             ["/Length", Pdf.Integer (Pdfio.bytes_size data);
               "/Subtype", Pdf.Name "/Image";
-              "/BitsPerComponent", Pdf.Integer png.bitdepth;
+              "/BitsPerComponent", Pdf.Integer mask_bitdepth;
               "/ColorSpace", Pdf.Name "/DeviceGray";
               "/Width", Pdf.Integer png.width;
               "/Height", Pdf.Integer png.height;
-              "/Filter", Pdf.Name "/FlateDecode"]
-              @
-               (if predictor then
-                  ["/DecodeParms", Pdf.Dictionary
-                    ["/BitsPerComponent", Pdf.Integer png.bitdepth;
-                     "/Colors", Pdf.Integer 1;
-                     "/Columns", Pdf.Integer png.width;
-                     "/Predictor", Pdf.Integer 15]]
-                else [])),
+              "/Filter", Pdf.Name "/FlateDecode"],
              Pdf.Got data)}
         in
           ["/SMask", Pdf.Indirect (Pdf.addobj pdf smask)]
   in
   let d =
-    ["/Length", Pdf.Integer (Pdfio.bytes_size png.idat);
+    ["/Length", Pdf.Integer (Pdfio.bytes_size imagedata);
      "/Subtype", Pdf.Name "/Image";
      "/BitsPerComponent", Pdf.Integer png.bitdepth;
-     "/ColorSpace", Pdf.Name (match png.colortype with 0 | 4 -> "/DeviceGray" | 2 | 6 -> "/DeviceRGB" | _ -> error "obj_of_png_data unknown colortype");
+     "/ColorSpace", (match png.colortype with 0 | 4 -> Pdf.Name "/DeviceGray" | 2 | 6 -> Pdf.Name "/DeviceRGB" | 3 -> palette_colourspace png | _ -> error "obj_of_png_data unknown colortype");
      "/Width", Pdf.Integer png.width;
      "/Height", Pdf.Integer png.height;
      "/Filter", Pdf.Name "/FlateDecode"]
@@ -1037,12 +1111,13 @@ let obj_of_png_data pdf data =
      (if predictor then
        ["/DecodeParms", Pdf.Dictionary
           ["/BitsPerComponent", Pdf.Integer png.bitdepth;
-           "/Colors", Pdf.Integer (match png.colortype with 0 | 4 -> 1 | 2 | 6 -> 3 | _ -> error "obj_of_png_data unknown colortype ");
+           "/Colors", Pdf.Integer (match png.colortype with 0 | 3 | 4 -> 1 | 2 | 6 -> 3 | _ -> error "obj_of_png_data unknown colortype ");
            "/Columns", Pdf.Integer png.width;
            "/Predictor", Pdf.Integer 15]]
       else
         [])
      @ smask
+     @ (if importing then colour_key_mask png else [])
   in
     Pdf.Stream {contents = (Pdf.Dictionary d, Pdf.Got imagedata)}, []
 
@@ -1057,9 +1132,60 @@ let obj_of_jpeg2000_data data =
   in
     Pdf.Stream {contents = (Pdf.Dictionary d, Pdf.Got data)}, [] 
 
+(* Return the width and height of a JBIG2 image in the embedded organisation
+   used in PDF, that is to say a list of segments with no file header. We walk
+   the segments to find the page information segment, which need not be first.
+   If the height there is unknown, we use the last of the end of stripe
+   segments. *)
 let jbig2_dimensions data =
-  (bget data 11 * 256 * 256 * 256 + bget data 12 * 256 * 256 + bget data 13 * 256 + bget data 14,
-   bget data 15 * 256 * 256 * 256 + bget data 16 * 256 * 256 + bget data 17 * 256 + bget data 18)
+  let size = bytes_size data in
+  let get i = if i >= size then error "JBIG2 dimensions not found: data ends early" else bget data i in
+  let get16 i = get i * 256 + get (i + 1) in
+  let get32 i = get16 i * 65536 + get16 (i + 2) in
+  let unknown = 0xFFFFFFFF in
+  (* Read a segment header, giving type, data position, and position of next segment. *)
+  let read_segment i =
+    let number = get32 i in
+    let flags = get (i + 4) in
+    let typ = flags land 0x3F in
+    let referred, i =
+      match get (i + 5) lsr 5 with
+      | 7 -> let n = get32 (i + 5) land 0x1FFFFFFF in n, i + 9 + (n + 8) / 8
+      | n -> n, i + 6
+    in
+    let i = i + referred * (if number <= 256 then 1 else if number <= 65536 then 2 else 4) in
+    let i = i + (if flags land 0x40 > 0 then 4 else 1) in
+    let length = get32 i in
+    let start = i + 4 in
+      if length <> unknown then (typ, start, start + length) else
+        (* Only allowed for an immediate generic region. The data ends with a
+           two byte sequence, depending on the coding, and a four byte row count. *)
+        if typ <> 38 then error "JBIG2 dimensions not found: bad segment length" else
+        let a, b = if get (start + 17) land 1 > 0 then 0x00, 0x00 else 0xFF, 0xAC in
+        let rec find_end i = if get i = a && get (i + 1) = b then i + 6 else find_end (i + 1) in
+          (typ, start, find_end (start + 18))
+  in
+  let rec height_from_stripes h i =
+    if i + 11 > size then h else
+      match read_segment i with
+      | 49, _, _ -> h (* End of page *)
+      | 50, start, next -> height_from_stripes (get32 start + 1) next
+      | _, _, next -> height_from_stripes h next
+  in
+  let rec find_page i =
+    if i + 11 > size then error "JBIG2 dimensions not found: no page information segment" else
+      match read_segment i with
+      | 48, start, next ->
+          let h = get32 (start + 4) in
+            (get32 start, if h = unknown then height_from_stripes 0 next else h)
+      | _, _, next -> find_page next
+  in
+    if size >= 8 && get32 0 = 0x974A4232 && get32 4 = 0x0D0A1A0A then
+      error "JBIG2 file has a file header, so cannot be used in a PDF. With jbig2enc, use -p."
+    else
+      match find_page 0 with
+      | (w, h) when w <= 0 || h <= 0 -> error "JBIG2 has zero or unknown width or height"
+      | dimensions -> dimensions
 
 let obj_of_jbig2_data ?global data =
   let d, extra =
@@ -1206,7 +1332,7 @@ let jpeg_to_jpeg pdf ~force ~pixel_threshold ~length_threshold ~percentage_thres
           if newsize < size && perc_ok || force then
             begin
               let data = Pdfio.bytes_of_input_channel result in
-              let w, h = try Cpdfjpeg.jpeg_dimensions data with e -> try close_in result; Cpdfjpeg.backup_jpeg_dimensions ~path_to_im:path_to_convert out2 with e -> (-1, -1) in
+              let w, h = try Cpdfjpeg.jpeg_dimensions data with e -> (-1, -1) in
               if (w, h) = (-1, -1) then
                 msgf "Could not determine JPEG dimensions. Skipping.\n%!"
               else
@@ -1446,7 +1572,7 @@ let lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~int
             reference := (dict, Pdf.Got (Pdfio.bytes_of_input_channel result))
           | _ -> 
             reference :=
-              (match fst (obj_of_png_data pdf (Pdfio.bytes_of_input_channel result)) with
+              (match fst (obj_of_png_data ~importing:false pdf (Pdfio.bytes_of_input_channel result)) with
               | Pdf.Stream {contents = Pdf.Dictionary d, data} as s ->
                   let out_components = test_components pdf s in
                   let out_bpc = test_bpc pdf s in
@@ -1966,7 +2092,7 @@ let redact_lossless pdf ~path_to_convert (minx, miny, maxx, maxy) ~color s dict 
             reference := (dict, Pdf.Got (Pdfio.bytes_of_input_channel result));
             true
         | _ -> 
-          (match fst (obj_of_png_data pdf (Pdfio.bytes_of_input_channel result)) with
+          (match fst (obj_of_png_data ~importing:false pdf (Pdfio.bytes_of_input_channel result)) with
           | Pdf.Stream {contents = Pdf.Dictionary d, data} as s ->
               let out_components = test_components pdf s in
               let out_bpc = test_bpc pdf s in
@@ -2120,7 +2246,7 @@ let redact_1bpp ?jbig2dec ~path_to_jbig2enc ~path_to_convert (minx, miny, maxx, 
           done;
           Pdfcodec.encode_flate (Pdfio.extract_bytes_from_input_output io br)
       in
-      let png = {Cpdfpng.width; height; bitdepth = 1; colortype = 0; idat} in 
+      let png = {Cpdfpng.width; height; bitdepth = 1; colortype = 0; palette = None; transparency = None; idat} in 
       let out = Filename.temp_file "cpdf" "convertin.png" in
       let out2 = Filename.temp_file "cpdf" "convertout.png" in
       let fh = open_out_bin out in
@@ -2145,7 +2271,7 @@ let redact_1bpp ?jbig2dec ~path_to_jbig2enc ~path_to_convert (minx, miny, maxx, 
         else
           let inpng, err =
             try
-              Pdfcodec.decode_flate ((Cpdfpng.read_png (Pdfio.input_of_channel (open_in_bin out2))).idat), false
+              Pdfcodec.decode_flate ((Cpdfpng.read_png ~importing:false (Pdfio.input_of_channel (open_in_bin out2))).idat), false
             with
               _ ->
                 remove out;

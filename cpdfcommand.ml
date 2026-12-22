@@ -1228,9 +1228,9 @@ let set_input_image f s =
 
 let jbig2_global = ref None
 
-let set_input_png s = set_input_image (fun pdf -> Cpdfimage.obj_of_png_data pdf) s
+let set_input_png s = set_input_image (fun pdf -> Cpdfimage.obj_of_png_data ~importing:true pdf) s
 
-let set_input_jpeg s = set_input_image (fun _ -> Cpdfimage.obj_of_jpeg_data ~path_to_im:args.path_to_im) s
+let set_input_jpeg s = set_input_image (fun _ -> Cpdfimage.obj_of_jpeg_data) s
 
 let set_input_jpeg2000 s = set_input_image (fun _ -> Cpdfimage.obj_of_jpeg2000_data) s
 
@@ -1345,8 +1345,6 @@ let annotation_subtypes_of_string s =
   | Pdf.Array l -> option_map (function Pdf.Name n -> Some (Cpdfannot.subtype_of_string n) | _ -> None) l
   | _ -> []
   | exception _ -> []
-
-let rfindpdf = ref (fun () -> Pdf.empty ())
 
 let specs =
   [("-version",
@@ -2835,9 +2833,9 @@ let specs =
    ("-xobj", Arg.String Cpdfdrawcontrol.startxobj, " Begin saving a sequence of graphics operators");
    ("-end-xobj", Arg.Unit Cpdfdrawcontrol.endxobj, " End saving a sequence of graphics operators");
    ("-use", Arg.String Cpdfdrawcontrol.usexobj, " Use a saved sequence of graphics operators");
-   ("-draw-jpeg", Arg.String (Cpdfdrawcontrol.addjpeg ~path_to_im:args.path_to_im), " Load a JPEG from file and name it");
+   ("-draw-jpeg", Arg.String (fun s -> Cpdfdrawcontrol.addjpeg s), " Load a JPEG from file and name it");
    ("-draw-jpeg2000", Arg.String Cpdfdrawcontrol.addjpeg2000, " Load a JPEG2000 from file and name it");
-   ("-draw-png", Arg.String (fun s -> Cpdfdrawcontrol.addpng (!rfindpdf ()) s), " Load a PNG from file and name it");
+   ("-draw-png", Arg.String (fun s -> Cpdfdrawcontrol.addpng s), " Load a PNG from file and name it");
    ("-image", Arg.String (fun s -> Cpdfdrawcontrol.addimage s), " Draw an image which has already been loaded");
    ("-fill-opacity", Arg.Float Cpdfdrawcontrol.addopacity, " Set opacity");
    ("-stroke-opacity", Arg.Float Cpdfdrawcontrol.addsopacity, " Set stroke opacity");
@@ -3204,17 +3202,6 @@ let rec get_single_pdf ?(revisions=false) ?(decrypt=true) ?(fail=false) ?(reread
       if revisions then raise (Pdfread.Revisions 1) else pdf
   | _ ->
       raise (Arg.Bad "cpdf: No input specified.\n")
-
-(* Sometimes we need the PDF to have been loaded e.g for -draw-png. *)
-let findpdf () =
-  match args.inputs with
-  | [(i, a, b, c, d, e)] ->
-      let pdf = get_single_pdf (Some Draw) false in
-        args.inputs <- [(AlreadyInMemory (pdf, ""), a, b, c, d, e)];
-        pdf
-  | _ -> error "findpdf, must be single input."
-
-let _ = rfindpdf := findpdf
 
 let filenames = null_hash ()
 
@@ -5357,7 +5344,7 @@ let rec go () =
   | Rasterize ->
       let pdf = get_single_pdf args.op false in
       let range = parse_pagespec pdf (get_pagespec ()) in
-        write_pdf false (Cpdfrasterize.rasterize tempfiles args.path_to_ghostscript args.gs_quiet args.path_to_im args.rast_remake ?subformat:args.subformat ?title:args.title args.rast_antialias args.rast_downsample args.rast_device args.rast_res args.rast_annots args.rast_jpeg_quality pdf range)
+        write_pdf false (Cpdfrasterize.rasterize tempfiles args.path_to_ghostscript args.gs_quiet args.rast_remake ?subformat:args.subformat ?title:args.title args.rast_antialias args.rast_downsample args.rast_device args.rast_res args.rast_annots args.rast_jpeg_quality pdf range)
   | OutputImage ->
       let spec = match args.out with File spec -> spec | _ -> error "Output must be to a file" in
       let pdf = get_single_pdf args.op false in

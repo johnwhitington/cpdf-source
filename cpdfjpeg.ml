@@ -1,58 +1,67 @@
 open Pdfutil
 open Pdfio
+open Cpdferror
 
-(* Return the width and height of a JPEG image, per Michael Petrov's C version.
-   Altered to accept Exif too. *)
-exception Answer of int * int
+let get bs i = if i >= bytes_size bs then error "Bad JPEG: data ends early" else bget bs i
+
+let get16 bs i = get bs i * 256 + get bs (i + 1)
+
+(* The next marker at or after i, and the position following it. This skips
+   fill bytes, any stray data between segments, and entropy-coded data. *)
+let rec next_marker bs i =
+  if get bs i <> 0xFF then next_marker bs (i + 1) else
+    match get bs (i + 1) with
+    | 0xFF -> next_marker bs (i + 1)
+    | 0x00 -> next_marker bs (i + 2)
+    | m -> (m, i + 2)
+
+(* TEM, RSTn and SOI have no length or data. *)
+let standalone m = m = 0x01 || m >= 0xD0 && m <= 0xD8
+
+let skip_segment bs m i =
+  if standalone m then i else
+    let length = get16 bs i in
+      if length < 2 then error "Bad JPEG: bad segment length" else i + length
+
+(* Return the width, height, and number of components of a JPEG image. We walk
+   the marker segments until we reach the frame header, whichever of the coding
+   processes (baseline, progressive etc.) it is for. No particular application
+   segment (JFIF, Exif, Adobe...) need be present. A frame header inside an
+   embedded thumbnail is never seen, because it is within the data of a
+   segment. *)
+let jpeg_info bs =
+  (* If the height in the frame header is zero, it is given by a DNL segment
+     following the first scan. *)
+  let rec find_dnl i =
+    match next_marker bs i with
+    | 0xDC, i -> get16 bs (i + 2)
+    | 0xD9, _ -> error "Bad JPEG: no height"
+    | m, i -> find_dnl (skip_segment bs m i)
+  in
+  let rec find_frame i =
+    match next_marker bs i with
+    (* SOF0-SOF15, less DHT, JPG, and DAC. Also DHP, for hierarchical JPEGs. *)
+    | (0xC0 | 0xC1 | 0xC2 | 0xC3 | 0xC5 | 0xC6 | 0xC7 | 0xC9 | 0xCA | 0xCB | 0xCD | 0xCE | 0xCF | 0xDE) as m, i ->
+        let h = get16 bs (i + 3) in
+        let w = get16 bs (i + 5) in
+          (w, (if h = 0 then find_dnl (skip_segment bs m i) else h), get bs (i + 7))
+    | (0xD9 | 0xDA), _ -> error "Bad JPEG: no frame header"
+    | m, i -> find_frame (skip_segment bs m i)
+  in
+    if bytes_size bs < 2 || get16 bs 0 <> 0xFFD8 then error "Not a JPEG file" else
+      match find_frame 2 with
+      | (0, _, _) | (_, 0, _) -> error "Bad JPEG: zero width or height"
+      | info -> info
 
 let jpeg_dimensions bs =
-  try
-    let get = bget bs in
-    let i = ref 0 in
-    if get !i = 0xFF && get (!i + 1) = 0xD8 && get (!i + 2) = 0xFF && (get (!i + 3) = 0xE0 || get (!i + 3) = 0xE1) then
-      begin
-        i += 4;
-        if
-             get (!i + 2) = int_of_char 'J' && get (!i + 3) = int_of_char 'F'
-          && get (!i + 4) = int_of_char 'I' && get (!i + 5) = int_of_char 'F'
-          && get (!i + 6) = 0
-        ||
-             get (!i + 2) = int_of_char 'E' && get (!i + 3) = int_of_char 'x'
-          && get (!i + 4) = int_of_char 'i' && get (!i + 5) = int_of_char 'f'
-          && get (!i + 6) = 0
-        then
-          let block_length = ref (get !i * 256 + get (!i + 1)) in
-            while !i < bytes_size bs do
-              i := !i + !block_length;
-              if !i > bytes_size bs then raise (Pdf.PDFError "jpeg_dimensions: too short") else
-              if get !i <> 0xFF then raise (Pdf.PDFError "jpeg_dimensions: not a valid block") else
-              if get (!i + 1) = 0xC0 then
-                raise (Answer (get (!i + 7) * 256 + get (!i + 8), (get (!i + 5) * 256 + get (!i + 6))))
-              else
-                begin
-                  i += 2;
-                  block_length := get !i * 256 + get (!i + 1)
-                end
-            done
-        else
-          raise (Pdf.PDFError "jpeg_dimensions: Not a valid JFIF string")
-      end
-    else
-      raise (Pdf.PDFError "jpeg_dimensions: Not a valid SOI header");
-    assert false
- with
-   Answer (w, h) -> (w, h)
+  let w, h, _ = jpeg_info bs in (w, h)
 
-let backup_jpeg_dimensions ~path_to_im filename =
-  Cpdfutil.check_injectible filename;
-  let tmp = Filename.temp_file "cpdf" "info" in
-  let command = Filename.quote_command path_to_im ["-format"; "%[width] %[height]"; filename; "info:"] ^ " >" ^ tmp in
-  let out = Sys.command command in
-  if out > 0 then (Pdfe.log "unable to find JPEG dimensions"; (0, 0)) else
-  let w, h =
-    let w, rest = cleavewhile (neq ' ') (explode (contents_of_file tmp)) in
-    let h = tl rest in
-      int_of_string (implode w), int_of_string (implode h)
+(* Is there an Adobe APP14 segment before the first scan? *)
+let jpeg_has_adobe_marker bs =
+  let rec find i =
+    match next_marker bs i with
+    | (0xD9 | 0xDA), _ -> false
+    | 0xEE, i when get16 bs i >= 7 && map (fun n -> char_of_int (get bs (i + n))) [2; 3; 4; 5; 6] = explode "Adobe" -> true
+    | m, i -> find (skip_segment bs m i)
   in
-    begin try Sys.remove tmp with _ -> () end;
-    (w, h)
+    find 2

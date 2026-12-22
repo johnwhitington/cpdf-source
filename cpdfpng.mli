@@ -6,10 +6,13 @@ type t =
    height : int;
    bitdepth : int;
    colortype : int;
+   palette : Pdfio.bytes option; (** PLTE chunk *)
+   transparency : Pdfio.bytes option; (** tRNS chunk *)
    idat : Pdfio.bytes}
 
-(** Read a non-interlaced, non-alpha, non-palette PNG for inclusion in a PDF file. *)
-val read_png : Pdfio.input -> t
+(** Read a PNG for inclusion in a PDF file. The image data returned is never
+interlaced. Palette and interlaced PNGs are rejected unless [importing] is set. *)
+val read_png : importing:bool -> Pdfio.input -> t
 
 (** Write a PNG. *)
 val write_png : t -> Pdfio.output -> unit

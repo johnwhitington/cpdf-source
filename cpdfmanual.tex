@@ -4453,14 +4453,14 @@ The font may be specified as described in Section \ref{fonts}. The default font 
 
 Simple facilities for making PDFs from PNG and JPEG images are included in Cpdf. The resulting file can be written out, or used for further operations.
 
-For PNG files, the file must have no interlacing, and must not be palletised:
+Any PNG file may be used:
 
 \begin{framed}
  \noindent\small\verb?cpdf -png image.png -o out.pdf?\\
  \noindent\small\verb?cpdf image.png AND -add-text "My Image" -o out.pdf?
 \end{framed}
 
-\noindent Notice that the \texttt{-png} can be omitted if your file has a standard file extension. Almost any JPEG file may be used with \texttt{-jpeg} or again, with a \texttt{-jpg} or \texttt{-jpeg} extension:
+\noindent Notice that the \texttt{-png} can be omitted if your file has a standard file extension. Almost any JPEG file, whether greyscale, RGB or CMYK, may be used with \texttt{-jpeg} or again, with a \texttt{-jpg} or \texttt{-jpeg} extension:
 
 \begin{framed}
  \noindent\small\verb?cpdf -jpeg image.jpg -o out.pdf?
@@ -4893,7 +4893,7 @@ In our examples, we have sometimes had to write the same operations multiple tim
    \noindent\verb!-image <name>! Draw an image which has already been loaded
   \end{framed}}
 
-We can include a 24bit non-transparent and non-interlaced PNG, or any JPEG or JPEG2000 by using \texttt{-draw-jpeg[2000]} or \texttt{-draw-png} to load it and assign it a name. We can then use \texttt{-image} to use it at any point:
+We can include a PNG, JPEG or JPEG2000 (of the kinds listed in Chapter \ref{chap:17}) by using \texttt{-draw-jpeg[2000]} or \texttt{-draw-png} to load it and assign it a name. We can then use \texttt{-image} to use it at any point:
 
 \begin{framed}
  \noindent\small\verb?cpdf -create-pdf AND -draw -draw-png A=sheet.png?\\

@@ -82,16 +82,15 @@ Simple facilities for making PDFs from PNG and JPEG images are included
 in Cpdf. The resulting file can be written out, or used for further
 operations.
 
-For PNG files, the file must have no interlacing, and must not be
-palletised:
+Any PNG file may be used:
 
 `cpdf -png image.png -o out.pdf`
 
 `cpdf image.png AND -add-text "My Image" -o out.pdf`
 
 Notice that the `-png` can be omitted if your file has a standard file
-extension. Almost any JPEG file may be used with `-jpeg` or again, with
-a `-jpg` or `-jpeg` extension:
+extension. Almost any JPEG file, whether greyscale, RGB or CMYK, may be
+used with `-jpeg` or again, with a `-jpg` or `-jpeg` extension:
 
 `cpdf -jpeg image.jpg -o out.pdf`
 

@@ -1,4 +1,4 @@
-(* Read non-interlaced, non-transparent PNGs. Such a PNG may
+(* Read PNGs. A non-interlaced PNG may
    be loaded into a PDF simply by extracting its width and height from the
    IHDR, and concatenating all its IDAT data sections together, and specifying
    the appropriate Filter and Predictor.*)
@@ -10,6 +10,8 @@ type t =
    height : int;
    bitdepth : int;
    colortype : int;
+   palette : bytes option;
+   transparency : bytes option;
    idat : bytes}
 
 (* Writing *)
@@ -99,6 +101,7 @@ let read_unsigned_4byte i =
 
 let read_chunk i =
   let chunklen = i32toi (read_unsigned_4byte i) in
+  if chunklen < 0 || chunklen > i.in_channel_length - i.pos_in () then raise (Pdf.PDFError "read_chunk: bad chunk length") else
   let chunktype = read_unsigned_4byte i in
   let chunkdata = mkbytes chunklen in 
   setinit i chunkdata 0 chunklen;
@@ -115,34 +118,100 @@ let concat_bytes ss =
           ss;
         s'
 
-let read_png i =
+(* The Adam7 passes: first column and row, column and row spacing. *)
+let adam7 =
+  [(0, 0, 8, 8); (4, 0, 8, 8); (0, 4, 4, 8); (2, 0, 4, 4); (0, 2, 2, 4); (1, 0, 2, 2); (0, 1, 1, 2)]
+
+(* Turn interlaced image data into the equivalent non-interlaced data. *)
+let deinterlace width height bitdepth colortype idat =
+  let channels = match colortype with 2 -> 3 | 4 -> 2 | 6 -> 4 | _ -> 1 in
+  let bits = channels * bitdepth in
+  let stride w = (w * bits + 7) / 8 in
+  let data = Pdfcodec.decode_flate idat in
+  (* Each pass is a separate image, and may be empty. *)
+  let passes =
+    keep
+      (fun (_, _, _, _, w, h) -> w > 0 && h > 0)
+      (map
+        (fun (x0, y0, dx, dy) -> (x0, y0, dx, dy, (width - x0 + dx - 1) / dx, (height - y0 + dy - 1) / dy))
+        adam7)
+  in
+  if bytes_size data < sum (map (fun (_, _, _, _, w, h) -> (stride w + 1) * h) passes) then
+    raise (Pdf.PDFError "too little image data");
+  let out_stride = stride width in
+  let out = mkbytes (out_stride * height) in
+    for x = 0 to bytes_size out - 1 do bset out x 0 done;
+    let pos = ref 0 in
+      iter
+        (fun (x0, y0, dx, dy, w, h) ->
+           let size = (stride w + 1) * h in
+           let pass = mkbytes size in
+             blit_bytes data !pos pass 0 size;
+             pos += size;
+             let pass = Pdfcodec.decode_predictor 15 channels bitdepth w pass in
+               for y = 0 to h - 1 do
+                 let src = y * stride w in
+                 let dst = (y0 + y * dy) * out_stride in
+                   for x = 0 to w - 1 do
+                     let x' = x0 + x * dx in
+                       if bits >= 8 then
+                         let n = bits / 8 in
+                           for b = 0 to n - 1 do bset out (dst + x' * n + b) (bget pass (src + x * n + b)) done
+                       else
+                         let get_shift x = 8 - bits - (x * bits) mod 8 in
+                         let v = (bget pass (src + x * bits / 8) lsr get_shift x) land ((1 lsl bits) - 1) in
+                         let p = dst + x' * bits / 8 in
+                           bset out p (bget out p lor (v lsl get_shift x'))
+                   done
+               done)
+        passes;
+      (* As the PNG specification recommends, filter only when samples are at
+         least eight bits, and are not palette indices. *)
+      let predictor = if bitdepth < 8 || colortype = 3 then 10 else 15 in
+        Pdfcodec.encode_flate (Pdfcodec.encode_predictor predictor channels bitdepth width out)
+
+let read_png ~importing i =
   try
-    i.seek_in 8;
+    i.seek_in 0;
+    if read_unsigned_4byte i <> 0x89504E47l || read_unsigned_4byte i <> 0x0D0A1A0Al then raise (Pdf.PDFError "read_png: not a PNG file") else
     let ihdr, ihdrdata = read_chunk i in
     if ihdr <> "IHDR" then raise (Pdf.PDFError "read_png: first table not IHDR") else
     let hdr = input_of_bytes ihdrdata in
     let width = read_unsigned_4byte hdr in
     let height = read_unsigned_4byte hdr in
+    if width <= 0l || height <= 0l then raise (Pdf.PDFError "read_png: bad width or height") else
     let bitdepth = hdr.input_byte () in
     let colortype = hdr.input_byte () in
-    if colortype <> 2 && colortype <> 0 && colortype <> 6 && colortype <> 4 then raise (Pdf.PDFError "read_png: only non-palette PNGs") else
+    if colortype <> 2 && colortype <> 0 && colortype <> 6 && colortype <> 4 && not (colortype = 3 && importing) then raise (Pdf.PDFError "read_png: only non-palette PNGs") else
+    if importing && not (mem bitdepth (match colortype with 0 -> [1; 2; 4; 8; 16] | 3 -> [1; 2; 4; 8] | _ -> [8; 16])) then raise (Pdf.PDFError "read_png: bad bit depth") else
     let _ (*compressionmethod*) = hdr.input_byte () in
     let _ (*filtermethod*) = hdr.input_byte () in
     let interlacemethod = hdr.input_byte () in
-    if interlacemethod <> 0 then raise (Pdf.PDFError "read_png: interlaced PDFs not supported") else
+    if interlacemethod <> 0 && not (interlacemethod = 1 && importing) then raise (Pdf.PDFError "read_png: interlaced PNGs not supported") else
     let idat = ref [] in
+    let palette = ref None in
+    let transparency = ref None in
       begin try
         while true do
           let chunkname, chunkdata = read_chunk i in
-            if chunkname = "IDAT" then idat := chunkdata::!idat
+            match chunkname with
+            | "IDAT" -> idat := chunkdata::!idat
+            | "PLTE" -> palette := Some chunkdata
+            | "tRNS" -> transparency := Some chunkdata
+            | _ -> ()
         done
       with
         _ -> ()
       end;
-      {width = i32toi width;
-       height = i32toi height;
+      let width = i32toi width in
+      let height = i32toi height in
+      let idat = concat_bytes (rev !idat) in
+      {width;
+       height;
        colortype;
        bitdepth;
-       idat = concat_bytes (rev !idat)}
+       palette = !palette;
+       transparency = !transparency;
+       idat = if interlacemethod = 1 then deinterlace width height bitdepth colortype idat else idat}
   with
     e -> raise (Pdf.PDFError (Printf.sprintf "read_png: failed on %s" (Printexc.to_string e)))

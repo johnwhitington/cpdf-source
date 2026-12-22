@@ -324,9 +324,10 @@ XObjects may be nested.
     -draw-jpeg2000 <name>=<filename>  Load a JPEG2000 from file and name it
     -image <name>                     Draw an image which has already been loaded
 
-We can include a 24bit non-transparent and non-interlaced PNG, or any
-JPEG or JPEG2000 by using `-draw-jpeg[2000]` or `-draw-png` to load it
-and assign it a name. We can then use `-image` to use it at any point:
+We can include a PNG, JPEG or JPEG2000 (of the kinds listed in [Make a PDF
+from a PNG, JPEG or JPEG2000
+image](creating-new-PDFs.md#make-a-pdf-from-a-png-jpeg-or-jpeg2000-image)) by
+using `-draw-jpeg[2000]` or `-draw-png` to load it and assign it a name. We can then use `-image` to use it at any point:
 
 `cpdf -create-pdf AND -draw -draw-png A=sheet.png -mscale "0 0 400 294" -image A -o out.pdf`
 

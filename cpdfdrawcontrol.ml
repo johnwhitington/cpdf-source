@@ -367,12 +367,12 @@ let setmsheary s =
 let usexobj s =
   addop (Cpdfdraw.Use s)
 
-let addjpeg ?data ~path_to_im n =
+let addjpeg ?data n =
   match data with
   | Some d ->
       addop
         (Cpdfdraw.ImageXObject
-           (n, fst (Cpdfimage.obj_of_jpeg_data ~path_to_im (Pdfio.bytes_of_raw d))))
+           (n, fst (Cpdfimage.obj_of_jpeg_data (Pdfio.bytes_of_raw d))))
   | None ->
       let name, filename =
         match String.split_on_char '=' n with
@@ -381,16 +381,28 @@ let addjpeg ?data ~path_to_im n =
       in
         try
           let data = Pdfio.bytes_of_string (contents_of_file filename) in
-            addop (Cpdfdraw.ImageXObject (name, fst (Cpdfimage.obj_of_jpeg_data ~path_to_im data)))
+            addop (Cpdfdraw.ImageXObject (name, fst (Cpdfimage.obj_of_jpeg_data data)))
         with
           _ -> error "addjpeg: could not load JPEG"
 
-let addpng pdf ?data n =
+(* We don't have the PDF yet, so put any soft mask directly in the image's
+   dictionary. Cpdfdraw makes it indirect. *)
+let png_xobject data =
+  let pdf = Pdf.empty () in
+    match fst (Cpdfimage.obj_of_png_data ~importing:true pdf data) with
+    | Pdf.Stream {contents = (dict, stream)} as image ->
+        begin match Pdf.lookup_direct pdf "/SMask" dict with
+        | Some mask -> Pdf.Stream {contents = (Pdf.add_dict_entry dict "/SMask" mask, stream)}
+        | None -> image
+        end
+    | image -> image
+
+let addpng ?data n =
   match data with
   | Some d ->
       addop
         (Cpdfdraw.ImageXObject
-           (n, fst (Cpdfimage.obj_of_png_data pdf (Pdfio.bytes_of_raw d))))
+           (n, png_xobject (Pdfio.bytes_of_raw d)))
   | None ->
       let name, filename =
         match String.split_on_char '=' n with
@@ -398,7 +410,7 @@ let addpng pdf ?data n =
         | _ -> error "addpng: bad file specification"
       in
         let data = Pdfio.bytes_of_string (contents_of_file filename) in
-          addop (Cpdfdraw.ImageXObject (name, fst (Cpdfimage.obj_of_png_data pdf data)))
+          addop (Cpdfdraw.ImageXObject (name, png_xobject data))
 
 let addjpeg2000 ?data n =
   match data with

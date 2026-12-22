@@ -94,7 +94,7 @@ let rasterization_failed ?(reason = "") tmppdf =
   exit 2
 
 (* Call out to GhostScript to rasterize. Read back in and replace the page contents with the resultant PNG. *)
-let rasterize tempfiles path_to_ghostscript gs_quiet path_to_im remake ?subformat ?title antialias downsample device res annots quality pdf range =
+let rasterize tempfiles path_to_ghostscript gs_quiet remake ?subformat ?title antialias downsample device res annots quality pdf range =
   if path_to_ghostscript = "" then begin
     Pdfe.log "Please supply path to gs with -gs\n";
     exit 2
@@ -127,12 +127,12 @@ let rasterize tempfiles path_to_ghostscript gs_quiet path_to_im remake ?subforma
         let tmpout = Hashtbl.find files pnum in
         let data = Pdfio.bytes_of_string (Pdfutil.contents_of_file tmpout) in
         Sys.remove tmpout;
-        let image, _ = (if device = "jpeg" || device = "jpeggray" then Cpdfimage.obj_of_jpeg_data ~path_to_im else Cpdfimage.obj_of_png_data pdf) data in
+        let image, _ = (if device = "jpeg" || device = "jpeggray" then Cpdfimage.obj_of_jpeg_data else Cpdfimage.obj_of_png_data ~importing:false pdf) data in
         let imageobj = Pdf.addobj pdf image in
         let w, h =
           match device with
           | "jpeg" | "jpeggray" -> Cpdfjpeg.jpeg_dimensions data
-          | _ -> let png = Cpdfpng.read_png (Pdfio.input_of_bytes data) in (png.Cpdfpng.width, png.Cpdfpng.height)
+          | _ -> let png = Cpdfpng.read_png ~importing:false (Pdfio.input_of_bytes data) in (png.Cpdfpng.width, png.Cpdfpng.height)
         in
         let w, h =
           match page.Pdfpage.rotate with

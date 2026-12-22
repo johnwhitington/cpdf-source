@@ -11,6 +11,8 @@
 
 ### Extended features
 
+- Any PNG may be used with -png and -draw-png, including palette, interlaced,
+  and 16 bit alpha PNGs, and those with a single transparent colour
 - -1bpp-method CCITTG4 no longer requires ImageMagick
 - Linearization (-l, -keep-l) is built in, -cpdflin deprecated
 - Splitting commands (-split, -split-bookmarks, -split-max, -spray) remove
@@ -27,6 +29,11 @@
 - -squeeze no longer fails on a page whose content cannot be parsed
 - Fonts are now cached when processing page content, making redaction,
   -show-bboxes and friends faster
+- Dimensions of progressive and other unusual JPEGs are read without ImageMagick
+- Greyscale and CMYK JPEGs are given the correct colour space when making a PDF
+  from them, drawing them, or rasterizing to greyscale JPEG
+- More robust reading of JPEG2000, JBIG2, and PNG dimensions, with errors for
+  unsuitable files instead of bad output
 
 ## 2.9.4 (December 2026)
 
