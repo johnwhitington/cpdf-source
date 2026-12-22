@@ -166,9 +166,23 @@ let reset_state () =
   Hashtbl.clear (res ()).extgstates(*;
   (res ()).page_names <- []*)
 
+(* The bookmark information for %Bookmark specials, made (lazily) once per
+document rather than once per text operation. Drawing makes a new document for
+each chunk, and may add pages between chunks, so it is remade when the document
+changes. *)
+let bookmark_info_cache = ref None
+
+let bookmark_info pdf =
+  match !bookmark_info_cache with
+  | Some (pdf', info) when pdf' == pdf -> info
+  | _ ->
+      let info = Cpdfaddtext.bookmark_info pdf in
+        bookmark_info_cache := Some (pdf, info);
+        info
+
 let process_specials pdf endpage filename bates batespad num page s =
   let pairs =
-    Cpdfaddtext.replace_pairs (Cpdfaddtext.bookmark_info pdf) pdf endpage filename bates batespad num page
+    Cpdfaddtext.replace_pairs (bookmark_info pdf) pdf endpage filename bates batespad num page
   in
     Cpdfaddtext.process_text (res ()).time s pairs
 
@@ -821,4 +835,5 @@ let draw ~struct_tree ~fast ~underneath ~filename ~bates ~batespad range pdf dra
       end;
     done;
     if struct_tree then write_structure_tree !pdf (make_structure_tree !pdf (rev !structdata));
+    bookmark_info_cache := None;
     !pdf

@@ -2416,7 +2416,7 @@ let extract_struct_tree pdf =
       let zero =
         `List [`Int 0;
                 `Assoc [("/CPDFJSONformatversion", `Int 1);
-                        ("/CPDFJSONpageobjnumbers", `List (map (fun x -> `Int (unopt (Pdfpage.page_object_number pdf x))) (ilist 1 (Pdfpage.endpage pdf))))]]
+                        ("/CPDFJSONpageobjnumbers", `List (map (fun x -> `Int x) (Pdf.page_reference_numbers pdf)))]]
       in
         begin match lookup "/StructTreeRoot" d with
         | None -> `List [zero]

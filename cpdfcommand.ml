@@ -3642,8 +3642,9 @@ let split_at_bookmarks
 =
   let pdf_pages = Pdfpage.pages_of_pagetree pdf in
     let points = bookmark_pages level pdf in
+      let endpage = length pdf_pages in
       let points =
-        lose (fun x -> x <= 0 || x > Pdfpage.endpage pdf) (map pred points)
+        lose (fun x -> x <= 0 || x > endpage) (map pred points)
       in
         let pts = splitat points (indx pdf_pages) in
           fast_write_split_pdfs
