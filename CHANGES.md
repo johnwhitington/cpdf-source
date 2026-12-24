@@ -32,6 +32,8 @@
 - Dimensions of progressive and other unusual JPEGs are read without ImageMagick
 - Greyscale and CMYK JPEGs are given the correct colour space when making a PDF
   from them, drawing them, or rasterizing to greyscale JPEG
+- Bookmark titles and other text strings containing bytes undefined in
+  PDFDocEncoding, such as control characters, can now be read
 - More robust reading of JPEG2000, JBIG2, and PNG dimensions, with errors for
   unsuitable files instead of bad output
 

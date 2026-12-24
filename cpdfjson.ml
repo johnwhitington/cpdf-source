@@ -317,7 +317,16 @@ let rec json_of_object ~utf8 ?(clean_strings=false) pdf fcs ~no_stream_data ~par
   | P.Real r -> mkfloat r
   | P.String s -> 
       if utf8 then
-        begin try `Assoc [("U", `String (Pdftext.utf8_of_pdfdocstring s))] with _ -> `String s end
+        (* Binary strings, such as /ID, must survive a round trip, so we use "U"
+        only for UTF16BE, or when we would get the same bytes back. *)
+        begin try
+          let u = Pdftext.utf8_of_pdfdocstring s in
+            if Pdftext.is_unicode s || Pdftext.pdfdocstring_of_utf8 u = s
+              then `Assoc [("U", `String u)]
+              else `String s
+        with
+          _ -> `String s
+        end
       else if clean_strings then `String (Pdftext.simplify_utf16be s)
       else `String s
   | P.Name n -> mkname n

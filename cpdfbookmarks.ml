@@ -210,6 +210,7 @@ let output_json_marks output calculate_page_number pdf fastrefnums marks =
     output.Pdfio.output_string (J.pretty_to_string json)
 
 let process_string encoding s =
+  if encoding = Cpdfmetadata.Raw then s else
   let rec replace c x y = function
   | [] -> []
   | h::t when h = c -> x::y::replace c x y t
