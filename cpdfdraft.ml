@@ -79,6 +79,11 @@ let rec process_form_xobject onlyremove boxes pdf form =
                   let dict' =
                     Pdf.add_dict_entry dict "/Length" (Pdf.Integer (bytes_size data))
                   in
+                  let dict' =
+                    match Pdf.lookup_direct pdf "/Resources" dict with
+                    | Some _ -> Pdf.add_dict_entry dict' "/Resources" page'.Pdfpage.resources
+                    | None -> dict'
+                  in
                     Pdf.Stream {contents = (dict', Pdf.Got data)}
               | _ -> assert false
               end
