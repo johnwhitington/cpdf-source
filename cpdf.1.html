@@ -2,7 +2,7 @@
 <html xmlns="http://www.w3.org/1999/xhtml">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc 3.14" />
+  <meta name="generator" content="pandoc 3.15" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Coherent Graphics Ltd" />
   <meta name="description" content="Unix man page for cpdf, the Coherent
@@ -144,6 +144,27 @@ PDF command line tools" />
     #TOC a:not(:hover) {
       text-decoration: none;
     }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
     span.smallcaps{font-variant: small-caps;}
     em, em em em, em em em em em {
       font-style: italic;
@@ -167,27 +188,7 @@ PDF command line tools" />
       margin: 0 0.8em 0.2em -1.6em;
       vertical-align: middle;
     }
-    @media print {
-      html {
-        color-scheme: light only;
-      }
-      html, body, pre, code {
-        background-color: transparent;
-      }
-      body, a, a:visited, blockquote {
-        color: black;
-      }
-      pre, code {
-        padding: 0;
-      }
-      p, h2, h3 {
-        orphans: 3;
-        widows: 3;
-      }
-      h2, h3, h4 {
-        page-break-after: avoid;
-      }
-    }  </style>
+  </style>
 </head>
 <body>
 <header id="title-block-header">
@@ -1505,36 +1506,38 @@ points.</p>
 <p><strong>cpdf -sig-info [-json] in.pdf</strong></p>
 <p>Print information about digital signatures.</p>
 <p><strong>cpdf -set-title &lt;string&gt;</strong>
-<strong>in.pdf</strong> [-also-set-xmp] [-just-set-xmp] <strong>-o
-out.pdf</strong></p>
+<strong>in.pdf</strong> [-also-set-xmp] [-also-set-or-create-xmp]
+[-just-set-xmp] <strong>-o out.pdf</strong></p>
 <p><strong>cpdf -set-author &lt;string&gt;</strong>
-<strong>in.pdf</strong> [-also-set-xmp] [-just-set-xmp] <strong>-o
-out.pdf</strong></p>
+<strong>in.pdf</strong> [-also-set-xmp] [-also-set-or-create-xmp]
+[-just-set-xmp] <strong>-o out.pdf</strong></p>
 <p><strong>cpdf -set-subject &lt;string&gt;</strong>
-<strong>in.pdf</strong> [-also-set-xmp] [-just-set-xmp] <strong>-o
-out.pdf</strong></p>
+<strong>in.pdf</strong> [-also-set-xmp] [-also-set-or-create-xmp]
+[-just-set-xmp] <strong>-o out.pdf</strong></p>
 <p><strong>cpdf -set-keywords &lt;string&gt;</strong>
-<strong>in.pdf</strong> [-also-set-xmp] [-just-set-xmp] <strong>-o
-out.pdf</strong></p>
+<strong>in.pdf</strong> [-also-set-xmp] [-also-set-or-create-xmp]
+[-just-set-xmp] <strong>-o out.pdf</strong></p>
 <p><strong>cpdf -set-creator &lt;string&gt;</strong>
-<strong>in.pdf</strong> [-also-set-xmp] [-just-set-xmp] <strong>-o
-out.pdf</strong></p>
+<strong>in.pdf</strong> [-also-set-xmp] [-also-set-or-create-xmp]
+[-just-set-xmp] <strong>-o out.pdf</strong></p>
 <p><strong>cpdf -set-producer &lt;string&gt;</strong>
-<strong>in.pdf</strong> [-also-set-xmp] [-just-set-xmp] <strong>-o
-out.pdf</strong></p>
+<strong>in.pdf</strong> [-also-set-xmp] [-also-set-or-create-xmp]
+[-just-set-xmp] <strong>-o out.pdf</strong></p>
 <p>Set metadata.</p>
 <p><strong>cpdf -set-create &lt;date&gt;</strong>
-<strong>in.pdf</strong> [-also-set-xmp] [-just-set-xmp] <strong>-o
-out.pdf</strong></p>
+<strong>in.pdf</strong> [-also-set-xmp] [-also-set-or-create-xmp]
+[-just-set-xmp] <strong>-o out.pdf</strong></p>
 <p><strong>cpdf -set-modify &lt;date&gt;</strong>
-<strong>in.pdf</strong> [-also-set-xmp] [-just-set-xmp] <strong>-o
-out.pdf</strong></p>
+<strong>in.pdf</strong> [-also-set-xmp] [-also-set-or-create-xmp]
+[-just-set-xmp] <strong>-o out.pdf</strong></p>
 <p>Set creation or modification dates. See Appendix A of cpdfmanual.pdf
 for details of the PDF date format.</p>
 <p><strong>cpdf -set-trapped in.pdf</strong> [-also-set-xmp]
-[-just-set-xmp] <strong>-o out.pdf</strong></p>
+[-also-set-or-create-xmp] [-just-set-xmp] <strong>-o
+out.pdf</strong></p>
 <p><strong>cpdf -set-untrapped in.pdf</strong> [-also-set-xmp]
-[-just-set-xmp] <strong>-o out.pdf</strong></p>
+[-also-set-or-create-xmp] [-just-set-xmp] <strong>-o
+out.pdf</strong></p>
 <p>Set the trapped status of a PDF.</p>
 <dl>
 <dt><strong>-also-set-xmp</strong></dt>
@@ -1542,12 +1545,21 @@ for details of the PDF date format.</p>
 <p>Set the XMP metadata if the field is present, in addition to setting
 the old-style PDF metadata.</p>
 </dd>
+<dt><strong>-also-set-or-create-xmp</strong></dt>
+<dd>
+<p>The same, but create the field if it is absent, and the XMP metadata
+if there is none.</p>
+</dd>
 <dt><strong>-just-set-xmp</strong></dt>
 <dd>
-<p>Just set the XMP metadata, if the field is present, in addition to
-the old-style PDF metadata.</p>
+<p>Just set the XMP metadata, if the field is present, not the old-style
+PDF metadata. Add <strong>-also-set-or-create-xmp</strong> to create it
+if absent. The XMP metadata date is also set to the present time.</p>
 </dd>
 </dl>
+<p>When <strong>-set-keywords</strong> sets the XMP pdf:Keywords field,
+any dc:subject field is removed, since some viewers show its contents as
+additional keywords.</p>
 <p><strong>cpdf -set-page-layout &lt;layout&gt; in.pdf -o
 out.pdf</strong></p>
 <p>Set the page layout: one of <strong>SinglePage</strong>,
@@ -1614,8 +1626,8 @@ out.pdf</strong></p>
 <p>Create or replace XMP metadata from old-style metadata.</p>
 <p><strong>cpdf -set-metadata-date &lt;date&gt; in.pdf -o
 out.pdf</strong></p>
-<p>Set the XMP metadata date. See Appendix A in cpdfmanual.pdf for date
-format details.</p>
+<p>Set the XMP metadata date, creating the field or the XMP metadata if
+absent. See Appendix A in cpdfmanual.pdf for date format details.</p>
 <p><strong>cpdf -add-page-labels in.pdf</strong> [&lt;range&gt;]
 [-label-style &lt;style&gt;] [-label-prefix &lt;string&gt;]
 [-label-startval &lt;n&gt;] [-labels-progress] <strong>-o

@@ -648,6 +648,7 @@ type args =
    mutable padwith : string option;
    mutable alsosetxml : bool;
    mutable justsetxml : bool;
+   mutable createxml : bool;
    mutable gs_malformed : bool;
    mutable gs_quiet : bool;
    mutable merge_add_bookmarks : bool;
@@ -832,6 +833,7 @@ let args =
    padwith = None;
    alsosetxml = false;
    justsetxml = false;
+   createxml = false;
    gs_malformed = false;
    gs_quiet = false;
    merge_add_bookmarks = false;
@@ -1006,6 +1008,7 @@ let reset_arguments () =
   args.padwith <- None;
   args.alsosetxml <- false;
   args.justsetxml <- false;
+  args.createxml <- false;
   args.merge_add_bookmarks <- false;
   args.merge_add_bookmarks_use_titles <- false;
   args.createpdf_pages <- 1;
@@ -2216,6 +2219,9 @@ let specs =
    ("-also-set-xmp",
       Arg.Unit (fun () -> args.alsosetxml <- true),
       " Also set XMP metadata");
+   ("-also-set-or-create-xmp",
+      Arg.Unit (fun () -> args.createxml <- true),
+      " Also set XMP metadata, creating it if absent");
    ("-just-set-xmp",
       Arg.Unit (fun () -> args.justsetxml <- true),
       " Just set XMP metadata, not old-fashioned metadata");
@@ -4462,9 +4468,11 @@ let rec go () =
               (Cpdfmetadata.set_pdf_info 
                  ~xmp_also:args.alsosetxml
                  ~xmp_just_set:args.justsetxml
+                 ~xmp_create:args.createxml
+                 ~keepversion:args.keepversion
                  (key, value, version) pdf)
   | SetMetadataDate date ->
-      write_pdf false (Cpdfmetadata.set_metadata_date (get_single_pdf args.op false) date)
+      write_pdf false (Cpdfmetadata.set_metadata_date ~keepversion:args.keepversion (get_single_pdf args.op false) date)
   | (HideToolbar _ | HideMenubar _ | HideWindowUI _
      | FitWindow _ | CenterWindow _ | DisplayDocTitle _) as op ->
       begin match args.out with
@@ -5066,7 +5074,7 @@ let rec go () =
           write_pdf false (Cpdftweak.join_content_streams pdf range)
   | CreateMetadata ->
       let pdf = get_single_pdf args.op false in
-        write_pdf false (Cpdfmetadata.create_metadata pdf)
+        write_pdf false (Cpdfmetadata.create_metadata ~keepversion:args.keepversion pdf)
   | EmbedMissingFonts ->
       let fi =
         match args.inputs with

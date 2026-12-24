@@ -19,8 +19,13 @@ won't be affected. *)
 val copy_id : bool -> Pdf.t -> Pdf.t -> Pdf.t
 
 (** [set_pdf_info (key, value, version)] sets the entry [key] in the /Info dictionary, updating
-the PDF minor version to [version].*)
-val set_pdf_info : ?xmp_also:bool -> ?xmp_just_set:bool -> (string * Pdf.pdfobject * int) -> Pdf.t -> Pdf.t
+the PDF minor version to [version]. If [xmp_also] is set, any equivalent fields
+which exist in the XMP metadata are set too. If [xmp_create] is set, the XMP
+metadata, and the field in it, are also created if absent. If [xmp_just_set] is
+set, only the XMP metadata is altered, not the /Info dictionary, and its
+metadata date is set to now, so that viewers prefer it to /Info. If
+[keepversion] is set, creating XMP metadata does not alter the PDF version. *)
+val set_pdf_info : ?xmp_also:bool -> ?xmp_just_set:bool -> ?xmp_create:bool -> ?keepversion:bool -> (string * Pdf.pdfobject * int) -> Pdf.t -> Pdf.t
 
 (** Get XMP information for a given key. *)
 val get_xmp_info : Pdf.t -> string -> string
@@ -54,8 +59,9 @@ val output_info : ?json:(string * Cpdfyojson.Safe.t) list ref -> encoding -> Pdf
 (** Output to standard output information from any XMP metadata stream in a PDF. *)
 val output_xmp_info : ?json:(string * Cpdfyojson.Safe.t) list ref -> encoding -> Pdfunits.t -> Pdf.t -> unit
 
-(** Create XMP metadata from scratch *)
-val create_metadata : Pdf.t -> Pdf.t
+(** Create XMP metadata from scratch. If [keepversion] is set, the PDF version
+will not be altered. *)
+val create_metadata : ?keepversion:bool -> Pdf.t -> Pdf.t
 
 (** {2 XML Metadata} *)
 
@@ -80,10 +86,11 @@ val print_metadata : Pdf.t -> unit
 (** Extract all metadata to file. *)
 val extract_all_metadata : Pdf.t -> string -> unit
 
-(** Set the metadata date *)
-val set_metadata_date : Pdf.t -> string -> Pdf.t
+(** Set the metadata date, creating the field, or the XMP metadata, if absent. If
+[keepversion] is set, the PDF version will not be altered. *)
+val set_metadata_date : ?keepversion:bool -> Pdf.t -> string -> Pdf.t
 
-(** Expands the date ["now"] to the date now. Leaves any other string alone. *) 
+(** Expands the date ["now"] to the date now, in UTC. Leaves any other string alone. *) 
 val expand_date : string -> string
 
 (**/**)
@@ -118,3 +125,5 @@ val get_data_for : string -> string -> xmltree -> string option
 val string_of_xmltree : xmltree -> string
 
 val bytes_of_xmltree : Cpdfxmlm.dtd * xmltree -> Pdfio.bytes
+
+val insert_as_rdf_description : xmltree -> xmltree -> xmltree

@@ -115,9 +115,8 @@ let year_day d m y =
   let n3 = 1 + (y - 4 * (y / 4) + 2) / 3 in
     n1 - n2 * n3 + d - 30
 
-let current_time () =
-  let d = Unix.localtime (Unix.time ()) in
-    {_tm_sec = d.tm_sec;
+let of_unix d =
+    {_tm_sec = d.Unix.tm_sec;
      _tm_min = d.tm_min;
      _tm_hour = d.tm_hour;
      _tm_mday = d.tm_mday;
@@ -126,6 +125,10 @@ let current_time () =
      _tm_wday = d.tm_wday;
      _tm_yday = d.tm_yday;
      _tm_isdst = d.tm_isdst}
+
+let current_time () = of_unix (Unix.localtime (Unix.time ()))
+
+let current_time_utc () = of_unix (Unix.gmtime (Unix.time ()))
 
 let strftime ?time ?(specials = []) text =
   let time =

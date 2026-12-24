@@ -17,52 +17,6 @@ let encode_output enc s =
   | UTF8 -> Pdftext.utf8_of_pdfdocstring s
   | Stripped -> crude_de_unicode s
 
-let xmp_template =
-{|<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?>
-<x:xmpmeta xmlns:x="adobe:ns:meta/">
-
-<rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'
- xmlns:iX='http://ns.adobe.com/iX/1.0/'>
-
- <rdf:Description about=''
-  xmlns='http://ns.adobe.com/pdf/1.3/'
-  xmlns:pdf='http://ns.adobe.com/pdf/1.3/'>
-  <pdf:CreationDate>CREATEDATE</pdf:CreationDate>
-  <pdf:ModDate>MODDATE</pdf:ModDate>
-  <pdf:Producer>PRODUCER</pdf:Producer>
-  <pdf:Creator>CREATOR</pdf:Creator>
-  <pdf:Title>TITLE</pdf:Title>
-  <pdf:Subject>SUBJECT</pdf:Subject>
-  <pdf:Author>AUTHOR</pdf:Author>
-  <pdf:Keywords>KEYWORDS</pdf:Keywords>
-  <pdf:Trapped>TRAPPED</pdf:Trapped>
- </rdf:Description>
-
- <rdf:Description about=''
-  xmlns='http://ns.adobe.com/xap/1.0/'
-  xmlns:xap='http://ns.adobe.com/xap/1.0/'>
-   <xap:CreateDate>CREATEDATE</xap:CreateDate>
-   <xap:CreatorTool>CREATOR</xap:CreatorTool>
-   <xap:ModifyDate>MODDATE</xap:ModifyDate>
-   <xap:MetadataDate>METADATADATE</xap:MetadataDate>
- </rdf:Description>
-
- <rdf:Description about=''
-  xmlns='http://purl.org/dc/elements/1.1/'
-  xmlns:dc='http://purl.org/dc/elements/1.1/'>
-   <dc:title>
-   <rdf:Alt>
-     <rdf:li xml:lang='x-default'>TITLE</rdf:li>
-   </rdf:Alt>
-   </dc:title>
- </rdf:Description>
-
-</rdf:RDF>
-
-</x:xmpmeta>
-
-<?xpacket end='r'?>|}
-
 (* Set or replace metadata *)
 let set_metadata_from_bytes keepversion data pdf =
   let metadata_stream =
@@ -418,6 +372,9 @@ let xmltree_of_bytes b =
     and data d = D d in
       Cpdfxmlm.input_doc_tree ~el ~data i
 
+let xpacket_begin = "<?xpacket begin='' id='W5M0MpCehiHzreSzNTczkc9d'?>\n"
+let xpacket_end = "\n<?xpacket end='r'?>"
+
 let bytes_of_xmltree t =
   let buf = Buffer.create 1024 in
   let o = Cpdfxmlm.make_output ~indent:None (`Buffer buf) in
@@ -426,9 +383,11 @@ let bytes_of_xmltree t =
     | D d -> `Data d
   in
     Cpdfxmlm.output_doc_tree frag o t;
-    (* Delete the ?xml declaration, per XMP spec. *)
+    (* Delete the ?xml declaration, per XMP spec. The parser drops the xpacket
+       wrapper, so we add it. *)
     let s = Buffer.contents buf in
-    bytes_of_string (String.sub s 39 (String.length s - 39))
+      bytes_of_string
+        (xpacket_begin ^ String.sub s 39 (String.length s - 39) ^ xpacket_end)
 
 let rec string_of_xmltree = function
    D d ->
@@ -644,12 +603,12 @@ let output_xmp_info ?(json=ref [("none", `Null)]) encoding unit pdf =
 let check = function
   "/Title" -> [(adobe, "Title"); (dc, "title")]
 | "/Author" -> [(adobe, "Author"); (dc, "creator")]
-| "/Subject" -> [(adobe, "Subject"); (dc, "subject")]
+| "/Subject" -> [(adobe, "Subject"); (dc, "description")]
 | "/Keywords" -> [(adobe, "Keywords")]
 | "/Creator" -> [(adobe, "Creator"); (xmp, "CreatorTool")]
 | "/Producer" -> [(adobe, "Producer")]
 | "/CreationDate" -> [(adobe, "CreationDate"); (xmp, "CreateDate")]
-| "/ModDate" -> [(adobe, "ModificationDate"); (xmp, "ModifyDate")]
+| "/ModDate" -> [(adobe, "ModDate"); (xmp, "ModifyDate")]
 | _ -> failwith "Cpdf.check_name not known"
 
 let get_xmp_info pdf name =
@@ -666,34 +625,117 @@ let get_xmp_info pdf name =
       with
         _ -> ""
 
-(* Set XMP info *)
-let rec set_xml_field kind fieldname value = function
-  D data -> D data
-| E (((n, n'), m), _ (*[D _]*)) when n = kind && n' = fieldname -> (* Replace anything inside, including nothing i.e <tag/> *)
-    E (((n, n'), m), [D value])
-| E (x, ts) -> E (x, map (set_xml_field kind fieldname value) ts)
+(* Control characters other than tab, newline and carriage return may not appear
+   in XML, even escaped. *)
+let remove_xml_control_characters s =
+  implode (lose (fun c -> c < ' ' && c <> '\t' && c <> '\n' && c <> '\r') (explode s))
 
-let set_pdf_info_xml kind fieldname value xmldata pdf =
-  let dtd, tree = xmltree_of_bytes xmldata in
-  let str =
-    match value with
-      Pdf.String s -> Pdftext.utf8_of_pdfdocstring s
-    | Pdf.Boolean true -> "True"
-    | Pdf.Boolean false -> "False"
-    | _ -> failwith "set_pdf_info_xml: not a string"
+let xml_escape s =
+  string_replace_all ">" "&gt;"
+    (string_replace_all "<" "&lt;"
+      (string_replace_all "&" "&amp;" (remove_xml_control_characters s)))
+
+(* The content of an XMP property. Some Dublin Core ones must be arrays. *)
+let xmp_property_content field value =
+  let array kind attrs =
+    [E (((rdf, kind), []), [E (((rdf, "li"), attrs), [D value])])]
   in
-  let newtree = set_xml_field kind fieldname str tree in
-    bytes_of_xmltree (dtd, newtree)
+    if field = (dc, "title") || field = (dc, "description") then
+      array "Alt" [((Cpdfxmlm.ns_xml, "lang"), "x-default")]
+    else if field = (dc, "creator") then
+      array "Seq" []
+    else
+      [D value]
 
-let set_pdf_info_xml_many changes value xmldata pdf =
-  let xmldata = ref xmldata in
-    iter
-      (fun (kind, fieldname) ->
-         xmldata := set_pdf_info_xml kind fieldname value !xmldata pdf)
-      changes;
-    !xmldata
+(* Apply a function to each top-level rdf:Description. We do not look deeper,
+   since the same properties may be used there to describe something else, such
+   as the ingredients from which the document was made. *)
+let rec map_rdf_descriptions f = function
+  | D d -> D d
+  | E ((name, _) as tag, ts) when name = (rdf, "RDF") ->
+      E (tag, map (function E ((n, _), _) as t when n = (rdf, "Description") -> f t | t -> t) ts)
+  | E (tag, ts) -> E (tag, map (map_rdf_descriptions f) ts)
 
-(* Set an entry in the /Info dictionary *)
+(* Add an rdf:Description to an XMP tree *)
+let insert_as_rdf_description fragment tree =
+  let found = ref false in
+  let rec insert = function
+    | E ((name, _) as tag, ts) when name = (rdf, "RDF") ->
+        found := true;
+        E (tag, fragment::ts)
+    | E (tag, ts) -> E (tag, map insert ts)
+    | D d -> D d
+  in
+    let tree = insert tree in
+      if !found then tree else error "insert_as_rdf_description: could not find insertion point."
+
+(* Set an XMP property, whether it is given as an element or as an attribute of
+   the rdf:Description. If it is absent and [create] is set, add it. Also returns
+   whether the property was set. *)
+let set_xmp_property ~create field value tree =
+  let value = remove_xml_control_characters value in
+  let found = ref false in
+  let about = ref None in
+  let set_attribute (name, v) =
+    if name = field then (found := true; (name, value)) else (name, v)
+  in
+  let set_element = function
+    | E ((name, attrs), _) when name = field ->
+        found := true;
+        (* Drop, for example, rdf:parseType, which described the old content. *)
+        E ((name, lose (fun ((ns, _), _) -> ns = rdf) attrs), xmp_property_content field value)
+    | t -> t
+  in
+  let set_description = function
+    | E ((name, attrs), ts) ->
+        iter
+          (fun (n, v) ->
+             if !about = None && (n = (rdf, "about") || n = ("", "about")) then about := Some v)
+          attrs;
+        E ((name, map set_attribute attrs), map set_element ts)
+    | t -> t
+  in
+    let tree = map_rdf_descriptions set_description tree in
+      if !found || not create then (tree, !found) else
+        let ns = fst field in
+        let prefix = if ns = adobe then "pdf" else if ns = dc then "dc" else "xmp" in
+        (* Every rdf:about in an XMP packet must be the same. *)
+        let about = match !about with Some a -> a | None -> "" in
+          (insert_as_rdf_description
+             (E (((rdf, "Description"), [((rdf, "about"), about); ((Cpdfxmlm.ns_xmlns, prefix), ns)]),
+                 [E ((field, []), xmp_property_content field value)]))
+             tree,
+           true)
+
+(* Remove an XMP property, whether given as an element or an attribute *)
+let remove_xmp_property field =
+  map_rdf_descriptions
+    (function
+     | E ((name, attrs), ts) ->
+         E ((name, lose (fun (n, _) -> n = field) attrs),
+            lose (function E ((n, _), _) -> n = field | D _ -> false) ts)
+     | t -> t)
+
+(* Set several XMP properties to the same value. Each is given with a boolean
+   saying whether to create it if absent. If [date] is given, and any property was
+   set, xmp:MetadataDate is set to it, and those in [remove] are removed. *)
+let set_xmp_properties ?date ?(remove=[]) changes value xmldata =
+  let dtd, tree = xmltree_of_bytes xmldata in
+  let tree, set =
+    fold_left
+      (fun (tree, set) (field, create) ->
+         let tree, set' = set_xmp_property ~create field value tree in
+           (tree, set || set'))
+      (tree, false)
+      changes
+  in
+  let tree = if set then fold_left (fun t f -> remove_xmp_property f t) tree remove else tree in
+  let tree =
+    match date with
+    | Some d when set -> fst (set_xmp_property ~create:true (xmp, "MetadataDate") d tree)
+    | _ -> tree
+  in
+    bytes_of_xmltree (dtd, tree)
 
 (* We must parse the date to get its components, then use strftime to build the
  * new string in XMP format *)
@@ -805,66 +847,15 @@ let xmp_date date =
   with
     Exit -> make_xmp_date_from_components d
 
-let set_pdf_info ?(xmp_also=false) ?(xmp_just_set=false) (key, value, version) pdf =
-  let infodict =
-    match Pdf.lookup_direct pdf "/Info" pdf.Pdf.trailerdict with
-    | Some d -> d
-    | None -> Pdf.Dictionary []
-  in
-    let infodict' = Pdf.add_dict_entry infodict key value in
-      let objnum = Pdf.addobj pdf infodict' in
-        if not xmp_just_set then
-          begin
-            pdf.Pdf.trailerdict <-
-              Pdf.add_dict_entry pdf.Pdf.trailerdict "/Info" (Pdf.Indirect objnum);
-            if pdf.Pdf.major = 1 then pdf.Pdf.minor <- max pdf.Pdf.minor version
-          end;
-        if xmp_also then
-          begin match get_metadata pdf with
-            None -> pdf
-          | Some xmldata ->
-              let xmp_date = function Pdf.String s -> Pdf.String (xmp_date s) | _ -> failwith "xmp_date not a string" in
-              let changes, value =
-                match key with
-                | "/Producer" -> [(adobe, "Producer")], value
-                | "/Creator" -> [(adobe, "Creator"); (xmp, "CreatorTool"); (dc, "creator")], value
-                | "/Author" -> [(adobe, "Author")], value
-                | "/Title" -> [(adobe, "Title"); (dc, "title")], value
-                | "/Subject" -> [(adobe, "Subject"); (dc, "subject")], value
-                | "/Keywords" -> [(adobe, "Keywords")], value
-                | "/CreationDate" -> [(adobe, "CreationDate"); (xmp, "CreateDate")], xmp_date value
-                | "/ModDate" -> [(adobe, "ModDate"); (xmp, "ModifyDate")], xmp_date value
-                | "/Trapped" -> [(adobe, "Trapped")], value
-                | _ -> failwith "Unknown call to set_pdf_info"
-              in
-                set_metadata_from_bytes
-                  true
-                  (set_pdf_info_xml_many changes value xmldata pdf)
-                  pdf
-          end
-       else
-         pdf
-
+(* We use UTC, marked as such, so that the date is exact when converted to XMP,
+   and does not reveal the time zone. *)
 let expand_date = function
   | "now" ->
       begin match Sys.getenv_opt "CPDF_REPRODUCIBLE_DATES" with
       | Some "true" -> Cpdfstrftime.strftime ~time:Cpdfstrftime.dummy "D:%Y%m%d%H%M%S" 
-      | _ -> Cpdfstrftime.strftime "D:%Y%m%d%H%M%S"
+      | _ -> Cpdfstrftime.strftime ~time:(Cpdfstrftime.current_time_utc ()) "D:%Y%m%d%H%M%SZ"
       end
   | x -> x
-
-(* Set metadata date *)
-let set_metadata_date pdf date =
-  match get_metadata pdf with
-    None -> pdf
-  | Some xmldata ->
-      let changes= [(xmp, "MetadataDate")] in
-      let value = match date with "now" -> xmp_date (expand_date "now") | x -> x in
-        set_metadata_from_bytes
-          true
-          (set_pdf_info_xml_many changes (Pdf.String value) xmldata pdf)
-          pdf
-
 
 (* Copy an /ID from one file to another *)
 let copy_id keepversion copyfrom copyto =
@@ -877,25 +868,156 @@ let copy_id keepversion copyfrom copyto =
         if copyto.Pdf.major > 1 || keepversion then copyto.Pdf.minor else max copyto.Pdf.minor 1;
       copyto
 
-let replacements pdf =
+(* Create XMP metadata from the /Info dictionary *)
+let create_metadata ?(keepversion=false) pdf =
   let info = get_info_utf8 pdf in
-    [("CREATEDATE", xmp_date (let i = info "/CreationDate" in if i = "" then expand_date "now" else i));
-     ("MODDATE", xmp_date (let i = info "/ModDate" in if i = "" then expand_date "now" else i));
-     ("PRODUCER", info "/Producer");
-     ("CREATOR", info "/Creator");
-     ("TITLE", info "/Title");
-     ("SUBJECT", info "/Subject");
-     ("AUTHOR", info "/Author");
-     ("KEYWORDS", info "/Keywords");
-     ("TRAPPED", info "/Trapped");
-     ("METADATADATE", xmp_date (expand_date "now"))]
+  let text name = xml_escape (info name) in
+  let date name = xmp_date (match info name with "" -> expand_date "now" | d -> d) in
+  let creationdate = date "/CreationDate" in
+  let moddate = date "/ModDate" in
+  let title = text "/Title" in
+  let author = text "/Author" in
+  let subject = text "/Subject" in
+  let creator = text "/Creator" in
+  (* We do not write these when empty. *)
+  let dc_creator =
+    if author = "" then "" else Printf.sprintf
+{|   <dc:creator>
+   <rdf:Seq>
+     <rdf:li>%s</rdf:li>
+   </rdf:Seq>
+   </dc:creator>
+|} author
+  in
+  let dc_description =
+    if subject = "" then "" else Printf.sprintf
+{|   <dc:description>
+   <rdf:Alt>
+     <rdf:li xml:lang='x-default'>%s</rdf:li>
+   </rdf:Alt>
+   </dc:description>
+|} subject
+  in
+  let xmp =
+    Printf.sprintf
+{|%s<x:xmpmeta xmlns:x="adobe:ns:meta/">
 
-let create_metadata pdf =
-  let xmp = ref xmp_template in
-  iter
-    (fun (s, r) -> xmp := string_replace_all s r !xmp)
-    (replacements pdf);
-  set_metadata_from_bytes false (bytes_of_string !xmp) pdf
+<rdf:RDF xmlns:rdf='http://www.w3.org/1999/02/22-rdf-syntax-ns#'
+ xmlns:iX='http://ns.adobe.com/iX/1.0/'>
+
+ <rdf:Description about=''
+  xmlns='http://ns.adobe.com/pdf/1.3/'
+  xmlns:pdf='http://ns.adobe.com/pdf/1.3/'>
+  <pdf:CreationDate>%s</pdf:CreationDate>
+  <pdf:ModDate>%s</pdf:ModDate>
+  <pdf:Producer>%s</pdf:Producer>
+  <pdf:Creator>%s</pdf:Creator>
+  <pdf:Title>%s</pdf:Title>
+  <pdf:Subject>%s</pdf:Subject>
+  <pdf:Author>%s</pdf:Author>
+  <pdf:Keywords>%s</pdf:Keywords>
+  <pdf:Trapped>%s</pdf:Trapped>
+ </rdf:Description>
+
+ <rdf:Description about=''
+  xmlns='http://ns.adobe.com/xap/1.0/'
+  xmlns:xap='http://ns.adobe.com/xap/1.0/'>
+   <xap:CreateDate>%s</xap:CreateDate>
+   <xap:CreatorTool>%s</xap:CreatorTool>
+   <xap:ModifyDate>%s</xap:ModifyDate>
+   <xap:MetadataDate>%s</xap:MetadataDate>
+ </rdf:Description>
+
+ <rdf:Description about=''
+  xmlns='http://purl.org/dc/elements/1.1/'
+  xmlns:dc='http://purl.org/dc/elements/1.1/'>
+   <dc:title>
+   <rdf:Alt>
+     <rdf:li xml:lang='x-default'>%s</rdf:li>
+   </rdf:Alt>
+   </dc:title>
+%s%s </rdf:Description>
+
+</rdf:RDF>
+
+</x:xmpmeta>
+%s|}
+      xpacket_begin creationdate moddate (text "/Producer") creator title subject author
+      (text "/Keywords") (text "/Trapped")
+      creationdate creator moddate (xmp_date (expand_date "now"))
+      title dc_creator dc_description xpacket_end
+  in
+    set_metadata_from_bytes keepversion (bytes_of_string xmp) pdf
+
+(* The XMP properties equivalent to an /Info entry. We always update any which
+   exist. Only the standard one, marked true, is created if absent: pdf:Title
+   and similar are not in the XMP specification, but are found in the wild. *)
+let xmp_properties_of_info = function
+  | "/Title" -> [((adobe, "Title"), false); ((dc, "title"), true)]
+  | "/Author" -> [((adobe, "Author"), false); ((dc, "creator"), true)]
+  | "/Subject" -> [((adobe, "Subject"), false); ((dc, "description"), true)]
+  | "/Keywords" -> [((adobe, "Keywords"), true)]
+  | "/Creator" -> [((adobe, "Creator"), false); ((xmp, "CreatorTool"), true)]
+  | "/Producer" -> [((adobe, "Producer"), true)]
+  | "/CreationDate" -> [((adobe, "CreationDate"), false); ((xmp, "CreateDate"), true)]
+  | "/ModDate" -> [((adobe, "ModDate"), false); ((xmp, "ModifyDate"), true)]
+  | "/Trapped" -> [((adobe, "Trapped"), true)]
+  | _ -> failwith "Unknown call to set_pdf_info"
+
+(* Set an entry in the /Info dictionary, the XMP metadata, or both *)
+let set_pdf_info
+  ?(xmp_also=false) ?(xmp_just_set=false) ?(xmp_create=false) ?(keepversion=false)
+  (key, value, version) pdf
+=
+  if not xmp_just_set then
+    begin
+      let infodict =
+        match Pdf.lookup_direct pdf "/Info" pdf.Pdf.trailerdict with
+        | Some d -> d
+        | None -> Pdf.Dictionary []
+      in
+        let objnum = Pdf.addobj pdf (Pdf.add_dict_entry infodict key value) in
+          pdf.Pdf.trailerdict <-
+            Pdf.add_dict_entry pdf.Pdf.trailerdict "/Info" (Pdf.Indirect objnum);
+          if pdf.Pdf.major = 1 then pdf.Pdf.minor <- max pdf.Pdf.minor version
+    end;
+  if not (xmp_also || xmp_just_set || xmp_create) then pdf else
+    let pdf =
+      if xmp_create && get_metadata pdf = None then create_metadata ~keepversion pdf else pdf
+    in
+      match get_metadata pdf with
+      | None -> pdf
+      | Some xmldata ->
+          let str =
+            match key, value with
+            | ("/CreationDate" | "/ModDate"), Pdf.String s -> xmp_date s
+            | _, Pdf.String s -> Pdftext.utf8_of_pdfdocstring s
+            | _, Pdf.Boolean true -> "True"
+            | _, Pdf.Boolean false -> "False"
+            | _ -> failwith "set_pdf_info: not a string"
+          in
+          let changes =
+            map (fun (field, create) -> (field, create && xmp_create)) (xmp_properties_of_info key)
+          in
+          (* Adobe Reader ignores the XMP metadata in favour of /Info if
+             xmp:MetadataDate is absent or older than /ModDate. So, when they
+             are to differ, we must update it. Otherwise we do not, since Reader
+             may then show as blank any fields which are only in /Info. *)
+          let date = if xmp_just_set then Some (xmp_date (expand_date "now")) else None in
+          (* Adobe Reader shows the entries of dc:subject after those of
+             pdf:Keywords, so the old keywords would remain. *)
+          let remove = if key = "/Keywords" then [(dc, "subject")] else [] in
+            set_metadata_from_bytes true (set_xmp_properties ?date ~remove changes str xmldata) pdf
+
+(* Set the XMP metadata date, creating the field or all the metadata if absent *)
+let set_metadata_date ?(keepversion=false) pdf date =
+  let pdf = if get_metadata pdf = None then create_metadata ~keepversion pdf else pdf in
+    match get_metadata pdf with
+    | None -> pdf
+    | Some xmldata ->
+        let value = match date with "now" -> xmp_date (expand_date "now") | x -> x in
+          set_metadata_from_bytes
+            true (set_xmp_properties [((xmp, "MetadataDate"), true)] value xmldata) pdf
 
 (* Set viewer preferences *)
 let set_viewer_preference (key, value, version) pdf =

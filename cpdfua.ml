@@ -2347,13 +2347,6 @@ let pdfua2_marker year =
   Cpdfmetadata.(E (((rdf, "Description"), [((rdf, "about"), ""); ((Cpdfxmlm.ns_xmlns, "pdfuaid"), pdfuaid)]), [E (((pdfuaid, "part"), []), [D "2"]);
                                                                                                                E (((pdfuaid, "rev"), []), [D (string_of_int year)])])) 
 
-let rec insert_as_rdf_description fragment = function
-  | Cpdfmetadata.E (((_, "RDF"), _) as rdftag, rdfs) ->
-      Cpdfmetadata.E (rdftag, fragment::rdfs)
-  | Cpdfmetadata.E (((_, "xmpmeta"), _) as xmptag, cs) ->
-      Cpdfmetadata.E (xmptag, map (insert_as_rdf_description fragment) cs)
-  | _ -> error "insert_as_rdf_description: could not find insertion point."
-
 let rec delete_pdfua_marker tree =
   let is_pdfuaid = function
   | Cpdfmetadata.E (((pdfuaid, ("part" | "rev" | "amd" | "corr")), _), _) when pdfuaid = Cpdfmetadata.pdfuaid -> true
@@ -2380,8 +2373,8 @@ let mark_inner pdfua_marker pdf =
         let dtd, tree = Cpdfmetadata.xmltree_of_bytes metadata in
         let newtree =
           match Cpdfmetadata.get_data_for Cpdfmetadata.pdfuaid "part" tree with
-          | Some _ -> insert_as_rdf_description pdfua_marker (delete_pdfua_marker tree)
-          | None -> insert_as_rdf_description pdfua_marker tree
+          | Some _ -> Cpdfmetadata.insert_as_rdf_description pdfua_marker (delete_pdfua_marker tree)
+          | None -> Cpdfmetadata.insert_as_rdf_description pdfua_marker tree
         in
           let newbytes = Cpdfmetadata.bytes_of_xmltree (dtd, newtree) in
           let pdf3 = Cpdfmetadata.set_metadata_from_bytes true newbytes pdf in

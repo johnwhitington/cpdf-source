@@ -399,7 +399,7 @@ The XMP metadata stream in the Catalog dictionary does not include the PDF/UA id
 XMP metadata stream does not contain dc:title
 
 - Reference: UA1:7.1-8
-- Remediation: Add a title using `cpdf -set-title "My title" -also-set-xmp in.pdf -o out.pdf`.
+- Remediation: Add a title using `cpdf -set-title "My title" -also-set-or-create-xmp in.pdf -o out.pdf`.
 
 **07-001**
 

@@ -15,8 +15,11 @@ type t =
    _tm_yday : int;
    _tm_isdst : bool}
 
-(** Get the time now *)
+(** Get the time now, in the local time zone *)
 val current_time : unit -> t
+
+(** Get the time now, in UTC *)
+val current_time_utc : unit -> t
 
 (** A dummy time value *)
 val dummy : t

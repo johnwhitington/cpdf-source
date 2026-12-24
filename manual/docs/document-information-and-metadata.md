@@ -20,7 +20,8 @@ cpdf -sig-info [-json] in.pdf
 
 ```
 cpdf -set-title <title of document>
-     [-also-set-xmp] [-just-set-xmp] in.pdf -o out.pdf
+     [-also-set-xmp] [-also-set-or-create-xmp] [-just-set-xmp]
+     in.pdf -o out.pdf
 ```
 
 (Also `-set-author` etc.)
@@ -268,7 +269,7 @@ information dictionary:
 
 (The details of the format for creation and modification dates can be
 found in [Dates](dates.md). Using the date `"now"` uses the time and date at
-which the command is executed (unless the environment variable
+which the command is executed, in UTC (unless the environment variable
 `CPDF_REPRODUCIBLE_DATES` is set to `true`). Note also that `-producer`
 and `-creator` may be used to set the producer and/or the creator when
 writing any file, separate from the operations described in this
@@ -283,9 +284,25 @@ option is added - in which case, it is unprocessed, save for the
 replacement of any octal escape sequence such as `\017`, which is
 replaced by a character of its value (here, 15).
 
-To set also any field in the XMP metadata, add `-also-set-xmp`. The
-field must exist already. To set only the field (not the document
-information dictionary), add `-just-set-xmp` instead.
+To set also any equivalent fields in the XMP metadata, add `-also-set-xmp`. Only fields which exist already are set. To create the field if it is absent, and the XMP metadata itself if there is none, use `-also-set-or-create-xmp` instead. New XMP metadata is made from the document information dictionary, just as with `-create-metadata`. This is usually the better choice, since some PDF viewers, when XMP metadata is present, may show a field which is missing from it as blank, even if it is in the document information dictionary.
+
+To set only the XMP metadata, not the document information dictionary, use `-just-set-xmp`. It may be combined with `-also-set-or-create-xmp` to create the field or the XMP metadata if absent. The XMP metadata date is also set to the present time, since some PDF viewers, such as Adobe Reader, prefer the document information dictionary if its modification date is later than the XMP metadata date, or if there is no XMP metadata date.
+
+These are the XMP fields used. Those in the last column are non-standard, so they are set if they exist, but never added to existing XMP metadata:
+
+| Information | XMP field | Also set if present |
+|---|---|---|
+| Title | `dc:title` | `pdf:Title` |
+| Author | `dc:creator` | `pdf:Author` |
+| Subject | `dc:description` | `pdf:Subject` |
+| Keywords | `pdf:Keywords` |  |
+| Creator | `xmp:CreatorTool` | `pdf:Creator` |
+| Producer | `pdf:Producer` |  |
+| Creation Date | `xmp:CreateDate` | `pdf:CreationDate` |
+| Modification Date | `xmp:ModifyDate` | `pdf:ModDate` |
+| Trapped | `pdf:Trapped` |  |
+
+When `pdf:Keywords` is set, any `dc:subject` field is removed, since some PDF viewers show its contents as additional keywords.
 
 To delete existing non-XMP metadata in line with PDF 2.0, use
 `-remove-dict-entry "/Info"` as described in [Miscellaneous](miscellaneous.md).
@@ -329,7 +346,8 @@ To set the main XMP metadata date field, use:
 `cpdf -set-metadata-date <date> in.pdf -o out.pdf`
 
 The date format is defined in [Dates](dates.md). Using the
-date "now" uses the time and date at which the command is executed.
+date "now" uses the time and date at which the command is executed, in UTC. If
+the field, or the XMP metadata itself, is absent, it is created.
 
 ## Upon Opening a Document
 

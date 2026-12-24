@@ -8,9 +8,12 @@
 - -squeeze-reprocess-pagedata-more removes operators which have no effect
   from page content, form XObjects and Type 3 glyphs, for a little more
   compression
+- Set XMP metadata along with old-style metadata, creating the field or the XMP
+  metadata if absent, with -also-set-or-create-xmp
 
 ### Extended features
 
+- -set-metadata-date creates the field, or the XMP metadata, if absent
 - Any PNG may be used with -png and -draw-png, including palette, interlaced,
   and 16 bit alpha PNGs, and those with a single transparent colour
 - -1bpp-method CCITTG4 no longer requires ImageMagick
@@ -23,6 +26,20 @@
 
 ### Fixes
 
+- -also-set-xmp now sets dc:creator from -set-author rather than -set-creator,
+  and dc:description rather than dc:subject from -set-subject (incompatible
+  change)
+- -also-set-xmp now sets XMP fields given as attributes, and writes dc:title and
+  similar as the arrays the XMP standard requires
+- -set-keywords, when setting XMP metadata, removes any dc:subject field, whose
+  contents Adobe Reader would show as additional keywords
+- The date "now" is written in UTC and marked as such. Before, XMP dates gave
+  local time as if it were UTC
+- Editing XMP metadata no longer removes its xpacket wrapper
+- -just-set-xmp now works without -also-set-xmp, and sets the XMP metadata date
+  so that Adobe Reader uses the new value
+- -create-metadata now writes dc:creator and dc:description, copes with
+  characters such as & in the old-style metadata, and obeys -keep-version
 - -collate, and merges including a file many times, are much faster, use less
   memory, and no longer write duplicate destination names
 - DUP page ranges are much faster on large files

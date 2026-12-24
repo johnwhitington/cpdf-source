@@ -2987,7 +2987,8 @@ given page range, flattening their appearances onto the page as ordinary graphic
 
     \vspace{1.5mm}
     \small\noindent\verb!cpdf -set-title <title of document>!\\
-    \small\noindent\verb!     [-also-set-xmp] [-just-set-xmp] in.pdf -o out.pdf!\\
+    \small\noindent\verb!     [-also-set-xmp] [-also-set-or-create-xmp] [-just-set-xmp]!\\
+    \small\noindent\verb!     in.pdf -o out.pdf!\\
     (Also \texttt{-set-author} etc. See Section \ref{setdocinfo}.)
 
     \vspace{1.5mm}
@@ -3243,7 +3244,7 @@ information dictionary:
 
   \noindent (The details of the format for creation and modification dates can be found
 in Appendix~\ref{dates}. Using the date \texttt{"now"} uses the time and date
-at which the command is executed (unless the environment variable \texttt{CPDF\_REPRODUCIBLE\_DATES} is set to \texttt{true}). Note also that \texttt{-producer} and \texttt{-creator} may be used to set the producer and/or the creator when writing any file, separate from the operations described in this chapter.)
+at which the command is executed, in UTC (unless the environment variable \texttt{CPDF\_REPRODUCIBLE\_DATES} is set to \texttt{true}). Note also that \texttt{-producer} and \texttt{-creator} may be used to set the producer and/or the creator when writing any file, separate from the operations described in this chapter.)
   
   \vspace{2mm}
   For example, to set the title, the full command line would be
@@ -3255,7 +3256,28 @@ at which the command is executed (unless the environment variable \texttt{CPDF\_
 \noindent The text string is considered to be in UTF8 format, unless the \texttt{-raw}
 option is added---in which case, it is unprocessed, save for the replacement of any octal escape sequence such as \texttt{\textbackslash 017}, which is replaced by a character of its value (here, 15).
 
-To set also any field in the XMP metadata, add \texttt{-also-set-xmp}. The field must exist already. To set only the field (not the document information dictionary), add \texttt{-just-set-xmp} instead.
+To set also any equivalent fields in the XMP metadata, add \texttt{-also-set-xmp}. Only fields which exist already are set. To create the field if it is absent, and the XMP metadata itself if there is none, use \texttt{-also-set-or-create-xmp} instead. New XMP metadata is made from the document information dictionary, just as with \texttt{-create-metadata}. This is usually the better choice, since some PDF viewers, when XMP metadata is present, may show a field which is missing from it as blank, even if it is in the document information dictionary.
+
+To set only the XMP metadata, not the document information dictionary, use \texttt{-just-set-xmp}. It may be combined with \texttt{-also-set-or-create-xmp} to create the field or the XMP metadata if absent. The XMP metadata date is also set to the present time, since some PDF viewers, such as Adobe Reader, prefer the document information dictionary if its modification date is later than the XMP metadata date, or if there is no XMP metadata date.
+
+These are the XMP fields used. Those in the last column are non-standard, so they are set if they exist, but never added to existing XMP metadata:
+
+{\small\begin{framed}
+    \noindent\begin{tabular}{lll}
+       \textbf{Information} & \textbf{XMP field} & \textbf{Also set if present} \\
+       Title & \texttt{dc:title} & \texttt{pdf:Title} \\
+       Author & \texttt{dc:creator} & \texttt{pdf:Author} \\
+       Subject & \texttt{dc:description} & \texttt{pdf:Subject} \\
+       Keywords & \texttt{pdf:Keywords} &  \\
+       Creator & \texttt{xmp:CreatorTool} & \texttt{pdf:Creator} \\
+       Producer & \texttt{pdf:Producer} &  \\
+       Creation Date & \texttt{xmp:CreateDate} & \texttt{pdf:CreationDate} \\
+       Modification Date & \texttt{xmp:ModifyDate} & \texttt{pdf:ModDate} \\
+       Trapped & \texttt{pdf:Trapped} &  \\
+    \end{tabular}
+\end{framed}}
+
+\noindent When \texttt{pdf:Keywords} is set, any \texttt{dc:subject} field is removed, since some PDF viewers show its contents as additional keywords.
 
 To delete existing non-XMP metadata in line with PDF 2.0, use \texttt{-remove-dict-entry "/Info"} as described in chapter \ref{chap:misc}.
 
@@ -3307,7 +3329,7 @@ can read it without having to decode the whole PDF. To set the main metadata:
     \noindent\small\verb!cpdf -set-metadata-date <date> in.pdf -o out.pdf!
   \end{framed}
 
-\noindent The date format is defined in Appendix \ref{xmpdate}. Using the date \texttt{"now"} uses the time and date at which the command is executed.
+\noindent The date format is defined in Appendix \ref{xmpdate}. Using the date \texttt{"now"} uses the time and date at which the command is executed, in UTC. If the field, or the XMP metadata itself, is absent, it is created.
 
 
 \section{Upon Opening a Document}
@@ -5586,7 +5608,7 @@ The following table lists each mechanically-verifiable test from the Matterhorn 
 \multicolumn{3}{p{\dimexpr\linewidth-4\tabcolsep\relax}}{Mark the file as PDF/UA using \texttt{cpdf -mark-as ["PDF/UA-1" | "PDF/UA-2"] in.pdf -o out.pdf}.}\\
 
   \textbf{06-003} & \textbf{XMP metadata stream does not contain dc:title} & \textbf{UA1:7.1-8}\\
-\multicolumn{3}{p{\dimexpr\linewidth-4\tabcolsep\relax}}{Add a title using \texttt{cpdf -set-title "My title" -also-set-xmp in.pdf -o out.pdf}.}\\
+\multicolumn{3}{p{\dimexpr\linewidth-4\tabcolsep\relax}}{Add a title using \texttt{cpdf -set-title "My title" -also-set-or-create-xmp in.pdf -o out.pdf}.}\\
 
   \textbf{07-001} & \textbf{ViewerPreferences dictionary of the Catalog dictionary does not contain a DisplayDocTitle entry} & \textbf{UA1:7.1-9}\\
 \multicolumn{3}{p{\dimexpr\linewidth-4\tabcolsep\relax}}{Add the entry with \texttt{cpdf -display-doc-title true in.pdf -o out.pdf}.}\\

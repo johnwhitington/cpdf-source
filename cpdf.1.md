@@ -1284,29 +1284,29 @@ Print the number of pages in the file.
 
 Print information about digital signatures.
 
-**cpdf -set-title \<string>** **in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-title \<string>** **in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
-**cpdf -set-author \<string>** **in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-author \<string>** **in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
-**cpdf -set-subject \<string>** **in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-subject \<string>** **in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
-**cpdf -set-keywords \<string>** **in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-keywords \<string>** **in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
-**cpdf -set-creator \<string>** **in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-creator \<string>** **in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
-**cpdf -set-producer \<string>** **in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-producer \<string>** **in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
 Set metadata.
 
-**cpdf -set-create \<date>** **in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-create \<date>** **in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
-**cpdf -set-modify \<date>** **in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-modify \<date>** **in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
 Set creation or modification dates. See Appendix A of cpdfmanual.pdf for details of the PDF date format.
 
-**cpdf -set-trapped in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-trapped in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
-**cpdf -set-untrapped in.pdf** \[-also-set-xmp] \[-just-set-xmp] **-o out.pdf**
+**cpdf -set-untrapped in.pdf** \[-also-set-xmp] \[-also-set-or-create-xmp] \[-just-set-xmp] **-o out.pdf**
 
 Set the trapped status of a PDF.
 
@@ -1315,9 +1315,19 @@ Set the trapped status of a PDF.
 : Set the XMP metadata if the field is present, in addition to setting the
 old-style PDF metadata.
 
+**-also-set-or-create-xmp**
+
+: The same, but create the field if it is absent, and the XMP metadata if there
+is none.
+
 **-just-set-xmp**
 
-: Just set the XMP metadata, if the field is present, in addition to the old-style PDF metadata.
+: Just set the XMP metadata, if the field is present, not the old-style PDF
+metadata. Add **-also-set-or-create-xmp** to create it if absent. The XMP
+metadata date is also set to the present time.
+
+When **-set-keywords** sets the XMP pdf:Keywords field, any dc:subject field is
+removed, since some viewers show its contents as additional keywords.
 
 **cpdf -set-page-layout \<layout> in.pdf -o out.pdf**
 
@@ -1400,7 +1410,7 @@ Create or replace XMP metadata from old-style metadata.
 
 **cpdf -set-metadata-date \<date> in.pdf -o out.pdf**
 
-Set the XMP metadata date. See Appendix A in cpdfmanual.pdf for date format details.
+Set the XMP metadata date, creating the field or the XMP metadata if absent. See Appendix A in cpdfmanual.pdf for date format details.
 
 **cpdf -add-page-labels in.pdf** \[\<range>] \[-label-style \<style>]
 \[-label-prefix \<string>] \[-label-startval \<n>] \[-labels-progress] **-o out.pdf** 
