@@ -446,7 +446,53 @@ let extract_images_inner ~readname ?name ~raw ?path_to_p2p ?path_to_im encoding 
     readname := names @ !readname;
     iter2 (write_image ~raw ?path_to_p2p ?path_to_im pdf resources) names images
 
-let rec extract_images_form_xobject ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf serial stem pnum form =
+(* Extract images, then any soft masks they have, merging each pair if asked. *)
+let extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding serial pdf resources stem pnum images =
+  let name = ref [] in
+  let maskname = ref [] in
+    extract_images_inner ~readname:name ~raw ?path_to_p2p ?path_to_im encoding serial pdf resources stem pnum images;
+    iter
+      (fun d ->
+         match Pdf.direct pdf d with
+         | Pdf.Stream {contents = (Pdf.Dictionary dict, _)} ->
+             begin match lookup "/SMask" dict with
+             | Some (Pdf.Indirect i) ->
+                 extract_images_inner ~readname:maskname ~raw ?path_to_p2p ?path_to_im encoding serial pdf (Pdf.Dictionary []) (stem ^ "-smask") pnum [Pdf.Indirect i]
+             | _ ->
+                 maskname := "NONE"::!maskname
+             end
+         | _ -> maskname := "NONE"::!maskname)
+      (rev images);
+    if merge_masks then
+      iter2
+        (fun name maskname -> if maskname <> "NONE" then combine_image_and_mask ?path_to_im name maskname stem)
+        !name !maskname
+
+(* The transparency groups of any soft masks in the /ExtGState entries of some
+resources. These are form xobjects, but need not be listed under /XObject. *)
+let softmask_groups pdf resources =
+  match Pdf.lookup_direct pdf "/ExtGState" resources with
+  | Some (Pdf.Dictionary gss) ->
+      option_map
+        (fun (_, gs) ->
+           match Pdf.lookup_direct pdf "/SMask" gs with
+           | Some (Pdf.Dictionary d) ->
+               begin match lookup "/G" d with
+               | Some (Pdf.Indirect i) -> Some (Pdf.Indirect i)
+               | _ -> None
+               end
+           | _ -> None)
+        gss
+  | _ -> []
+
+(* As above, but only those not already in [seen], which is updated. Groups are
+often shared, and may refer to themselves through shared resources. *)
+let new_softmask_groups seen pdf resources =
+  keep
+    (fun g -> if Hashtbl.mem seen g then false else (Hashtbl.add seen g (); true))
+    (softmask_groups pdf resources)
+
+let rec extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf seen serial stem pnum form =
   let resources =
     match Pdf.lookup_direct pdf "/Resources" form with
       Some (Pdf.Dictionary d) -> Pdf.Dictionary d
@@ -463,11 +509,10 @@ let rec extract_images_form_xobject ~raw ?path_to_p2p ?path_to_im encoding dedup
         let already_written, images = List.partition (function Pdf.Indirect n -> mem n !written | _ -> false) images in
           if dedup || dedup_per_page then
             written := (option_map (function Pdf.Indirect n -> Some n | _ -> None) images) @ !written;
-          images, forms
+          images, forms @ new_softmask_groups seen pdf resources
     in
-      iter (extract_images_form_xobject ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf serial stem pnum) forms;
-      let readname = ref [] in
-        extract_images_inner ~readname ~raw ?path_to_p2p ?path_to_im encoding serial pdf resources stem pnum images
+      iter (extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf seen serial stem pnum) forms;
+      extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding serial pdf resources stem pnum images
 
 let extract_inline_images ~raw ?path_to_p2p ?path_to_im encoding pdf page pnum serial stem =
   iter
@@ -522,26 +567,10 @@ let extract_images ~merge_masks ~inline ?(raw=false) ?path_to_p2p ?path_to_im en
                if dedup || dedup_per_page then
                  written := (option_map (function Pdf.Indirect n -> Some n | _ -> None) images) @ !written;
                let forms = keep (fun o -> Pdf.lookup_direct pdf "/Subtype" o = Some (Pdf.Name "/Form")) xobjects in
-               let name = ref [] in
-               let maskname = ref [] in
-                 extract_images_inner ~readname:name ~raw ?path_to_p2p ?path_to_im encoding serial pdf page.Pdfpage.resources stem pnum images;
-                 iter
-                   (fun d ->
-                      match Pdf.direct pdf d with
-                      | Pdf.Stream {contents = (Pdf.Dictionary dict, _)} ->
-                          begin match lookup "/SMask" dict with
-                          | Some (Pdf.Indirect i) ->
-                              extract_images_inner ~readname:maskname ~raw ?path_to_p2p ?path_to_im encoding serial pdf (Pdf.Dictionary []) (stem ^ "-smask") pnum [Pdf.Indirect i]
-                          | _ ->
-                              maskname := "NONE"::!maskname
-                          end
-                      | _ -> maskname := "NONE"::!maskname)
-                   (rev images);
-                 if merge_masks then
-                   iter2
-                     (fun name maskname -> if maskname <> "NONE" then combine_image_and_mask ?path_to_im name maskname stem)
-                     !name !maskname;
-                 iter (extract_images_form_xobject ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf serial stem pnum) forms;
+               let seen = null_hash () in
+               let forms = forms @ new_softmask_groups seen pdf page.Pdfpage.resources in
+                 extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding serial pdf page.Pdfpage.resources stem pnum images;
+                 iter (extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf seen serial stem pnum) forms;
                  if inline then
                    begin
                      extract_inline_images ~raw ?path_to_p2p ?path_to_im encoding pdf page pnum serial stem;
@@ -763,10 +792,12 @@ let image_resolution_json ~inline pdf range dpi =
 (* All the images in file referenced at least once from the given range of pages. *)
 let images ~inline pdf range =
   let images = null_hash () in
-  let formnums = null_hash () in
+  let formnums = null_hash () in (* (page number, object number) of forms done *)
+  let forminlines = null_hash () in (* inline images of each form, by object number *)
   let iifakeobjs = null_hash () in
-  let rec collect_inline_images pagenum stream =
-    if inline then
+  (* Make a fake object for each inline image *)
+  let inline_images stream =
+    if not inline then [] else
       begin
         let resources =
           match Pdf.lookup_direct pdf "/Resources" stream with
@@ -780,20 +811,23 @@ let images ~inline pdf range =
           | _ -> []
         in
           let ops = Pdfops.parse_operators pdf resources contents in
-            iter
+            option_map
               (function
                | Pdfops.InlineImage (dict, _, data) ->
-                   let xobject =
-                     let dict = Pdf.add_dict_entry dict "/Subtype" (Pdf.Name "/Image") in
-                     let dict = Pdf.add_dict_entry dict "/Length" (Pdf.Integer (bytes_size data)) in
-                     let i = Pdf.addobj pdf (Pdf.Stream {contents = dict, Pdf.Got data}) in
-                       Hashtbl.add iifakeobjs i ();
-                       Pdf.Indirect i
-                   in
-                     process_xobject (Pdf.Dictionary []) pagenum (Pdfpage.blankpage Pdfpaper.a4) ("/InlineImage", xobject)
-               | _ -> ())
+                   let dict = Pdf.add_dict_entry dict "/Subtype" (Pdf.Name "/Image") in
+                   let dict = Pdf.add_dict_entry dict "/Length" (Pdf.Integer (bytes_size data)) in
+                   let i = Pdf.addobj pdf (Pdf.Stream {contents = dict, Pdf.Got data}) in
+                     Hashtbl.add iifakeobjs i ();
+                     Some (Pdf.Indirect i)
+               | _ -> None)
               ops
-     end
+      end
+  in
+  let rec process_inline_images pagenum xobjects =
+    iter
+      (fun xobject ->
+         process_xobject (Pdf.Dictionary []) pagenum (Pdfpage.blankpage Pdfpaper.a4) ("/InlineImage", xobject))
+      xobjects
   and process_xobject resources pagenum page (name, xobject) =
     match Pdf.lookup_direct pdf "/Subtype" xobject with
     | Some (Pdf.Name "/Image") ->
@@ -801,7 +835,15 @@ let images ~inline pdf range =
         | Pdf.Indirect i ->
             begin match Hashtbl.find images i with
             | (pagenums, n, w, h, s, bpc, cs, f, mt) ->
-                Hashtbl.replace images i (pagenum::pagenums, n, w, h, s, bpc, cs, f, mt)
+                (* Pages are done one at a time, so this page can only be at the head. *)
+                if hd pagenums <> pagenum then
+                  begin
+                    Hashtbl.replace images i (pagenum::pagenums, n, w, h, s, bpc, cs, f, mt);
+                    (* Any mask is used on this page too. *)
+                    match mt with
+                    | (_, 0) -> ()
+                    | (_, m) -> process_xobject resources pagenum page ("/SMask", Pdf.Indirect m)
+                  end
             | exception Not_found ->
                 let width =
                   match Pdf.lookup_direct_orelse pdf "/Width" "/W" xobject with
@@ -892,37 +934,38 @@ let images ~inline pdf range =
     | Some (Pdf.Name "/Form") ->
         begin match xobject with
         | Pdf.Indirect i ->
-            begin match Hashtbl.find formnums i with
-            | () -> ()
-            | exception Not_found ->
-                let fakeobj =
-                  Pdf.Dictionary
-                    [("/Resources", match Pdf.lookup_direct pdf "/Resources" xobject with Some d -> d | None -> Pdf.Dictionary []);
-                     ("/Contents", Pdf.Indirect i)]
+            if not (Hashtbl.mem formnums (pagenum, i)) then
+              begin
+                Hashtbl.add formnums (pagenum, i) ();
+                let resources =
+                  match Pdf.lookup_direct pdf "/Resources" xobject with Some d -> d | None -> Pdf.Dictionary []
                 in
-                collect_inline_images pagenum fakeobj;
-                Hashtbl.add formnums i ();
-                begin match Pdf.lookup_direct pdf "/Resources" xobject with
-                | Some r ->
-                    begin match Pdf.lookup_direct pdf "/XObject" r with
-                    | Some (Pdf.Dictionary xobjects) -> iter (process_xobject r pagenum page) xobjects
-                    | _ -> ()
-                    end
-                | None -> ()
-                end
-            end
+                let inlines =
+                  match Hashtbl.find forminlines i with
+                  | x -> x
+                  | exception Not_found ->
+                      let x = inline_images (Pdf.Dictionary [("/Resources", resources); ("/Contents", Pdf.Indirect i)]) in
+                        Hashtbl.add forminlines i x;
+                        x
+                in
+                  process_inline_images pagenum inlines;
+                  process_resources pagenum page resources
+              end
         | _ -> ()
         end
     | _ -> ()
+  and process_resources pagenum page resources =
+    begin match Pdf.lookup_direct pdf "/XObject" resources with
+    | Some (Pdf.Dictionary xobjects) -> iter (process_xobject resources pagenum page) xobjects
+    | _ -> ()
+    end;
+    iter (fun g -> process_xobject resources pagenum page ("/G", g)) (softmask_groups pdf resources)
     in
       Cpdfpage.iter_pages
         (fun pagenum page ->
           let fakeobj = Pdf.Dictionary [("/Resources", page.resources); ("/Contents", Pdf.Array page.content)] in
-           collect_inline_images pagenum fakeobj;
-           match Pdf.lookup_direct pdf "/XObject" page.Pdfpage.resources with
-            | Some (Pdf.Dictionary xobjects) ->
-                iter (process_xobject page.Pdfpage.resources pagenum page) xobjects
-            | _ -> ())
+           process_inline_images pagenum (inline_images fakeobj);
+           process_resources pagenum page page.Pdfpage.resources)
         pdf
         range;
         Hashtbl.iter (fun k _ -> Pdf.removeobj pdf k) iifakeobjs;

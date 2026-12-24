@@ -23,6 +23,12 @@
 
 ### Fixes
 
+- -list-images and -extract-images now find images used only within the soft
+  masks of graphics states
+- -extract-images now extracts (and with -merge-masks, merges) the soft masks
+  of images in form XObjects
+- -list-images gives every page number for images in form XObjects shared
+  between pages, and for image masks
 - -remove-page-comments now removes comments from form XObjects, tiling
   patterns and Type 3 glyphs
 - Redaction path handling improvements
