@@ -23,6 +23,12 @@
 
 ### Fixes
 
+- -collate, and merges including a file many times, are much faster, use less
+  memory, and no longer write duplicate destination names
+- DUP page ranges are much faster on large files
+- Merging a file into several places with -process-struct-trees no longer
+  destroys its structure tree
+- Annotations are no longer shared between copies of a page when merging
 - -list-images and -extract-images now find images used only within the soft
   masks of graphics states
 - -extract-images now extracts (and with -merge-masks, merges) the soft masks
