@@ -356,17 +356,19 @@ array of strings.</p>
 </dd>
 <dt><strong>-utf8</strong></dt>
 <dd>
-<p>Read and write string data as UTF8. Almost always the sensible
-option, and will become the default in a future version.</p>
+<p>Has no effect. String data is always read and written as UTF8.</p>
 </dd>
 <dt><strong>-stripped</strong></dt>
 <dd>
-<p>Convert string output to 7 bit ASCII by dropping any high characters.
-To be used with caution.</p>
+<p>Deprecated. Ignored, with a warning.</p>
 </dd>
 <dt><strong>-raw</strong></dt>
 <dd>
-<p>Perform no processing on string outputs.</p>
+<p>With <strong>-add-text</strong>, do not convert the text from UTF8 to
+the font’s encoding (no effect on fonts loaded with
+<strong>-load-ttf</strong>). With <strong>-extract-images</strong> and
+<strong>-extract-single-image</strong>, output .pnm files instead of
+.png. Otherwise ignored, with a warning.</p>
 </dd>
 <dt><strong>-gs</strong> &lt;path&gt;</dt>
 <dd>
@@ -501,7 +503,7 @@ build a blank one with <strong>-create-pdf</strong>.</p>
 <p>We can split an input PDF into its constituent pages, and output one
 PDF for each page or each chunk of pages.</p>
 <p><strong>cpdf -split in.pdf</strong> [-chunk &lt;n&gt;]
-[-process-struct-trees] [-utf8] <strong>-o &lt;format&gt;</strong></p>
+[-process-struct-trees] <strong>-o &lt;format&gt;</strong></p>
 <p>The output format has many options (see cpdfmanual.pdf for details).
 But the simplest is just to number the outputs in sequence. For example
 <strong>cpdf -split in.pdf -o out%%%.pdf</strong> will produce
@@ -516,15 +518,10 @@ out001.pdf, out002.pdf and so on.</p>
 <p>Split the input document’s structure tree into the output
 documents.</p>
 </dd>
-<dt><strong>-utf8</strong></dt>
-<dd>
-<p>This option may be required in the case of some output formats. See
-cpdfmanual.pdf for details.</p>
-</dd>
 </dl>
 <h2 id="splitting-on-bookmarks">Splitting on bookmarks</h2>
 <p><strong>cpdf -split-bookmarks &lt;level&gt; in.pdf</strong>
-[-process-struct-trees] [-utf8] <strong>-o &lt;format&gt;</strong></p>
+[-process-struct-trees] <strong>-o &lt;format&gt;</strong></p>
 <p>Split on bookmark boundaries at a given level, instead of splitting
 on each page. Level 0 is top level, level 1 next, and so on. See above
 for format details.</p>
@@ -534,15 +531,10 @@ for format details.</p>
 <p>Split the input document’s structure tree into the output
 documents.</p>
 </dd>
-<dt><strong>-utf8</strong></dt>
-<dd>
-<p>This option may be required in the case of some output formats. See
-cpdfmanual.pdf for details.</p>
-</dd>
 </dl>
 <h2 id="splitting-to-a-given-size">Splitting to a given size</h2>
 <p><strong>cpdf -split-max &lt;file size&gt; in.pdf</strong>
-[-process-struct-trees] [-utf8] <strong>-o &lt;format&gt; </strong></p>
+[-process-struct-trees] <strong>-o &lt;format&gt; </strong></p>
 <p>Split the file, if possible, to a maximum file size (in bytes) for
 each output PDF. See above for format details.</p>
 <dl>
@@ -551,29 +543,19 @@ each output PDF. See above for format details.</p>
 <p>Split the input document’s structure tree into the output
 documents.</p>
 </dd>
-<dt><strong>-utf8</strong></dt>
-<dd>
-<p>This option may be required in the case of some output formats. See
-cpdfmanual.pdf for details.</p>
-</dd>
 </dl>
 <h2 id="interleaved-splitting">Interleaved splitting</h2>
 <p>We can use <strong>-spray</strong> to write the split pages to more
 than one named output file. When Cpdf runs out of output files, it adds
 the next page to the first output file, and so on until all input pages
 are exhausted.</p>
-<p><strong>cpdf -spray in.pdf</strong> [-process-struct-trees] [-utf8]
+<p><strong>cpdf -spray in.pdf</strong> [-process-struct-trees]
 <strong>-o a.pdf</strong> [-o b.pdf [-o …]]</p>
 <dl>
 <dt><strong>-process-struct-trees</strong></dt>
 <dd>
 <p>Split the input document’s structure tree into the output
 documents.</p>
-</dd>
-<dt><strong>-utf8</strong></dt>
-<dd>
-<p>This option may be required in the case of some output formats. See
-cpdfmanual.pdf for details.</p>
 </dd>
 </dl>
 <h1 id="pages">3. PAGES</h1>
@@ -810,11 +792,9 @@ slower.</p>
 <p>Remove output intents, a colour-matching system for documents
 intended to be printed.</p>
 <h1 id="bookmarks">6. BOOKMARKS</h1>
-<p><strong>cpdf -list-bookmarks</strong> <strong>in.pdf</strong>
-[-utf8]</p>
+<p><strong>cpdf -list-bookmarks</strong> <strong>in.pdf</strong></p>
 <p>Print bookmark data to standard output. The data includes level,
-title, page number linked to, and full link data. Use
-<strong>-utf8</strong> always. For example:</p>
+title, page number linked to, and full link data. For example:</p>
 <pre><code>0 &quot;Part 1&quot; 1 open
 1 &quot;Part 1A&quot; 2 &quot;[2 /XYZ 200 400 null]&quot;
 1 &quot;Part 1B&quot; 3
@@ -1429,8 +1409,8 @@ flatten or avoid flattening with, for example -annot-type /Link or
 -annot-no-type /Link/Highlight.</p>
 <h1 id="document-information-and-metadata">11. DOCUMENT INFORMATION AND
 METADATA</h1>
-<p><strong>cpdf -info[-json]</strong> <strong>in.pdf</strong> [-utf8]
-[-in | -cm | -mm]</p>
+<p><strong>cpdf -info[-json]</strong> <strong>in.pdf</strong> [-in | -cm
+| -mm]</p>
 <p>Print info about a document in plain text (<strong>-info</strong>) or
 JSON (<strong>-info-json</strong>). For example:</p>
 <pre><code>cpdf -info pdf_reference.pdf
@@ -1476,10 +1456,6 @@ XMP dc:title: PDF Reference, version 1.6
 XMP dc:creator: Adobe Systems Incorporated
 XMP dc:description: Adobe Portable Document Format (PDF)</code></pre>
 <dl>
-<dt><strong>-utf8</strong></dt>
-<dd>
-<p>Output in UTF8 format (plain text only)</p>
-</dd>
 <dt><strong>-in</strong> / <strong>-mm</strong> /
 <strong>-cm</strong></dt>
 <dd>
@@ -2028,7 +2004,7 @@ e.g:</p>
 <h1 id="pdf-and-json">15. PDF AND JSON</h1>
 <p><strong>cpdf in.pdf -output-json</strong>
 [-output-json-parse-content-streams] [-output-json-no-stream-data]
-[-output-json-decompress-streams] [-output-json-clean-strings] [-utf8]
+[-output-json-decompress-streams] [-output-json-clean-strings]
 <strong>-o out.json</strong></p>
 <p>Convert PDF to a JSON format which may be inspected, or edited and
 round-tripped back into PDF.</p>
@@ -2048,12 +2024,7 @@ round-tripping.</p>
 </dd>
 <dt><strong>-output-json-clean-strings</strong></dt>
 <dd>
-<p>Deprecated in favour of <strong>-utf8</strong> below.</p>
-</dd>
-<dt><strong>-utf8</strong></dt>
-<dd>
-<p>Use UTF8 rather than PDFDocEncoding for strings, to make them more
-easily editable.</p>
+<p>Deprecated, since strings are now written as UTF8.</p>
 </dd>
 </dl>
 <p><strong>cpdf -j in.json -o out.pdf</strong></p>

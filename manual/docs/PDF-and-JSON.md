@@ -8,7 +8,6 @@ cpdf in.pdf -output-json -o out.json
      [-output-json-no-stream-data]
      [-output-json-decompress-streams]
      [-output-json-clean-strings]
-     [-utf8]
 ```
 
 ```
@@ -67,9 +66,7 @@ Objects are formatted thus:
 - Streams are `{"S": [dict, data]}`
 
 - Strings are converted to JSON string format in a way which, when
-  reversed, results in the original string. For best results when
-  editing files, use the `-utf8` option. The string representation is
-  again reversible, but easier to edit. Unicode strings are written as
+  reversed, results in the original string. Unicode strings are written as
   `{"U": "the text"}`.
 
 Here is an example of the output for a small PDF:
@@ -136,8 +133,8 @@ and decompresses them.
 
 The option `-output-json-clean-strings` converts any UTF16BE strings
 with no high bytes to PDFDocEncoding prior to output, so that editing
-them is easier. *Note: this is deprecated as of version 2.6 in favour of
-[`-utf8`]*.
+them is easier. *Note: this is deprecated, since strings are now written
+as UTF8*.
 
 ## Converting JSON to PDF
 

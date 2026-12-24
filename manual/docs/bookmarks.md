@@ -3,7 +3,7 @@
 <div class="synopsis" markdown>
 
 ```
-cpdf -list-bookmarks [-utf8] in.pdf
+cpdf -list-bookmarks in.pdf
 ```
 
 ```
@@ -65,10 +65,7 @@ the result might be:
 If the page number is 0, it indicates that clicking on that entry
 doesn't move to a page.
 
-By default, Cpdf converts unicode to ASCII text, dropping characters
-outside the ASCII range. To prevent this, and return unicode UTF8
-output, add the `-utf8` option to the command. To prevent any
-processing, use the `-raw` option. See [Text Encodings](basic-usage.md#text-encodings) for more information. A newline in a bookmark
+The output is unicode UTF8. See [Text Encodings](basic-usage.md#text-encodings) for more information. A newline in a bookmark
 is represented as `"\n"`.
 
 By using `-list-bookmarks-json` instead, the bookmarks are formatted as

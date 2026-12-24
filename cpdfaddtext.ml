@@ -6,8 +6,9 @@ open Cpdferror
 (** Rotation *)
 type rotation = Rot0 | Rot90 | Rot180 | Rot270
 
-(* Process UTF8 text to charcodes, given the charcode extractor of a font. *)
-let charcodes_of_utf8 ?(quiet=false) extractor s =
+(* Process UTF8 text to charcodes, given the charcode extractor of a font. If
+[two_byte], as for a composite font, each charcode is written as two bytes. *)
+let charcodes_of_utf8 ?(quiet=false) ?(two_byte=false) extractor s =
   let codepoints = Pdftext.codepoints_of_utf8 s in
     let charcodes =
       option_map
@@ -19,7 +20,9 @@ let charcodes_of_utf8 ?(quiet=false) extractor s =
                None)
         codepoints
     in
-    implode (map char_of_int charcodes)
+    if two_byte
+      then implode (flatten (map (fun c -> [char_of_int ((c lsr 8) land 0xff); char_of_int (c land 0xff)]) charcodes))
+      else implode (map char_of_int charcodes)
 
 (* Get the width of some text in the given font *)
 let width_of_text font text =
@@ -56,8 +59,10 @@ let text_width_of_named_font pdf page fontname s =
         | Pdftext.SimpleFont {fontmetrics = Some _} -> width_of_text font charcodes
         | _ -> error (Printf.sprintf "cannot find the width of text in font %s" fontname)
 
+(* With [raw], text in a standard or existing font is already charcodes. (In an
+embedded font, we choose the charcodes, so the text is always UTF8.) *)
 let ops
-  rotation font fontpack fontpackpdfobjs fontname longest_w x y rotate hoffset voffset outline linewidth
+  ~raw rotation font fontpack fontpackpdfobjs fontname longest_w x y rotate hoffset voffset outline linewidth
   unique_fontname unique_fontnames unique_extgstatename colour fontsize text textwidth position
   rot rot_h_offset rot_v_offset font_extractor
 =
@@ -72,7 +77,7 @@ let ops
               (Cpdfembed.show_runs triples))
     | None ->
         match font with
-        | Some f -> [Pdfops.Op_Tf (unique_fontname, fontsize); Cpdfembed.show_text f (charcodes_of_utf8 (Lazy.force font_extractor) text)]
+        | Some f -> [Pdfops.Op_Tf (unique_fontname, fontsize); Cpdfembed.show_text f (if raw then text else charcodes_of_utf8 (Lazy.force font_extractor) text)]
         | None -> [Pdfops.Op_Tf (unique_fontname, fontsize); Pdfops.Op_Tj text]
   in
     [Pdfops.begin_artifact;
@@ -370,7 +375,7 @@ let addtext
           match font with
           | Some (Pdftext.StandardFont (f, encoding)) ->
               (* Measure just what [ops] will show: the same charcodes, kerned. *)
-              let charcodes = charcodes_of_utf8 ~quiet:true (Lazy.force font_extractor) text in
+              let charcodes = if raw then text else charcodes_of_utf8 ~quiet:true (Lazy.force font_extractor) text in
               let rawwidth = Pdfstandard14.textwidth !Cpdfembed.do_kern encoding f charcodes in
                 (float rawwidth *. fontsize) /. 1000.
           | Some font ->
@@ -433,10 +438,19 @@ let addtext
           let ops, urls, x, y, hoffset, voffset, text, joffset, rot, rot_h_offset, rot_v_offset, rotate =
             let text = process_text time text (replace_pairs info pdf endpage filename bates batespad num page) in
             let text, urls = get_urls_line text in
-            (* For a standard font, calc_textwidth finds the charcodes itself. *)
-            let is_standard = match font with Some (Pdftext.StandardFont _) -> true | _ -> false in
-            let lines = map (fun text -> if raw || is_standard || fontpack <> None then text else charcodes_of_utf8 (Lazy.force extractor) text) lines in
             let expanded_lines = expand_lines info text time pdf endpage filename bates batespad num page lines in
+            (* For a font we add, calc_textwidth and ops find the charcodes. For
+            an existing font, we do so here, once the specials are expanded, and
+            move the URL positions to match. *)
+            let text, urls, expanded_lines =
+              if raw || font <> None then text, urls, expanded_lines else
+                let extractor, two_byte = Lazy.force extractor in
+                let convert ~quiet = charcodes_of_utf8 ~quiet ~two_byte extractor in
+                let convert_pos p = String.length (convert ~quiet:true (String.sub text 0 p)) in
+                  convert ~quiet:false text,
+                  map (fun (url, s, e) -> (url, convert_pos s, convert_pos e)) urls,
+                  map (convert ~quiet:true) expanded_lines
+            in
             let textwidth = calc_textwidth text
             and allwidths = map calc_textwidth expanded_lines in
               let longest_w = last (sort compare allwidths) in
@@ -555,11 +569,11 @@ let addtext
               in
                 match font with
                 | Some f ->
-                    ops rotation font fontpack fontpackpdfobjs fontname longest_w (x +. shift_x) (y +. shift_y) rotate hoffset voffset outline linewidth
+                    ops ~raw rotation font fontpack fontpackpdfobjs fontname longest_w (x +. shift_x) (y +. shift_y) rotate hoffset voffset outline linewidth
                     unique_fontname unique_fontnames unique_extgstatename colour fontsize text textwidth position rot rot_h_offset rot_v_offset font_extractor,
                     urls, x, y, hoffset, voffset, text, joffset, rot, rot_h_offset, rot_v_offset, rotate
                 | None ->
-                    ops rotation font fontpack fontpackpdfobjs fontname longest_w (x +. shift_x) (y +. shift_y) rotate hoffset voffset outline linewidth
+                    ops ~raw rotation font fontpack fontpackpdfobjs fontname longest_w (x +. shift_x) (y +. shift_y) rotate hoffset voffset outline linewidth
                     fontname unique_fontnames None colour fontsize text textwidth position rot rot_h_offset rot_v_offset font_extractor,
                     urls, x, y, hoffset, voffset, text, joffset, rot, rot_h_offset, rot_v_offset, rotate
           in
@@ -685,10 +699,12 @@ let
   let used = null_hash () in
   let lines = map unescape_string (split_at_newline text) in
   let info = bookmark_info pdf in
+  (* Raw text need not be valid UTF8. *)
+  let raw_charcodes = raw && (match cpdffont with Cpdfembed.EmbedInfo _ -> false | _ -> true) in
   iter2
     (fun num page ->
        let expanded_lines = expand_lines info text time pdf endpage filename bates batespad num page lines in
-         let codepoints = map Pdftext.codepoints_of_utf8 expanded_lines in
+         let codepoints = map (if raw_charcodes then (fun s -> map int_of_char (explode s)) else Pdftext.codepoints_of_utf8) expanded_lines in
          iter (iter (fun x -> Hashtbl.replace used x ())) codepoints)
     pages
     (map (fun x -> List.nth ps (x - 1)) pages);
@@ -734,7 +750,10 @@ let
     (* The font is read once, not for every line on every page: reading it
     parses any /ToUnicode CMap. *)
     let extractor =
-      lazy (Pdftext.charcode_extractor_of_font_real ~debug:false (Pdftext.read_font pdf fontpdfobj))
+      lazy
+        (let font = Pdftext.read_font pdf fontpdfobj in
+         let two_byte = match font with Pdftext.CIDKeyedFont _ -> true | _ -> false in
+           Pdftext.charcode_extractor_of_font_real ~debug:false font, two_byte)
     in
     let font_extractor =
       lazy (match font with

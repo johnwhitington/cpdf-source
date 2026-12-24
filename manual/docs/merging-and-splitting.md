@@ -16,19 +16,19 @@ cpdf -portfolio in.pdf -pf <filename>
 ```
 
 ```
-cpdf -split in.pdf [-chunk <chunksize>] [-process-struct-trees] [-utf8] -o <format>
+cpdf -split in.pdf [-chunk <chunksize>] [-process-struct-trees] -o <format>
 ```
 
 ```
-cpdf -split-bookmarks <level> in.pdf [-utf8] [-process-struct-trees] -o <format>
+cpdf -split-bookmarks <level> in.pdf [-process-struct-trees] -o <format>
 ```
 
 ```
-cpdf -split-max <file size> in.pdf [-utf8] [-process-struct-trees] -o <format>
+cpdf -split-max <file size> in.pdf [-process-struct-trees] -o <format>
 ```
 
 ```
-cpdf -spray in.pdf [-utf8] [-process-struct-trees] -o a.pdf [-o b.pdf [-o ...]]
+cpdf -spray in.pdf [-process-struct-trees] -o a.pdf [-o b.pdf [-o ...]]
 ```
 
 </div>

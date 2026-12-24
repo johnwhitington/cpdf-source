@@ -205,7 +205,7 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 
 \noindent Split \texttt{in.pdf} into ten-page chunks, writing them to \texttt{Chunk001.pdf}, \texttt{Chunk002.pdf} etc.
 
-\begin{framed}\noindent\texttt{cpdf -split-bookmarks 0 in.pdf -utf8 -o @B.pdf}\end{framed}
+\begin{framed}\noindent\texttt{cpdf -split-bookmarks 0 in.pdf -o @B.pdf}\end{framed}
 
 \noindent Split \texttt{in.pdf} on bookmark boundaries, writing each to a file whose name is the bookmark label.
 
@@ -279,7 +279,7 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 
 \section*{\hyperref[chap:6]{Chapter 6: Bookmarks}}
 
-\begin{framed}\noindent\texttt{cpdf -list-bookmarks -utf8 in.pdf}\end{framed}
+\begin{framed}\noindent\texttt{cpdf -list-bookmarks in.pdf}\end{framed}
 
 \noindent List the bookmarks in \texttt{in.pdf}. 
 
@@ -347,7 +347,7 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 
 \section*{\hyperref[chap:11]{Chapter 11: Document Information and Metadata}}
 
-\begin{framed}\noindent\texttt{cpdf -info -utf8 in.pdf}\end{framed}
+\begin{framed}\noindent\texttt{cpdf -info in.pdf}\end{framed}
 
 \noindent List document metadata for  \texttt{in.pdf}.
 
@@ -432,7 +432,7 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 \section*{\hyperref[chap:15]{Chapter 15: PDF and JSON}}
 
 \begin{framed}
- \noindent\small\verb?cpdf in.pdf -output-json -utf8 -output-json-parse-content-streams?\\
+ \noindent\small\verb?cpdf in.pdf -output-json -output-json-parse-content-streams?\\
  \noindent\small\verb?     -o out.json?
 \end{framed}
 
@@ -1054,7 +1054,7 @@ the command line or configuration files. These are:
   \noindent\small\verb!-dump-attachments!
 \end{framed}
 
-\noindent There are three options to control how the text is interpreted:
+\noindent The text is always Unicode UTF8. Versions of Cpdf before 3.0 converted output to 7 bit ASCII by default, and had three options to control this:
 
 \begin{framed}
   \noindent\small\verb!-utf8!\\
@@ -1062,11 +1062,7 @@ the command line or configuration files. These are:
   \noindent\small\verb!-raw!
 \end{framed}
 
-\noindent Add \verb!-utf8! to use Unicode UTF8, \verb!-stripped! to convert to 7
-bit ASCII by dropping any high characters, or \verb!-raw! to perform no
-processing. The default unless specified in the documentation for an individual operation is \verb!-stripped!.
-
-In modern usage, \texttt{-utf8} is almost always the sensible option. But for historical reasons it would be the default.
+\noindent The option \verb!-utf8! is still accepted, but is no longer needed. The option \verb!-stripped! is ignored, with a warning. The option \verb!-raw! is now used only when adding text (see Chapter \ref{chap:8}) and when extracting images (see Chapter \ref{chap:13}). It is otherwise ignored, with a warning.
 
 \section{Line Endings}
 
@@ -1133,18 +1129,18 @@ We can incrementally update a PDF by adding \texttt{-update} to a Cpdf command:
 
   \vspace{1.5mm}
   \noindent\verb!cpdf -split in.pdf [-chunk <chunksize>] [-process-struct-trees]!\\
-  \noindent\verb!     [-utf8] -o <format>!
-
-  \vspace{1.5mm}
-  \noindent\verb!cpdf -split-bookmarks <level> in.pdf [-utf8] [-process-struct-trees]!\\
   \noindent\verb!     -o <format>!
 
   \vspace{1.5mm}
-  \noindent\verb!cpdf -split-max <file size> in.pdf [-utf8] [-process-struct-trees]!\\
+  \noindent\verb!cpdf -split-bookmarks <level> in.pdf [-process-struct-trees]!\\
   \noindent\verb!     -o <format>!
 
   \vspace{1.5mm}
-  \noindent\verb!cpdf -spray in.pdf [-utf8] [-process-struct-trees]!\\
+  \noindent\verb!cpdf -split-max <file size> in.pdf [-process-struct-trees]!\\
+  \noindent\verb!     -o <format>!
+
+  \vspace{1.5mm}
+  \noindent\verb!cpdf -spray in.pdf [-process-struct-trees]!\\
   \noindent\verb!     -o a.pdf [-o b.pdf [-o ...]]!
   \end{framed}
 
@@ -1931,7 +1927,7 @@ We have discussed only methods of compression which do not remove content or met
 \chapter{Bookmarks}\label{chap:6}\pagestyle{fancy}
 
   \begin{framed}
-  \small\noindent\verb!cpdf -list-bookmarks [-utf8] in.pdf!
+  \small\noindent\verb!cpdf -list-bookmarks in.pdf!
 
   \vspace{1.5mm}
   \small\noindent\verb!cpdf -list-bookmarks-json [-preserve-actions] in.pdf!
@@ -1990,10 +1986,7 @@ the file is loaded. Then the destination (see below). For example, upon executin
 
 \noindent If the page number is 0, it indicates that clicking on that entry doesn't move to a page.
 
-By default, Cpdf converts unicode to ASCII text, dropping characters outside
-the ASCII range. To prevent this, and return unicode UTF8 output, add the
-\texttt{-utf8} option to the command. To prevent any processing, use the
-\texttt{-raw} option. See Section \ref{textencodings} for more information. A newline in a bookmark is represented as \texttt{"\textbackslash n"}.
+The output is unicode UTF8. See Section \ref{textencodings} for more information. A newline in a bookmark is represented as \texttt{"\textbackslash n"}.
 
 By using \texttt{-list-bookmarks-json} instead, the bookmarks are formatted as a JSON array, in order, of dictionaries formatted thus:
 
@@ -2977,7 +2970,7 @@ given page range, flattening their appearances onto the page as ordinary graphic
 \index{metadata}
   \begin{framed}
 
-    \small\noindent\verb!cpdf -info[-json] [-utf8] [-in | -cm | -mm] in.pdf!
+    \small\noindent\verb!cpdf -info[-json] [-in | -cm | -mm] in.pdf!
 
     \vspace{1.5mm}
     \small\noindent\verb!cpdf -page-info[-json] [-in | -cm | -mm] in.pdf [<range>]!
@@ -3096,7 +3089,7 @@ XMP dc:description: Adobe Portable Document Format (PDF)
 \noindent The details of the format for creation and modification dates can be found in
 Appendix~\ref{dates}. If page boxes vary among pages, the entry will read \texttt{various}. Add \texttt{-in}, \texttt{-cm} or \texttt{-mm} to print boxes in inches, centimetres, or millimetres instead of points.
 
-By default, Cpdf strips to ASCII, discarding character codes in excess of 127. In order to preserve the original unicode, add the \texttt{-utf8} option. To disable all post-processing of the string, add \texttt{-raw}. See Section \ref{textencodings} for more information.
+The output is unicode UTF8. See Section \ref{textencodings} for more information.
 
 The \texttt{-info-json} operation prints the information in JSON format instead. For example:
 
@@ -3256,8 +3249,7 @@ at which the command is executed, in UTC (unless the environment variable \textt
     \noindent\small\verb!cpdf -set-title "A Night in London" in.pdf -o out.pdf!
   \end{framed}
 
-\noindent The text string is considered to be in UTF8 format, unless the \texttt{-raw}
-option is added---in which case, it is unprocessed, save for the replacement of any octal escape sequence such as \texttt{\textbackslash 017}, which is replaced by a character of its value (here, 15).
+\noindent The text string is considered to be in UTF8 format.
 
 To set also any equivalent fields in the XMP metadata, add \texttt{-also-set-xmp}. Only fields which exist already are set. To create the field if it is absent, and the XMP metadata itself if there is none, use \texttt{-also-set-or-create-xmp} instead. New XMP metadata is made from the document information dictionary, just as with \texttt{-create-metadata}. This is usually the better choice, since some PDF viewers, when XMP metadata is present, may show a field which is missing from it as blank, even if it is in the document information dictionary.
 
@@ -3654,7 +3646,7 @@ The \texttt{-dump-attachments} operation, when given a PDF file and a directory 
     \noindent\small\verb!cpdf -dump-attachments in.pdf -o /home/fred/attachments!
   \end{framed}
 
-\noindent  Unless either the \texttt{-raw} or \texttt{-utf8} option is given, the filenames are stripped of dubious special characters before writing. It is converted from unicode to 7 bit ASCII, and the following characters are removed, in addition to any character with ASCII code less than 32:
+\noindent The filenames are UTF8, and are stripped of dubious special characters before writing. The following characters are removed, in addition to any character with ASCII code less than 32:
 
   \begin{framed}
   \centering
@@ -4217,8 +4209,7 @@ We may extract a font file by giving the page number and the PDF font resource n
   \noindent\verb!     [-output-json-parse-content-streams]!\\
   \noindent\verb!     [-output-json-no-stream-data]!\\
   \noindent\verb!     [-output-json-decompress-streams]!\\
-  \noindent\verb!     [-output-json-clean-strings]!\\
-  \noindent\verb!     [-utf8]!
+  \noindent\verb!     [-output-json-clean-strings]!
 
 \vspace{1.5mm}
 
@@ -4266,7 +4257,7 @@ number, and flags used when writing (which may be required when reading):
   \item Names are written as \texttt{\{"N":\ "/Pages"\}}
   \item Indirect references are integers
   \item Streams are \texttt{\{"S":\ [dict, data]\}}
-  \item Strings are converted to JSON string format in a way which, when reversed, results in the original string. For best results when editing files, use the \texttt{-utf8} option. The string representation is again reversible, but easier to edit. Unicode strings are written as \texttt{\{"U":\ "the text"\}}.
+  \item Strings are converted to JSON string format in a way which, when reversed, results in the original string. Unicode strings are written as \texttt{\{"U":\ "the text"\}}.
 \end{itemize}
 
 \noindent Here is an example of the output for a small PDF:
@@ -4331,7 +4322,7 @@ number, and flags used when writing (which may be required when reading):
 
 The option \texttt{-output-json-decompress-streams} keeps the streams intact, and decompresses them.
 
-The option \texttt{-output-json-clean-strings} converts any UTF16BE strings with no high bytes to PDFDocEncoding prior to output, so that editing them is easier. \textit{Note: this is deprecated as of version 2.6 in favour of \texttt{\textup{-utf8}}}.
+The option \texttt{-output-json-clean-strings} converts any UTF16BE strings with no high bytes to PDFDocEncoding prior to output, so that editing them is easier. \textit{Note: this is deprecated, since strings are now written as UTF8}.
 
 \section{Converting JSON to PDF}
 

@@ -99,10 +99,8 @@ must exist prior to the call.
 
 `cpdf -dump-attachments in.pdf -o /home/fred/attachments`
 
-Unless either the `-raw` or `-utf8` option is given, the filenames are
-stripped of dubious special characters before writing. It is converted
-from unicode to 7 bit ASCII, and the following characters are removed,
-in addition to any character with ASCII code less than 32:
+The filenames are UTF8, and are stripped of dubious special characters
+before writing. The following characters are removed, in addition to any character with ASCII code less than 32:
 
 ` / ? < > \ : * | " ^ + =`
 

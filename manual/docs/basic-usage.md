@@ -521,19 +521,17 @@ command line or configuration files. These are:
     -list-annotations
     -dump-attachments
 
-There are three options to control how the text is interpreted:
+The text is always Unicode UTF8. Versions of Cpdf before 3.0 converted
+output to 7 bit ASCII by default, and had three options to control this:
 
     -utf8
     -stripped
     -raw
 
-Add `-utf8` to use Unicode UTF8, `-stripped` to convert to 7 bit ASCII
-by dropping any high characters, or `-raw` to perform no processing. The
-default unless specified in the documentation for an individual
-operation is `-stripped`.
-
-In modern usage, `-utf8` is almost always the sensible option. But for
-historical reasons it would be the default.
+The option `-utf8` is still accepted, but is no longer needed. The option
+`-stripped` is ignored, with a warning. The option `-raw` is now used only
+when [adding text](text-and-stamps.md) and when
+[extracting images](images.md). It is otherwise ignored, with a warning.
 
 ## Line Endings
 

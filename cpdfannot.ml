@@ -43,13 +43,13 @@ let rec subtype_of_string = function
       | _ -> Pdfannot.Unknown s
 
 (* List annotations, simple old style. *)
-let get_annotation_string encoding pdf annot =
+let get_annotation_string pdf annot =
   match Pdf.lookup_direct pdf "/Contents" annot with
-  | Some (Pdf.String s) -> Cpdfmetadata.encode_output encoding s
+  | Some (Pdf.String s) -> Pdftext.utf8_of_pdfdocstring s
   | _ -> ""
 
-let print_annotation encoding pdf num s =
-  let s = get_annotation_string encoding pdf s in
+let print_annotation pdf num s =
+  let s = get_annotation_string pdf s in
   match s with
   | "" -> ()
   | s ->
@@ -57,14 +57,14 @@ let print_annotation encoding pdf num s =
     flprint s;
     flprint "\n"
 
-let list_page_annotations encoding pdf num page =
+let list_page_annotations pdf num page =
   match Pdf.lookup_direct pdf "/Annots" page.Pdfpage.rest with
   | Some (Pdf.Array annots) ->
-      iter (print_annotation encoding pdf num) (map (Pdf.direct pdf) annots)
+      iter (print_annotation pdf num) (map (Pdf.direct pdf) annots)
   | _ -> ()
 
-let list_annotations range encoding pdf =
-  Cpdfpage.iter_pages (list_page_annotations encoding pdf) pdf range
+let list_annotations range pdf =
+  Cpdfpage.iter_pages (list_page_annotations pdf) pdf range
 
 (* New, JSON style *)
 let rewrite_destination f d =
@@ -189,7 +189,7 @@ let get_annotations_json ?subtypes ?subtypes_no pdf range =
     Pdfio.bytes_of_string (Cpdfyojson.Safe.pretty_to_string json)
 
 (* Return annotations *)
-let get_annotations encoding pdf =
+let get_annotations pdf =
   let pages = Pdfpage.pages_of_pagetree pdf in
     flatten
       (map2
@@ -197,7 +197,7 @@ let get_annotations encoding pdf =
          match Pdf.lookup_direct pdf "/Annots" page.Pdfpage.rest with
          | Some (Pdf.Array annots) ->
              let strings =
-               map (get_annotation_string encoding pdf) (map (Pdf.direct pdf) annots)
+               map (get_annotation_string pdf) (map (Pdf.direct pdf) annots)
              in
                combine (many pagenumber (length strings)) strings
          | _ -> [])

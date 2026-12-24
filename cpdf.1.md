@@ -162,17 +162,18 @@ strings.
 
 **-utf8**
 
-: Read and write string data as UTF8. Almost always the sensible option, and
-will become the default in a future version.
+: Has no effect. String data is always read and written as UTF8.
 
 **-stripped**
 
-: Convert string output to 7 bit ASCII by dropping any high characters. To be
-used with caution.
+: Deprecated. Ignored, with a warning.
 
 **-raw**
 
-: Perform no processing on string outputs.
+: With **-add-text**, do not convert the text from UTF8 to the font's encoding
+(no effect on fonts loaded with **-load-ttf**).
+With **-extract-images** and **-extract-single-image**, output .pnm files instead
+of .png. Otherwise ignored, with a warning.
 
 **-gs** \<path>
 
@@ -296,7 +297,7 @@ The input **in.pdf** here is the main file. You can build a blank one with **-cr
 We can split an input PDF into its constituent pages, and output one PDF for
 each page or each chunk of pages.
 
-**cpdf -split in.pdf** \[-chunk \<n>] \[-process-struct-trees] \[-utf8] **-o
+**cpdf -split in.pdf** \[-chunk \<n>] \[-process-struct-trees] **-o
 \<format>**
 
 The output format has many options (see cpdfmanual.pdf for details). But the
@@ -311,14 +312,9 @@ simplest is just to number the outputs in sequence. For example **cpdf -split in
 
 : Split the input document's structure tree into the output documents.
 
-**-utf8**
-
-: This option may be required in the case of some output formats. See
-cpdfmanual.pdf for details.
-
 ## Splitting on bookmarks
 
-**cpdf -split-bookmarks \<level> in.pdf** \[-process-struct-trees] \[-utf8] **-o \<format>**
+**cpdf -split-bookmarks \<level> in.pdf** \[-process-struct-trees] **-o \<format>**
 
 Split on bookmark boundaries at a given level, instead of splitting on each
 page. Level 0 is top level, level 1 next, and so on. See above for format
@@ -328,15 +324,10 @@ details.
 
 : Split the input document's structure tree into the output documents.
 
-**-utf8**
-
-: This option may be required in the case of some output formats. See
-cpdfmanual.pdf for details.
-
 ## Splitting to a given size
 
 
-**cpdf -split-max \<file size> in.pdf** \[-process-struct-trees] \[-utf8] **-o \<format>
+**cpdf -split-max \<file size> in.pdf** \[-process-struct-trees] **-o \<format>
 **
 
 Split the file, if possible, to a maximum file size (in bytes) for each output
@@ -346,27 +337,17 @@ PDF. See above for format details.
 
 : Split the input document's structure tree into the output documents.
 
-**-utf8**
-
-: This option may be required in the case of some output formats. See
-cpdfmanual.pdf for details.
-
 ## Interleaved splitting
 
 We can use **-spray** to write the split pages to more than one named output
 file. When Cpdf runs out of output files, it adds the next page to the first
 output file, and so on until all input pages are exhausted.
 
-**cpdf -spray in.pdf** \[-process-struct-trees] \[-utf8] **-o a.pdf** \[-o b.pdf \[-o ...]]
+**cpdf -spray in.pdf** \[-process-struct-trees] **-o a.pdf** \[-o b.pdf \[-o ...]]
 
 **-process-struct-trees**
 
 : Split the input document's structure tree into the output documents.
-
-**-utf8**
-
-: This option may be required in the case of some output formats. See
-cpdfmanual.pdf for details.
 
 # 3. PAGES
 
@@ -601,10 +582,10 @@ Remove output intents, a colour-matching system for documents intended to be pri
 
 # 6. BOOKMARKS
 
-**cpdf -list-bookmarks** **in.pdf** \[-utf8]
+**cpdf -list-bookmarks** **in.pdf**
 
 Print bookmark data to standard output. The data includes level, title,
-page number linked to, and full link data. Use **-utf8** always. For example:
+page number linked to, and full link data. For example:
 
 ```
 0 "Part 1" 1 open
@@ -1206,7 +1187,7 @@ flattening with, for example -annot-type /Link or -annot-no-type /Link/Highlight
 
 # 11. DOCUMENT INFORMATION AND METADATA
 
-**cpdf -info\[-json]** **in.pdf** \[-utf8] \[-in | -cm | -mm]
+**cpdf -info\[-json]** **in.pdf** \[-in | -cm | -mm]
 
 Print info about a document in plain text (**-info**) or JSON (**-info-json**). For example:
 
@@ -1254,10 +1235,6 @@ XMP dc:title: PDF Reference, version 1.6
 XMP dc:creator: Adobe Systems Incorporated
 XMP dc:description: Adobe Portable Document Format (PDF)
 ```
-
-**-utf8**
-
-: Output in UTF8 format (plain text only)
 
 **-in** / **-mm** / **-cm**
 
@@ -1806,7 +1783,7 @@ cpdf -extract-font 5,/F50 in.pdf -o out.ttf
 
 **cpdf in.pdf -output-json** \[-output-json-parse-content-streams]
 \[-output-json-no-stream-data] \[-output-json-decompress-streams]
-\[-output-json-clean-strings] \[-utf8] **-o out.json**
+\[-output-json-clean-strings] **-o out.json**
 
 Convert PDF to a JSON format which may be inspected, or edited and
 round-tripped back into PDF.
@@ -1825,11 +1802,7 @@ round-tripped back into PDF.
 
 **-output-json-clean-strings**
 
-: Deprecated in favour of **-utf8** below.
-
-**-utf8**
-
-: Use UTF8 rather than PDFDocEncoding for strings, to make them more easily editable.
+: Deprecated, since strings are now written as UTF8.
 
 **cpdf -j in.json -o out.pdf**
 

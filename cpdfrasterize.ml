@@ -265,7 +265,7 @@ let write_images tempfiles path_to_ghostscript gs_quiet device res quality boxna
      "-dJPEGQ=" ^ string_of_int quality; "-sOutputFile=" ^ output; "-sPageList=" ^ pagelist;
      "-r" ^ string_of_float gs_res; tmppdf]
   in
-  let outs = map (fun pnum -> (pnum, Cpdfbookmarks.name_of_spec Cpdfmetadata.UTF8 [] pdf 0 spec pnum "" 0 0)) pnums in
+  let outs = map (fun pnum -> (pnum, Cpdfbookmarks.name_of_spec [] pdf 0 spec pnum "" 0 0)) pnums in
   let names = map snd outs in
   begin match option_map output_dir_problem names with
   | reason::_ -> rasterization_failed ~reason tmppdf

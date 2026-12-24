@@ -382,15 +382,17 @@ let write_image ~raw ?path_to_p2p ?path_to_im pdf resources name image =
   | Pdfimage.Raw (w, h, Pdfimage.BPP24, stream) ->
       let pnm = name ^ ".pnm" in
       let png = name ^ ".png" in
-      deferred_claim [pnm; png];
+      deferred_claim (if raw then [pnm] else [pnm; png]);
       let fh = open_out_bin pnm in
         pnm_to_channel_24 fh w h stream;
         close_out fh;
+        (* If raw, the .pnm is the output, whichever tools are available. *)
+        if not raw then
         begin match path_to_p2p with
         | None ->
           begin match path_to_im with
             None ->
-              if not raw then Pdfe.log "Neither pnm2png nor imagemagick found. Specify with -p2p or -im\n"
+              Pdfe.log "Neither pnm2png nor imagemagick found. Specify with -p2p or -im\n"
           | Some path_to_im ->
             run_or_defer ~outputs:[pnm; png] (Filename.quote_command path_to_im [pnm; png])
               (function
@@ -413,12 +415,17 @@ let write_image ~raw ?path_to_p2p ?path_to_im pdf resources name image =
 let written = ref []
 
 let combine_image_and_mask ?path_to_im name maskname stem =
-  (* Look for name.png or name.jpg, maskname.png. Make name-maskname-combined.png *)
+  (* Look for name.pnm, name.png or name.jpg, and maskname.pnm or maskname.png.
+  A .pnm is present only if it was not to be converted, for example with -raw.
+  If so, any .png is from an earlier run. Make name-maskname-combined.png *)
   flush_deferred ();
   let full_name =
-    if Sys.file_exists (name ^ ".png") then name ^ ".png"
-    else if Sys.file_exists (name ^ ".jpg") then name ^ ".jpg"
-    else (name ^ ".pnm")
+    if Sys.file_exists (name ^ ".pnm") then name ^ ".pnm"
+    else if Sys.file_exists (name ^ ".png") then name ^ ".png"
+    else name ^ ".jpg"
+  in
+  let mask_name =
+    if Sys.file_exists (maskname ^ ".pnm") then maskname ^ ".pnm" else maskname ^ ".png"
   in
   match path_to_im with
   | None -> error "combine_image_and_mask: imagemagick not found"
@@ -426,12 +433,12 @@ let combine_image_and_mask ?path_to_im name maskname stem =
       let out =
         image_command
           (Filename.quote_command path_to_im
-            [full_name; maskname ^ ".png"; "-compose"; "CopyOpacity"; "-composite";
+            [full_name; mask_name; "-compose"; "CopyOpacity"; "-composite";
              Filename.dirname stem  ^ Filename.dir_sep ^ Filename.basename name ^ "-" ^ Filename.basename maskname ^ "-combined" ^ ".png"])
       in
         if out > 0 then Pdfe.log "could not combine image and mask"
 
-let extract_images_inner ~readname ?name ~raw ?path_to_p2p ?path_to_im encoding serial pdf resources stem pnum images =
+let extract_images_inner ~readname ?name ~raw ?path_to_p2p ?path_to_im serial pdf resources stem pnum images =
   let names =
     map
       (fun image ->
@@ -439,7 +446,7 @@ let extract_images_inner ~readname ?name ~raw ?path_to_p2p ?path_to_im encoding 
            (* Abuse @S *)
            let stem = string_replace_all "%objnum" "@S" stem in
              Cpdfbookmarks.name_of_spec
-               encoding [] pdf 0 (stem ^ "-p" ^ string_of_int pnum)
+               [] pdf 0 (stem ^ "-p" ^ string_of_int pnum)
                (let r = !serial in serial := !serial + 1; r) "" (match image with Pdf.Indirect i -> i | _ -> 0) 0)
       images
   in
@@ -447,17 +454,17 @@ let extract_images_inner ~readname ?name ~raw ?path_to_p2p ?path_to_im encoding 
     iter2 (write_image ~raw ?path_to_p2p ?path_to_im pdf resources) names images
 
 (* Extract images, then any soft masks they have, merging each pair if asked. *)
-let extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding serial pdf resources stem pnum images =
+let extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im serial pdf resources stem pnum images =
   let name = ref [] in
   let maskname = ref [] in
-    extract_images_inner ~readname:name ~raw ?path_to_p2p ?path_to_im encoding serial pdf resources stem pnum images;
+    extract_images_inner ~readname:name ~raw ?path_to_p2p ?path_to_im serial pdf resources stem pnum images;
     iter
       (fun d ->
          match Pdf.direct pdf d with
          | Pdf.Stream {contents = (Pdf.Dictionary dict, _)} ->
              begin match lookup "/SMask" dict with
              | Some (Pdf.Indirect i) ->
-                 extract_images_inner ~readname:maskname ~raw ?path_to_p2p ?path_to_im encoding serial pdf (Pdf.Dictionary []) (stem ^ "-smask") pnum [Pdf.Indirect i]
+                 extract_images_inner ~readname:maskname ~raw ?path_to_p2p ?path_to_im serial pdf (Pdf.Dictionary []) (stem ^ "-smask") pnum [Pdf.Indirect i]
              | _ ->
                  maskname := "NONE"::!maskname
              end
@@ -492,7 +499,7 @@ let new_softmask_groups seen pdf resources =
     (fun g -> if Hashtbl.mem seen g then false else (Hashtbl.add seen g (); true))
     (softmask_groups pdf resources)
 
-let rec extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf seen serial stem pnum form =
+let rec extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im dedup dedup_per_page pdf seen serial stem pnum form =
   let resources =
     match Pdf.lookup_direct pdf "/Resources" form with
       Some (Pdf.Dictionary d) -> Pdf.Dictionary d
@@ -511,10 +518,10 @@ let rec extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im e
             written := (option_map (function Pdf.Indirect n -> Some n | _ -> None) images) @ !written;
           images, forms @ new_softmask_groups seen pdf resources
     in
-      iter (extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf seen serial stem pnum) forms;
-      extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding serial pdf resources stem pnum images
+      iter (extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im dedup dedup_per_page pdf seen serial stem pnum) forms;
+      extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im serial pdf resources stem pnum images
 
-let extract_inline_images ~raw ?path_to_p2p ?path_to_im encoding pdf page pnum serial stem =
+let extract_inline_images ~raw ?path_to_p2p ?path_to_im pdf page pnum serial stem =
   iter
     (function
      | Pdfops.InlineImage (dict, _, data) ->
@@ -524,14 +531,14 @@ let extract_inline_images ~raw ?path_to_p2p ?path_to_im encoding pdf page pnum s
          let stem = string_replace_all "%objnum" "@S" stem in
          let name =
            Cpdfbookmarks.name_of_spec
-             encoding [] pdf 0 (stem ^ "-p" ^ string_of_int pnum ^ "-inline")
+             [] pdf 0 (stem ^ "-p" ^ string_of_int pnum ^ "-inline")
              (let r = !serial in serial := !serial + 1; r) "" 0 0
          in
            write_image ~raw ?path_to_p2p ?path_to_im pdf page.Pdfpage.resources name fakeobj
      | _ -> ())
     (Pdfops.parse_operators pdf page.Pdfpage.resources page.Pdfpage.content)
 
-let extract_inline_images_form ~raw ?path_to_p2p ?path_to_im encoding pdf pnum serial stem form =
+let extract_inline_images_form ~raw ?path_to_p2p ?path_to_im pdf pnum serial stem form =
   let fakepage =
     {Pdfpage.content = [form];
      Pdfpage.mediabox = Pdf.Array [Pdf.Integer 0; Pdf.Integer 0; Pdf.Integer 0; Pdf.Integer 0];
@@ -539,9 +546,9 @@ let extract_inline_images_form ~raw ?path_to_p2p ?path_to_im encoding pdf pnum s
      Pdfpage.rotate = Pdfpage.Rotate0;
      Pdfpage.rest = Pdf.Dictionary []}
   in
-    extract_inline_images ~raw ?path_to_p2p ?path_to_im encoding pdf fakepage pnum serial stem
+    extract_inline_images ~raw ?path_to_p2p ?path_to_im pdf fakepage pnum serial stem
 
-let extract_images ~merge_masks ~inline ?(raw=false) ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf range stem =
+let extract_images ~merge_masks ~inline ?(raw=false) ?path_to_p2p ?path_to_im dedup dedup_per_page pdf range stem =
   with_deferred_jobs (fun () ->
   Hashtbl.clear jbig2_globals;
   jbig2_serial := 0;
@@ -569,27 +576,27 @@ let extract_images ~merge_masks ~inline ?(raw=false) ?path_to_p2p ?path_to_im en
                let forms = keep (fun o -> Pdf.lookup_direct pdf "/Subtype" o = Some (Pdf.Name "/Form")) xobjects in
                let seen = null_hash () in
                let forms = forms @ new_softmask_groups seen pdf page.Pdfpage.resources in
-                 extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding serial pdf page.Pdfpage.resources stem pnum images;
-                 iter (extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im encoding dedup dedup_per_page pdf seen serial stem pnum) forms;
+                 extract_images_and_masks ~merge_masks ~raw ?path_to_p2p ?path_to_im serial pdf page.Pdfpage.resources stem pnum images;
+                 iter (extract_images_form_xobject ~merge_masks ~raw ?path_to_p2p ?path_to_im dedup dedup_per_page pdf seen serial stem pnum) forms;
                  if inline then
                    begin
-                     extract_inline_images ~raw ?path_to_p2p ?path_to_im encoding pdf page pnum serial stem;
-                     iter (extract_inline_images_form ~raw ?path_to_p2p ?path_to_im encoding pdf pnum serial stem) forms;
+                     extract_inline_images ~raw ?path_to_p2p ?path_to_im pdf page pnum serial stem;
+                     iter (extract_inline_images_form ~raw ?path_to_p2p ?path_to_im pdf pnum serial stem) forms;
                    end;
                  if !Cpdfutil.progress then deferred_eprint ".")
           pages
           (indx pages);
           if !Cpdfutil.progress then deferred_eprint "\n")
 
-let extract_single_image ~merge_masks ?(raw=false) ?path_to_p2p ?path_to_im encoding pdf objnum stem =
+let extract_single_image ~merge_masks ?(raw=false) ?path_to_p2p ?path_to_im pdf objnum stem =
   let name = ref [] in
   let maskname = ref [] in
-  extract_images_inner ~readname:name ~name:stem ~raw ?path_to_p2p ?path_to_im encoding (ref 0) pdf (Pdf.Dictionary []) stem 0 [Pdf.Indirect objnum];
+  extract_images_inner ~readname:name ~name:stem ~raw ?path_to_p2p ?path_to_im (ref 0) pdf (Pdf.Dictionary []) stem 0 [Pdf.Indirect objnum];
   begin match Pdf.direct pdf (Pdf.Indirect objnum) with
   | Pdf.Stream {contents = (Pdf.Dictionary dict, _)}->
       begin match lookup "/SMask" dict with
       | Some (Pdf.Indirect i) ->
-          extract_images_inner ~readname:maskname ~name:(stem ^ "-smask") ~raw ?path_to_p2p ?path_to_im encoding (ref 0) pdf (Pdf.Dictionary []) stem 0 [Pdf.Indirect i]
+          extract_images_inner ~readname:maskname ~name:(stem ^ "-smask") ~raw ?path_to_p2p ?path_to_im (ref 0) pdf (Pdf.Dictionary []) stem 0 [Pdf.Indirect i]
       | _ -> ()
       end
   | _ -> ()

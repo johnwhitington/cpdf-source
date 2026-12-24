@@ -1,16 +1,5 @@
 (** Metadata *)
 
-(** {2 Types and Exceptions} *)
-
-(** Possible output encodings for some function. [Raw] does no processing at
-all - the PDF string is output as-is. [UTF8] converts losslessly to UTF8.
-[Stripped] extracts the unicode codepoints and returns only those which
-correspond to 7 bit ASCII. *)
-type encoding = Raw | UTF8 | Stripped
-
-(** Encode a string using a given encoding. *) 
-val encode_output : encoding -> string -> string
-
 (** {2 Metadata and settings} *)
 
 (** [copy_id keepversion copyfrom copyto] copies the ID, if any, from
@@ -53,11 +42,11 @@ val set_version : int -> Pdf.t -> unit
 from the /Info dictionary, returning it as a UTF8 string *)
 val get_info_utf8 : Pdf.t -> string -> string
 
-(** Output to standard output general information about a PDF. *)
-val output_info : ?json:(string * Cpdfyojson.Safe.t) list ref -> encoding -> Pdfunits.t -> Pdf.t -> unit
+(** Output to standard output general information about a PDF, in UTF8. *)
+val output_info : ?json:(string * Cpdfyojson.Safe.t) list ref -> Pdfunits.t -> Pdf.t -> unit
 
 (** Output to standard output information from any XMP metadata stream in a PDF. *)
-val output_xmp_info : ?json:(string * Cpdfyojson.Safe.t) list ref -> encoding -> Pdfunits.t -> Pdf.t -> unit
+val output_xmp_info : ?json:(string * Cpdfyojson.Safe.t) list ref -> Pdfunits.t -> Pdf.t -> unit
 
 (** Create XMP metadata from scratch. If [keepversion] is set, the PDF version
 will not be altered. *)

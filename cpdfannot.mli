@@ -44,8 +44,9 @@ val subtype_of_string : string -> Pdfannot.subtype
 
 (* {2 Old-style functions} *)
 
-(** Return the annotations as a simple old-style (pagenumber, content) list. *)
-val get_annotations : Cpdfmetadata.encoding -> Pdf.t -> (int * string) list
+(** Return the annotations as a simple old-style (pagenumber, content) list. The
+content is UTF8. *)
+val get_annotations : Pdf.t -> (int * string) list
 
-(** List the annotations to standard output in a given encoding. *)
-val list_annotations : int list -> Cpdfmetadata.encoding -> Pdf.t -> unit
+(** List the annotations to standard output, in UTF8. *)
+val list_annotations : int list -> Pdf.t -> unit

@@ -31,6 +31,13 @@
   a table of contents, drawing, and making redaction overlays. -text-width
   includes the kerning. Fonts embedded with -embed-std14 are kerned identically
   to the standard fonts they replace. Use -no-kern for the old behaviour
+- Text output is now always UTF8, so -utf8 is no longer needed. This includes
+  -info, -list-bookmarks, -list-annotations, -output-json, and -print-dict-entry
+  with -json. JSON strings are written as {"U": "..."} where possible
+  (incompatible change)
+- -stripped is ignored, with a warning. -raw applies only to -add-text,
+  -extract-images and -extract-single-image, and is otherwise ignored, with a
+  warning.
 
 ### Fixes
 
@@ -71,6 +78,12 @@
   from them, drawing them, or rasterizing to greyscale JPEG
 - Bookmark titles and other text strings containing bytes undefined in
   PDFDocEncoding, such as control characters, can now be read
+- -extract-images -raw and -extract-single-image -raw write .pnm files again,
+  rather than converting them to .png with ImageMagick
+- -add-text -raw now accepts text which is not valid UTF8, and passes it to
+  a standard font or a font from the existing file unaltered
+- -add-text, when using a font from the existing file, now converts the text to
+  the font's encoding, rather than just writing it as UTF8
 - More robust reading of JPEG2000, JBIG2, and PNG dimensions, with errors for
   unsuitable files instead of bad output
 

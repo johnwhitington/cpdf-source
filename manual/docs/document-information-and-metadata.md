@@ -3,7 +3,7 @@
 <div class="synopsis" markdown>
 
 ```
-cpdf -info[-json] [-utf8] [-in | -cm | -mm] in.pdf
+cpdf -info[-json] [-in | -cm | -mm] in.pdf
 ```
 
 ```
@@ -135,9 +135,7 @@ found in [Dates](dates.md). If page boxes vary among pages, the entry will read
 `various`. Add `-in`, `-cm` or `-mm` to print boxes in inches,
 centimetres, or millimetres instead of points.
 
-By default, Cpdf strips to ASCII, discarding character codes in excess
-of 127. In order to preserve the original unicode, add the `-utf8`
-option. To disable all post-processing of the string, add `-raw`.
+The output is unicode UTF8. See [Text Encodings](basic-usage.md#text-encodings) for more information.
 
 The `-info-json` operation prints the information in JSON format
 instead. For example:
@@ -279,10 +277,7 @@ For example, to set the title, the full command line would be
 
 `cpdf -set-title "A Night in London" in.pdf -o out.pdf`
 
-The text string is considered to be in UTF8 format, unless the `-raw`
-option is added - in which case, it is unprocessed, save for the
-replacement of any octal escape sequence such as `\017`, which is
-replaced by a character of its value (here, 15).
+The text string is considered to be in UTF8 format.
 
 To set also any equivalent fields in the XMP metadata, add `-also-set-xmp`. Only fields which exist already are set. To create the field if it is absent, and the XMP metadata itself if there is none, use `-also-set-or-create-xmp` instead. New XMP metadata is made from the document information dictionary, just as with `-create-metadata`. This is usually the better choice, since some PDF viewers, when XMP metadata is present, may show a field which is missing from it as blank, even if it is in the document information dictionary.
 

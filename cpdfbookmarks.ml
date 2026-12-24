@@ -209,14 +209,13 @@ let output_json_marks output calculate_page_number pdf fastrefnums marks =
   let json = `List (map json_of_mark marks) in
     output.Pdfio.output_string (J.pretty_to_string json)
 
-let process_string encoding s =
-  if encoding = Cpdfmetadata.Raw then s else
+let process_string s =
   let rec replace c x y = function
   | [] -> []
   | h::t when h = c -> x::y::replace c x y t
   | h::t -> h::replace c x y t
   in
-    (* Convert to UTF8, raw, or stripped, and escape backslashed and quotation marks *)
+    (* Convert to UTF8, and escape backslashes and quotation marks *)
     let codepoints =
       try Pdftext.codepoints_of_pdfdocstring s with
         e -> Pdfe.logf "Warning: %s, returning the empty string\n" (Printexc.to_string e); []
@@ -228,24 +227,11 @@ let process_string encoding s =
         and q = int_of_char '\"' in
           replace q bs q (replace nl bs n (replace bs bs bs codepoints))
       in
-        let process_stripped escaped =
-          let b = Buffer.create 200 in
-            iter
-              (fun x ->
-                 if x <= 127 then Buffer.add_char b (char_of_int x))
-              escaped;
-            Buffer.contents b
-        in
-        match encoding with
-        | Cpdfmetadata.UTF8 ->
-            begin try Pdftext.utf8_of_codepoints escaped with
-              e -> Pdfe.logf "Warning: %s, returning the empty string\n" (Printexc.to_string e); ""
-            end
-        | Cpdfmetadata.Stripped -> process_stripped escaped
-        | Cpdfmetadata.Raw -> s
+        try Pdftext.utf8_of_codepoints escaped with
+          e -> Pdfe.logf "Warning: %s, returning the empty string\n" (Printexc.to_string e); ""
 
 (* List the bookmarks in the given range to the given output *)
-let list_bookmarks ~json ~json_preserve_actions encoding range pdf output =
+let list_bookmarks ~json ~json_preserve_actions range pdf output =
   let bookmarks = Pdfmarks.read_bookmarks ~preserve_actions:(json && json_preserve_actions) pdf in
   let refnums = Pdf.page_reference_numbers pdf in
   let rangetable = hashset_of_list range in
@@ -280,7 +266,7 @@ let list_bookmarks ~json ~json_preserve_actions encoding range pdf output =
                output.Pdfio.output_string
                  (Printf.sprintf "%i \"%s\" %i%s %s\n"
                    mark.Pdfmarks.level
-                   (process_string encoding mark.Pdfmarks.text)
+                   (process_string mark.Pdfmarks.text)
                    (calculate_page_number mark)
                    (if mark.Pdfmarks.isopen then " open" else "")
                    (output_string_of_target pdf fastrefnums mark.Pdfmarks.target)))
@@ -288,10 +274,10 @@ let list_bookmarks ~json ~json_preserve_actions encoding range pdf output =
 
 let get_bookmarks_json ~json_preserve_actions pdf =
   let o, br = Pdfio.input_output_of_bytes (20 * 1024) in
-    list_bookmarks ~json:true ~json_preserve_actions Cpdfmetadata.UTF8 (ilist 1 (Pdfpage.endpage pdf)) pdf o;
+    list_bookmarks ~json:true ~json_preserve_actions (ilist 1 (Pdfpage.endpage pdf)) pdf o;
     Pdfio.extract_bytes_from_input_output o br
 
-let get_bookmark_name encoding pdf marks splitlevel n _ =
+let get_bookmark_name pdf marks splitlevel n _ =
   let refnums = Pdf.page_reference_numbers pdf in
   let fastrefnums = hashtable_of_dictionary (combine refnums (indx refnums)) in
   match keep (function m -> n = Pdfpage.pagenumber_of_target ~fastrefnums pdf m.Pdfmarks.target && m.Pdfmarks.level <= splitlevel) marks with
@@ -304,7 +290,7 @@ let get_bookmark_name encoding pdf marks splitlevel n _ =
 (* @E means end page of this section *)
 (* @B means bookmark name at start page *)
 (* @b52@ means bookmark name at start page truncated to 52 characters using crude UTF8 truncation. *)
-let process_others encoding marks pdf splitlevel filename sequence startpage endpage s =
+let process_others marks pdf splitlevel filename sequence startpage endpage s =
   let trim_utf8 len l =
     let l = try take l len with _ -> l in
     (* This truncator is far from perfect, but it does yield a valid UTF8 string, when given one. *)
@@ -354,17 +340,17 @@ let process_others encoding marks pdf splitlevel filename sequence startpage end
           let width, rest = find_ats 0 t in
             procss (rev (explode (string_of_int_width width endpage)) @ prev) rest
       | '@'::'B'::t ->
-          procss (rev (explode (get_bookmark_name encoding pdf marks splitlevel startpage pdf)) @ prev) t
+          procss (rev (explode (get_bookmark_name pdf marks splitlevel startpage pdf)) @ prev) t
       | '@'::'b'::t ->
           let number, rest = cleavewhile (function '0'..'9' -> true | _ -> false) t in
           begin try ignore (int_of_string (implode number)) with _ -> error "Bad @b spec" end;
-          let text = trim_utf8 (int_of_string (implode number)) (explode (get_bookmark_name encoding pdf marks splitlevel startpage pdf)) in
+          let text = trim_utf8 (int_of_string (implode number)) (explode (get_bookmark_name pdf marks splitlevel startpage pdf)) in
             procss (rev text @ prev) (if rest = [] then [] else tl rest)
       | h::t -> procss (h::prev) t
     in
        implode (procss [] (explode s))
 
-let name_of_spec encoding marks (pdf : Pdf.t) splitlevel spec n filename startpage endpage =
+let name_of_spec marks (pdf : Pdf.t) splitlevel spec n filename startpage endpage =
   let fill l n =
     let chars = explode (string_of_int n) in
       if length chars > l
@@ -376,9 +362,9 @@ let name_of_spec encoding marks (pdf : Pdf.t) splitlevel spec n filename startpa
         let percents, after = cleavewhile (eq '%') including in
           if percents = []
             then
-              process_others encoding marks pdf splitlevel filename n startpage endpage spec
+              process_others marks pdf splitlevel filename n startpage endpage spec
             else
-              process_others encoding marks pdf splitlevel filename n startpage endpage
+              process_others marks pdf splitlevel filename n startpage endpage
               (implode before ^ fill (length percents) n ^ implode after)
 
 (* Indent bookmarks in each file by one and add a title bookmark pointing to the first page. *)

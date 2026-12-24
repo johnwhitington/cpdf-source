@@ -53,7 +53,7 @@ Cpdf.
 > Split `in.pdf` into ten-page chunks, writing them to `Chunk001.pdf`,
 `Chunk002.pdf` etc.
 
-`cpdf -split-bookmarks 0 in.pdf -utf8 -o @B.pdf`
+`cpdf -split-bookmarks 0 in.pdf -o @B.pdf`
 
 > Split `in.pdf` on bookmark boundaries, writing each to a file whose name
 is the bookmark label.
@@ -132,7 +132,7 @@ structure of the PDF file to save space.
 
 ### [Bookmarks](bookmarks.md)
 
-`cpdf -list-bookmarks -utf8 in.pdf`
+`cpdf -list-bookmarks in.pdf`
 
 > List the bookmarks in `in.pdf`.
 
@@ -204,7 +204,7 @@ to file `out.json`.
 
 ### [Document Information and Metadata](document-information-and-metadata.md)
 
-`cpdf -info -utf8 in.pdf`
+`cpdf -info in.pdf`
 
 > List document metadata for `in.pdf`.
 
@@ -295,7 +295,7 @@ imagemagick).
 
 ### [PDF and JSON](PDF-and-JSON.md)
 
-`cpdf in.pdf -output-json -utf8 -output-json-parse-content-streams -o out.json`
+`cpdf in.pdf -output-json -output-json-parse-content-streams -o out.json`
 
 > Write the PDF in JSON format to the given file, parsing its content
 streams into individual JSON objects too.

@@ -613,7 +613,7 @@ type args =
    mutable process_struct_trees : bool;
    mutable remove_duplicate_fonts : bool;
    mutable remove_duplicate_streams : bool;
-   mutable encoding : Cpdfmetadata.encoding;
+   mutable raw : bool;
    mutable scale : float;
    mutable copyfontpage : int;
    mutable copyfontname : string option;
@@ -798,7 +798,7 @@ let args =
    process_struct_trees = false;
    remove_duplicate_fonts = false;
    remove_duplicate_streams = false;
-   encoding = Cpdfmetadata.Stripped;
+   raw = false;
    scale = 1.;
    copyfontpage = 1;
    copyfontname = None;
@@ -988,7 +988,7 @@ let reset_arguments () =
   args.process_struct_trees <- false;
   args.remove_duplicate_fonts <- false;
   args.remove_duplicate_streams <- false;
-  args.encoding <- Cpdfmetadata.Stripped;
+  args.raw <- false;
   args.scale <- 1.;
   args.copyfontpage <- 1;
   args.copyfontname <- None;
@@ -1498,14 +1498,14 @@ let specs =
        Arg.Unit (fun () -> args.recrypt <- true),
        " Keep this file's encryption when writing");
    ("-raw",
-      Arg.Unit (fun () -> args.encoding <- Cpdfmetadata.Raw),
-      " Do not process text");
+      Arg.Unit (fun () -> args.raw <- true),
+      " With -extract-images, write .pnm not .png. With -add-text, do not process text");
    ("-stripped",
-      Arg.Unit (fun () -> args.encoding <- Cpdfmetadata.Stripped),
-      " Process text by simple stripping to ASCII");
+      Arg.Unit (fun () -> Pdfe.log "Warning: -stripped is no longer supported, and is ignored. Output is UTF8.\n"),
+      " Deprecated: does nothing. Output is UTF8.");
    ("-utf8",
-      Arg.Unit (fun () -> args.encoding <- Cpdfmetadata.UTF8),
-      " Process text by conversion to UTF8 Unicode");
+      Arg.Unit (fun () -> ()),
+      " Has no effect: UTF8 is the default");
    ("-fast",
       Arg.Unit (fun () -> args.fast <- true),
       " Speed over correctness with malformed documents");
@@ -3305,27 +3305,11 @@ let rec get_pdf_from_input_kind ?(read_lazy=false) ?(decrypt=true) ?(fail=false)
         args.was_encrypted <- Pdfcrypt.is_encrypted pdf;
         if decrypt then decrypt_if_necessary input op pdf else pdf
 
-let rec unescape_octals prev = function
-  | [] -> rev prev
-  | '\\'::('0'..'9' as a)::('0'..'9' as b)::('0'..'9' as c)::t ->
-       let chr = char_of_int (int_of_string ("0o" ^ implode [a;b;c])) in
-         unescape_octals (chr::prev) t
-  | '\\'::'\\'::t -> unescape_octals ('\\'::prev) t
-  | h::t -> unescape_octals (h::prev) t
-
-let unescape_octals s =
-  implode (unescape_octals [] (explode s))
-
-let process s = 
-  if args.encoding <> Cpdfmetadata.Raw
-    then Pdftext.pdfdocstring_of_utf8 s
-    else unescape_octals s
-
 let set_producer s pdf =
-  ignore (Cpdfmetadata.set_pdf_info ("/Producer", Pdf.String (process s), 0) pdf)
+  ignore (Cpdfmetadata.set_pdf_info ("/Producer", Pdf.String (Pdftext.pdfdocstring_of_utf8 s), 0) pdf)
 
 let set_creator s pdf =
-  ignore (Cpdfmetadata.set_pdf_info ("/Creator", Pdf.String (process s), 0) pdf)
+  ignore (Cpdfmetadata.set_pdf_info ("/Creator", Pdf.String (Pdftext.pdfdocstring_of_utf8 s), 0) pdf)
 
 (* Are two filenames the same file? If the files can be found, we compare device
 and inode, so that differently-written names for the same file are caught. *)
@@ -3610,7 +3594,7 @@ let fast_write_split_pdfs
              let name =
                if names <> [] then List.nth names (number - 1) else
                  Cpdfbookmarks.name_of_spec
-                   args.encoding marks main_pdf splitlevel spec number
+                   marks main_pdf splitlevel spec number
                    (stem original_filename) startpage endpage
              in
                (* pdf_of_pages returns only the objects reachable from the new
@@ -3722,7 +3706,7 @@ let write_json output pdf =
   | Stdout ->
       Cpdfjson.to_output
         (Pdfio.output_of_channel stdout)
-        ~utf8:(args.encoding = Cpdfmetadata.UTF8)
+        ~utf8:true
         ~parse_content:args.jsonparsecontentstreams
         ~no_stream_data:args.jsonnostreamdata
         ~decompress_streams:args.jsondecompressstreams
@@ -3733,7 +3717,7 @@ let write_json output pdf =
         (fun f ->
            Cpdfjson.to_output
              (Pdfio.output_of_channel f)
-             ~utf8:(args.encoding = Cpdfmetadata.UTF8)
+             ~utf8:true
              ~parse_content:args.jsonparsecontentstreams
              ~no_stream_data:args.jsonnostreamdata
              ~decompress_streams:args.jsondecompressstreams
@@ -3997,6 +3981,14 @@ let check_update () =
       | _ -> ()
     end
 
+(* -raw applies only to the text of -add-text and the format of extracted
+images. We cannot check when parsing it, since the operation may follow. *)
+let check_raw () =
+  if args.raw then
+    match args.op with
+    | Some (AddText _ | ExtractImages | ExtractSingleImage _) -> ()
+    | _ -> Pdfe.log "Warning: -raw is supported only with -add-text, -extract-images and -extract-single-image, and is ignored.\n"
+
 let rec go () =
   check_bookmarks_mistake ();
   check_update ();
@@ -4192,8 +4184,8 @@ let rec go () =
         let pdf = decrypt_if_necessary input (Some Info) pdf in
           if args.format_json then
             begin
-              Cpdfmetadata.output_info ~json Cpdfmetadata.UTF8 args.output_unit pdf;
-              Cpdfmetadata.output_xmp_info ~json Cpdfmetadata.UTF8 args.output_unit pdf;
+              Cpdfmetadata.output_info ~json args.output_unit pdf;
+              Cpdfmetadata.output_xmp_info ~json args.output_unit pdf;
               flprint (Cpdfyojson.Safe.pretty_to_string (`Assoc (rev !json)))
             end
           else
@@ -4201,11 +4193,11 @@ let rec go () =
               (* Gather once without printing, to visit every object the
                  printing will. *)
               let probe = ref [] in
-                Cpdfmetadata.output_info ~json:probe args.encoding args.output_unit pdf;
-                Cpdfmetadata.output_xmp_info ~json:probe args.encoding args.output_unit pdf;
+                Cpdfmetadata.output_info ~json:probe args.output_unit pdf;
+                Cpdfmetadata.output_xmp_info ~json:probe args.output_unit pdf;
                 if not !printed then print_string (Buffer.contents text);
-                Cpdfmetadata.output_info args.encoding args.output_unit pdf;
-                Cpdfmetadata.output_xmp_info args.encoding args.output_unit pdf
+                Cpdfmetadata.output_info args.output_unit pdf;
+                Cpdfmetadata.output_xmp_info args.output_unit pdf
             end
       in
         begin match args.inputs with
@@ -4236,7 +4228,7 @@ let rec go () =
       | (_, pagespec, _, _, _, _)::_, _ ->
         let pdf = get_single_pdf args.op true in
           let range = parse_pagespec pdf pagespec in
-            Cpdfbookmarks.list_bookmarks ~json:args.format_json ~json_preserve_actions:args.preserve_actions args.encoding range pdf (Pdfio.output_of_channel stdout);
+            Cpdfbookmarks.list_bookmarks ~json:args.format_json ~json_preserve_actions:args.preserve_actions range pdf (Pdfio.output_of_channel stdout);
             flush stdout
       | _ -> error "list-bookmarks: bad command line: no input file"
       end
@@ -4451,7 +4443,7 @@ let rec go () =
     | SetCreate _ | SetModify _ | SetCreator _ | SetProducer _
     | SetTrapped | SetUntrapped) as op ->
       let key, value, version  =
-        let f s = if args.encoding <> Cpdfmetadata.Raw then Pdftext.pdfdocstring_of_utf8 s else unescape_octals s in
+        let f = Pdftext.pdfdocstring_of_utf8 in
           match op with
           | SetAuthor s -> "/Author", Pdf.String (f s), 0
           | SetTitle s -> "/Title", Pdf.String (f s), 1
@@ -4680,7 +4672,7 @@ let rec go () =
         if args.format_json then
           flprint (Pdfio.string_of_bytes (Cpdfannot.get_annotations_json ~subtypes:args.annotation_subtypes ~subtypes_no:args.annotation_no_subtypes pdf range))
         else
-          Cpdfannot.list_annotations range args.encoding pdf
+          Cpdfannot.list_annotations range pdf
   | Shift ->
       let pdf = get_single_pdf args.op false in
       let range = parse_pagespec pdf (get_pagespec ()) in
@@ -4854,7 +4846,7 @@ let rec go () =
                    args.linespacing !Cpdfdrawcontrol.fontsize args.underneath text range
                    args.relative_to_box args.opacity
                    args.justification args.midline args.topline args.text_rotation filename
-                   args.coord ~raw:(args.encoding = Raw) args.url_border pdf)
+                   args.coord ~raw:args.raw args.url_border pdf)
   | RemoveText ->
       let pdf = get_single_pdf args.op false in
         let range = parse_pagespec pdf (get_pagespec ()) in
@@ -4962,7 +4954,7 @@ let rec go () =
       in
         let pdf = get_single_pdf args.op true in
           let range = parse_pagespec pdf (get_pagespec ()) in
-            Cpdfimage.extract_images ~merge_masks:args.merge_masks ~inline:args.inline ~raw:(args.encoding = Cpdfmetadata.Raw) ?path_to_p2p:(match args.path_to_p2p with "" -> None | x -> Some x) ?path_to_im:(match args.path_to_im with "" -> None | x -> Some x) args.encoding args.dedup args.dedup_per_page pdf range output_spec
+            Cpdfimage.extract_images ~merge_masks:args.merge_masks ~inline:args.inline ~raw:args.raw ?path_to_p2p:(match args.path_to_p2p with "" -> None | x -> Some x) ?path_to_im:(match args.path_to_im with "" -> None | x -> Some x) args.dedup args.dedup_per_page pdf range output_spec
   | ExtractSingleImage objnum ->
       let output_spec =
         begin match args.out with
@@ -4971,7 +4963,7 @@ let rec go () =
         end
       in
         let pdf = get_single_pdf args.op true in
-          Cpdfimage.extract_single_image ~merge_masks:args.merge_masks ~raw:(args.encoding = Cpdfmetadata.Raw) ?path_to_p2p:(match args.path_to_p2p with "" -> None | x -> Some x) ?path_to_im:(match args.path_to_im with "" -> None | x -> Some x) args.encoding pdf objnum output_spec
+          Cpdfimage.extract_single_image ~merge_masks:args.merge_masks ~raw:args.raw ?path_to_p2p:(match args.path_to_p2p with "" -> None | x -> Some x) ?path_to_im:(match args.path_to_im with "" -> None | x -> Some x) pdf objnum output_spec
   | ImageResolution f ->
       let pdf = get_single_pdf args.op true in
       let range = parse_pagespec pdf (get_pagespec ()) in
@@ -5061,9 +5053,9 @@ let rec go () =
   | PrintDictEntry key ->
       let pdf = get_single_pdf args.op true in
         if args.format_json then
-          print_string (Pdfio.string_of_bytes (Cpdftweak.get_dict_entries ~utf8:(args.encoding = Cpdfmetadata.UTF8) pdf key))
+          print_string (Pdfio.string_of_bytes (Cpdftweak.get_dict_entries ~utf8:true pdf key))
         else
-          Cpdftweak.print_dict_entry ~utf8:(args.encoding = Cpdfmetadata.UTF8) pdf key
+          Cpdftweak.print_dict_entry ~utf8:true pdf key
   | ListSpotColours ->
       let pdf = get_single_pdf args.op false in
         Cpdfspot.list_spot_colours pdf
@@ -5641,6 +5633,7 @@ let go_withargv argv =
              parse_argv () s (Arg.align specs) anon_fun usage_msg;
              args.inputs <- rev args.inputs;
              output_pdfs := [];
+             check_raw ();
              go ())
          sets;
       flush stdout; (*r for Windows *)

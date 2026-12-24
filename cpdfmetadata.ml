@@ -2,21 +2,6 @@ open Pdfutil
 open Pdfio
 open Cpdferror
 
-type encoding =
-  | Raw
-  | UTF8
-  | Stripped
-
-(* Just strip everything which isn't 7 bit ASCII *)
-let crude_de_unicode s =
-  implode (map char_of_int (lose (fun x -> x > 127) (Pdftext.codepoints_of_pdfdocstring s)))
-
-let encode_output enc s =
-  match enc with
-  | Raw -> s
-  | UTF8 -> Pdftext.utf8_of_pdfdocstring s
-  | Stripped -> crude_de_unicode s
-
 (* Set or replace metadata *)
 let set_metadata_from_bytes keepversion data pdf =
   let metadata_stream =
@@ -133,22 +118,6 @@ let extract_all_metadata pdf directory =
     end;
     iter (fun i -> write_metadata_file "obj" true i) to_extract
 
-let get_info raw pdf =
-  let infodict =
-    match Pdf.lookup_direct pdf "/Info" pdf.Pdf.trailerdict with
-    | Some infodict -> infodict
-    | _ -> Pdf.Dictionary []
-  in
-    let getstring name =
-      match Pdf.lookup_direct pdf name infodict with
-      | Some (Pdf.String s) ->
-          if raw then s else crude_de_unicode s
-      | Some (Pdf.Boolean false) -> "False"
-      | Some (Pdf.Boolean true) -> "True"
-      | _ -> if name = "/Trapped" then "False" else ""
-    in
-      getstring
-       
 let get_info_utf8 pdf =
   let infodict =
     match Pdf.lookup_direct pdf "/Info" pdf.Pdf.trailerdict with
@@ -161,12 +130,6 @@ let get_info_utf8 pdf =
       | Some (Pdf.Boolean false) -> "False"
       | Some (Pdf.Boolean true) -> "True"
       | _ -> if name = "/Trapped" then "False" else "")
-
-let getstring encoding pdf =
-  match encoding with
-  | Raw -> get_info true pdf
-  | Stripped -> get_info false pdf
-  | UTF8 -> get_info_utf8 pdf
 
 let get_catalog_item name pdf =
   match Pdf.lookup_direct pdf "/Root" pdf.Pdf.trailerdict with
@@ -239,7 +202,7 @@ let get_open_action_string pdf =
 let is_xfa pdf =
   Pdf.lookup_chain pdf pdf.Pdf.trailerdict ["/Root"; "/AcroForm"; "/XFA"] <> None
 
-let output_info ?(json=ref [("none", `Null)]) encoding unit pdf =
+let output_info ?(json=ref [("none", `Null)]) unit pdf =
   let ugetnum pdf o =
     let n = Pdf.getnum pdf o in
       match unit with
@@ -249,7 +212,7 @@ let output_info ?(json=ref [("none", `Null)]) encoding unit pdf =
       | Pdfunits.Millimetre -> Pdfunits.millimetres n Pdfunits.PdfPoint
   in
   let notjson = !json = [("none", `Null)] in
-  let getstring = getstring encoding pdf in
+  let getstring = get_info_utf8 pdf in
   let pages = Pdfpage.pages_of_pagetree pdf in
   let mediaboxes = map (fun page -> page.Pdfpage.mediabox) pages in
   let trimboxes = map (fun page -> Pdf.lookup_direct pdf "/TrimBox" page.Pdfpage.rest) pages in
@@ -552,7 +515,7 @@ let language pdf =
 let set_language pdf s =
   Pdf.replace_chain pdf ["/Root"; "/Lang"] (Pdf.String s)
 
-let output_xmp_info ?(json=ref [("none", `Null)]) encoding unit pdf =
+let output_xmp_info ?(json=ref [("none", `Null)]) unit pdf =
   let notjson = !json = [("none", `Null)] in
   let print_out tree title namespace name =
     match get_data_for namespace name tree with
