@@ -325,27 +325,9 @@ let generate_appearance
 =
   let fontsize =
     if overlay_auto_size then
-      let fonts, table =
-        match font with
-        | Cpdfembed.PreMadeFontPack t -> t
-        | Cpdfembed.EmbedInfo {fontfile; fontname; encoding} ->
-            Cpdfembed.embed_truetype (Pdf.empty ()) ~fontfile ~fontname ~codepoints:(Pdftext.codepoints_of_utf8 overlay) ~encoding:Pdftext.WinAnsiEncoding
-        | Cpdfembed.ExistingNamedFont ->
-            raise (Pdf.PDFError "Can't use existing named font for annotation creation. Use a Standard 14 font or load a TrueType font.")
-      in
-      let find_codepoint_width codepoint =
-        match Hashtbl.find_opt table codepoint with
-        | Some (fontnumber, x) ->
-            begin match List.nth fonts fontnumber with
-            | Pdftext.StandardFont (sf, encoding) -> float_of_int (Pdfstandard14.textwidth false encoding sf (string_of_char (char_of_int x))) /. 1000.
-            | Pdftext.SimpleFont {fontmetrics = Some m} -> Array.get (Array.map (fun x -> x /. 1000. ) m) x
-            | _ -> raise (Pdf.PDFError "Cpdfannot: Unsupported font")
-            end
-        | None -> 0.
-      in
       let width = maxx -. minx in
       let width = width *. 0.999 in (* Margin is zero. Slightly under full width so rounding can't force a line break *)
-      let text_width = fold_left ( +. ) 0. (map find_codepoint_width (Pdftext.codepoints_of_utf8 overlay)) in
+      let text_width = Cpdfembed.text_width_of_cpdffont font overlay /. 1000. in
         width /. text_width
     else
       fontsize

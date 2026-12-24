@@ -26,6 +26,7 @@ let reset_font_state () =
   fontsize := 12.;
   fontencoding := Pdftext.WinAnsiEncoding;
   embedstd14 := None;
+  Cpdfembed.do_kern := true;
   indent := None;
   drawing := false
 

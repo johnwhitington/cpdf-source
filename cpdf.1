@@ -631,8 +631,9 @@ Set all bookmarks up to and including a given level to be open.
 .PP
 \f[B]cpdf \-table\-of\-contents\f[R] \f[B]in.pdf\f[R] [\-toc\-title
 <string>] [\-toc\-no\-bookmark] [\-toc\-dot\-leaders] [\-font <font>]
-[\-font\-size <n>] [\-embed\-std14 <path>] [\-process\-struct\-trees]
-[\-subformat <subformat>] \f[B]\-o out.pdf\f[R]
+[\-font\-size <n>] [\-embed\-std14 <path>] [\-no\-kern]
+[\-process\-struct\-trees] [\-subformat <subformat>] \f[B]\-o
+out.pdf\f[R]
 .PP
 Generate a typeset table of contents from existing bookmarks, adding it
 to the beginning of the document.
@@ -656,6 +657,9 @@ Give the font size (default 12pt).
 \f[B]\-embed\-std14\f[R] <path>
 Embed standard 14 fonts given their path (see cpdfmanual.pdf for
 details).
+.TP
+\f[B]\-no\-kern\f[R]
+Do not kern text.
 .TP
 \f[B]\-process\-struct\-trees\f[R]
 Create a structure tree for the new table of contents and merge it with
@@ -737,9 +741,9 @@ will be marked as an artifact.
 .PP
 \f[B]cpdf [\-add\-text <string> | \-add\-rectangle \(lq<x size> <y
 size>\(rq]\f[R] [\-font <fontname>] [\-font\-size <n>] [\-load\-ttf
-<name>=<filename>] [\-embed\-std14 <path>] [\-color <color>]
-[\-line\-spacing <n>] [\-outline] [\-linewidth <n>] [\-underneath]
-[\-relative\-to\-[crop|trim|art|bleed]box] [\-prerotate]
+<name>=<filename>] [\-embed\-std14 <path>] [\-no\-kern] [\-color
+<color>] [\-line\-spacing <n>] [\-outline] [\-linewidth <n>]
+[\-underneath] [\-relative\-to\-[crop|trim|art|bleed]box] [\-prerotate]
 [\-no\-warn\-rotate] [\-bates <n>] [\-bates\-at\-range <n>]
 [\-bates\-pad\-to <n>] [\-opacity <n>] [\-midline] [\-topline]
 [\-justify\-[left|right|center]] [\-text\-[90|180|270]] [\-fast]
@@ -817,6 +821,9 @@ For example \f[B]\-load\-ttf A=NotoSans\-Black.ttf\f[R].
 .TP
 \f[B]\-embed\-std14\f[R] <path>
 Embed the standard 14 fonts given the path to the URW Base35 free fonts.
+.TP
+\f[B]\-no\-kern\f[R]
+Do not kern text.
 .TP
 \f[B]\-color\f[R] <color>
 Choose the text colour using one (Grey), three (RGB), or four (CMYK)
@@ -1804,10 +1811,10 @@ Give the number of pages.
 Give the paper size, e.g \(lqa3landscape\(rq or \(lq200pt 600pt\(rq
 .PP
 \f[B]cpdf \-typeset <filename>\f[R] [\-create\-pdf\-papersize
-<papersize>] [\-font <font>] [\-font\-size <n>] [\-color <color>]
-[\-margin <n>] [\-opacity <n>] [\-line\-spacing <n>] [\-outline]
-[\-linewidth <n>] [\-subformat <subformat>] [\-title <string>] \f[B]\-o
-out.pdf\f[R]
+<papersize>] [\-font <font>] [\-font\-size <n>] [\-no\-kern] [\-color
+<color>] [\-margin <n>] [\-opacity <n>] [\-line\-spacing <n>]
+[\-outline] [\-linewidth <n>] [\-subformat <subformat>] [\-title
+<string>] \f[B]\-o out.pdf\f[R]
 .PP
 Typeset a text file into a PDF.
 .TP
@@ -1819,6 +1826,9 @@ The font (default Times\-Roman).
 .TP
 \f[B]\-font\-size\f[R] <n>
 The font size (default 12pt).
+.TP
+\f[B]\-no\-kern\f[R]
+Do not kern text.
 .TP
 \f[B]\-color\f[R] <color>
 The text color.
@@ -1898,9 +1908,12 @@ Produce structure information.
 \f[B]\-underneath\f[R]
 Draw underneath instead of on top of any existing page content.
 .PP
-\f[B]cpdf \-text\-width <string>\f[R] [\-font <font>] [\-font\-size <n>]
+\f[B]cpdf [in.pdf] [<range>] \-text\-width <string>\f[R] [\-font <font>]
+[\-load\-ttf <name>=<filename>] [\-font\-size <n>] [\-no\-kern]
 .PP
-Return the width of a string of text in a one of the standard 14 fonts.
+Return the width of a string of UTF8 text in one of the standard 14
+fonts, a TrueType font, or a font from the first page of the range in
+the given PDF.
 Used for calculations of text position (e.g right\-alignment).
 .TP
 \f[B]\-font\f[R] <font>
@@ -1908,6 +1921,9 @@ Specify the font.
 .TP
 \f[B]\-font\-size\f[R] <n>
 Specify the font size.
+.TP
+\f[B]\-no\-kern\f[R]
+Do not kern text.
 .PP
 \f[B]Building and showing paths\f[R]
 .TP

@@ -1873,6 +1873,9 @@ let specs =
    ("-embed-std14",
       Arg.String (fun s -> Cpdfdrawcontrol.embedstd14 := Some s),
       " Embed standard 14 fonts");
+   ("-no-kern",
+      Arg.Unit (fun () -> Cpdfembed.do_kern := false),
+      " Do not kern text");
    ("-color",
       Arg.String (fun s -> args.color <- Cpdfdrawcontrol.parse_colour s),
       " Set the color");
@@ -5188,14 +5191,15 @@ let rec go () =
         write_pdf false pdf
   | TextWidth s ->
       let rawwidth =
-        match !Cpdfdrawcontrol.font with
-        | Cpdfdrawcontrol.StandardFont f ->
-            Pdfstandard14.textwidth false WinAnsiEncoding f s
-        | _ ->
-            error "-text-width only works for the standard 14 fonts"
+        match Cpdfdrawcontrol.embed_font () with
+        | Cpdfembed.ExistingNamedFont ->
+            if args.inputs = [] then error "-text-width: to use a font from a PDF, an input file must be given";
+            let pdf = get_single_pdf args.op true in
+            let page = List.nth (Pdfpage.pages_of_pagetree pdf) (hd (parse_pagespec pdf (get_pagespec ())) - 1) in
+              Cpdfaddtext.text_width_of_named_font pdf page !Cpdfdrawcontrol.fontname s
+        | font -> Cpdfembed.text_width_of_cpdffont font s
       in
-        let w = (float rawwidth *. !Cpdfdrawcontrol.fontsize) /. 1000. in
-          Printf.printf "%f\n" w
+        Printf.printf "%f\n" ((rawwidth *. !Cpdfdrawcontrol.fontsize) /. 1000.)
   | Draw ->
       let pdf = get_single_pdf args.op false in
       let range = parse_pagespec pdf (get_pagespec ()) in

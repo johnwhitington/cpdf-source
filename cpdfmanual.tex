@@ -1951,7 +1951,7 @@ We have discussed only methods of compression which do not remove content or met
   \vspace{1.5mm}
   \small\noindent\verb!cpdf -table-of-contents [-toc-title <title>] [-toc-no-bookmark]!\\
   \small\noindent\verb!     [-toc-dot-leaders] [-font <font>] [-font-size <size>] !\\
-  \small\noindent\verb!     [-embed-std14 /path/to/fonts] [-process-struct-trees] !\\
+  \small\noindent\verb!     [-embed-std14 /path/to/fonts] [-no-kern] [-process-struct-trees] !\\
   \small\noindent\verb!     [-subformat <subformat>] in.pdf -o out.pdf!
 
   \end{framed}
@@ -2241,6 +2241,7 @@ cpdf ([-add-text <text-format> | -add-rectangle <size>])
       [-midline]                  [-topline]
       [-fast]                     [-process-struct-trees]
       [-url-border]               [-text-90 | -text-180 | -text-270]
+      [-no-kern]
       [-justify-left]             [-justify-right]
       [-justify-center]
       in.pdf [<range>] -o out.pdf\end{verbatim}
@@ -2502,7 +2503,9 @@ The standard fonts cover only the Latin characters, and are limiting. Other True
     \noindent\small\verb!cpdf -load-ttf A=NotoSans-Black.ttf -font A -add-text "-%Page-" -o out.pdf!
   \end{framed}
 
-\noindent Here we have used the Noto Sans font from Google. This and other Google fonts contain characters for a huge number of scripts, and are available free from \url{https://fonts.google.com/noto/}. But you may use any TrueType font.
+\noindent Here we have used the Noto Sans font from Google. This and other Google fonts contain characters for a huge number of scripts, and are available free from \url{https://fonts.google.com/noto/}. But you may use any TrueType font. 
+
+\noindent Text is kerned (that is, the space between particular pairs of characters is adjusted) when using one of the standard fonts, or a TrueType font which contains kerning data. To prevent this, add \texttt{-no-kern}.
 
 See Section \ref{copyfont} for how to use an existing font from the source document.
 
@@ -4414,6 +4417,7 @@ To ensure that every optional content group appears in the order list:
   \vspace{1.5mm}
   \noindent\verb!cpdf -typeset <text file> [-create-pdf-papersize <size>]!\\
   \noindent\verb!     [-font <font>] [-font-size <size>] [-color <color>] [-margin <n>]!\\
+  \noindent\verb!     [-no-kern]!\\
   \noindent\verb!     [-opacity <n>] [-line-spacing <n>] [-outline] [-linewidth <n>]!\\
   \noindent\verb!     [-subformat <subformat>] [-title <string>] -o out.pdf!
 
@@ -4526,7 +4530,8 @@ To produce a PDF in PDF/UA-1 or PDF/UA-2 format add, say, \texttt{-subformat PDF
    \noindent\verb!cpdf in.pdf [<range>] [-draw-struct-tree] [-underneath]!\\
    \noindent\verb!     -draw <draw operations> -o out.pdf!\\
 
-   \noindent\verb!cpdf -text-width <text> [-font <font>] [-font-size <font-size>]!\\
+   \noindent\verb!cpdf [in.pdf] [<range>] -text-width <text> [-font <font>]!\\
+   \noindent\verb!     [-load-ttf <name>=<file>] [-font-size <size>] [-no-kern]!\\
 
    \vspace{1.5mm}
    \noindent \textsc{Building and showing paths}\\
@@ -5073,7 +5078,11 @@ We can draw text in a \textit{text section}, which must start with \texttt{-bt} 
  \noindent\small\verb?cpdf -font Times-Roman -font-size 20 -text-width "Hello"?
 \end{framed}
 
-\noindent The result is in points.
+\noindent The result is in points, and includes any kerning, unless \texttt{-no-kern} is given. The text is UTF8. A TrueType font may be used by loading it with \texttt{-load-ttf}. To use a font from an existing PDF, give an input file, optionally with a page range, and the name of the font on the first page of that range:
+
+\begin{framed}
+ \noindent\small\verb?cpdf in.pdf 2 -font /F0 -font-size 20 -text-width "Hello"?
+\end{framed}
 
 We can change the text rendering mode to show outline text or, in this example, to use text as a clipping region:
 

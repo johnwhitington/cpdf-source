@@ -4,6 +4,7 @@
 
 ### New features
 
+- Turn off the new kerning of text (see below) with -no-kern
 - Join each page's content streams into one with -join-content-streams
 - -squeeze-reprocess-pagedata-more removes operators which have no effect
   from page content, form XObjects and Type 3 glyphs, for a little more
@@ -23,6 +24,13 @@
   copying it whole into every output file (incompatible change)
 - -squeeze now also reprocesses Type 3 glyphs, and the form XObjects of pages
   whose content streams are shared
+- -text-width now takes UTF8 text (incompatible change), and works with TrueType
+  fonts and with fonts from an existing PDF
+- Text in the standard 14 fonts, and in TrueType fonts loaded with -load-ttf
+  which contain kerning data, is now kerned when adding text, typesetting, making
+  a table of contents, drawing, and making redaction overlays. -text-width
+  includes the kerning. Fonts embedded with -embed-std14 are kerned identically
+  to the standard fonts they replace. Use -no-kern for the old behaviour
 
 ### Fixes
 

@@ -859,8 +859,8 @@ out.pdf</strong></p>
 <p><strong>cpdf -table-of-contents</strong> <strong>in.pdf</strong>
 [-toc-title &lt;string&gt;] [-toc-no-bookmark] [-toc-dot-leaders] [-font
 &lt;font&gt;] [-font-size &lt;n&gt;] [-embed-std14 &lt;path&gt;]
-[-process-struct-trees] [-subformat &lt;subformat&gt;] <strong>-o
-out.pdf</strong></p>
+[-no-kern] [-process-struct-trees] [-subformat &lt;subformat&gt;]
+<strong>-o out.pdf</strong></p>
 <p>Generate a typeset table of contents from existing bookmarks, adding
 it to the beginning of the document.</p>
 <dl>
@@ -889,6 +889,10 @@ bookmarks.</p>
 <dd>
 <p>Embed standard 14 fonts given their path (see cpdfmanual.pdf for
 details).</p>
+</dd>
+<dt><strong>-no-kern</strong></dt>
+<dd>
+<p>Do not kern text.</p>
 </dd>
 <dt><strong>-process-struct-trees</strong></dt>
 <dd>
@@ -987,8 +991,8 @@ combining.</p>
 <p><strong>cpdf [-add-text &lt;string&gt; | -add-rectangle “&lt;x
 size&gt; &lt;y size&gt;”]</strong> [-font &lt;fontname&gt;] [-font-size
 &lt;n&gt;] [-load-ttf &lt;name&gt;=&lt;filename&gt;] [-embed-std14
-&lt;path&gt;] [-color &lt;color&gt;] [-line-spacing &lt;n&gt;]
-[-outline] [-linewidth &lt;n&gt;] [-underneath]
+&lt;path&gt;] [-no-kern] [-color &lt;color&gt;] [-line-spacing
+&lt;n&gt;] [-outline] [-linewidth &lt;n&gt;] [-underneath]
 [-relative-to-[crop|trim|art|bleed]box] [-prerotate] [-no-warn-rotate]
 [-bates &lt;n&gt;] [-bates-at-range &lt;n&gt;] [-bates-pad-to &lt;n&gt;]
 [-opacity &lt;n&gt;] [-midline] [-topline]
@@ -1060,6 +1064,10 @@ For example <strong>-load-ttf A=NotoSans-Black.ttf</strong>.</p>
 <dd>
 <p>Embed the standard 14 fonts given the path to the URW Base35 free
 fonts.</p>
+</dd>
+<dt><strong>-no-kern</strong></dt>
+<dd>
+<p>Do not kern text.</p>
 </dd>
 <dt><strong>-color</strong> &lt;color&gt;</dt>
 <dd>
@@ -2098,10 +2106,10 @@ out.pdf</strong></p>
 </dl>
 <p><strong>cpdf -typeset &lt;filename&gt;</strong>
 [-create-pdf-papersize &lt;papersize&gt;] [-font &lt;font&gt;]
-[-font-size &lt;n&gt;] [-color &lt;color&gt;] [-margin &lt;n&gt;]
-[-opacity &lt;n&gt;] [-line-spacing &lt;n&gt;] [-outline] [-linewidth
-&lt;n&gt;] [-subformat &lt;subformat&gt;] [-title &lt;string&gt;]
-<strong>-o out.pdf</strong></p>
+[-font-size &lt;n&gt;] [-no-kern] [-color &lt;color&gt;] [-margin
+&lt;n&gt;] [-opacity &lt;n&gt;] [-line-spacing &lt;n&gt;] [-outline]
+[-linewidth &lt;n&gt;] [-subformat &lt;subformat&gt;] [-title
+&lt;string&gt;] <strong>-o out.pdf</strong></p>
 <p>Typeset a text file into a PDF.</p>
 <dl>
 <dt><strong>-create-pdf-papersize</strong> &lt;papersize&gt;</dt>
@@ -2115,6 +2123,10 @@ out.pdf</strong></p>
 <dt><strong>-font-size</strong> &lt;n&gt;</dt>
 <dd>
 <p>The font size (default 12pt).</p>
+</dd>
+<dt><strong>-no-kern</strong></dt>
+<dd>
+<p>Do not kern text.</p>
 </dd>
 <dt><strong>-color</strong> &lt;color&gt;</dt>
 <dd>
@@ -2214,10 +2226,13 @@ information.</p>
 <p>Draw underneath instead of on top of any existing page content.</p>
 </dd>
 </dl>
-<p><strong>cpdf -text-width &lt;string&gt;</strong> [-font &lt;font&gt;]
-[-font-size &lt;n&gt;]</p>
-<p>Return the width of a string of text in a one of the standard 14
-fonts. Used for calculations of text position (e.g right-alignment).</p>
+<p><strong>cpdf [in.pdf] [&lt;range&gt;] -text-width
+&lt;string&gt;</strong> [-font &lt;font&gt;] [-load-ttf
+&lt;name&gt;=&lt;filename&gt;] [-font-size &lt;n&gt;] [-no-kern]</p>
+<p>Return the width of a string of UTF8 text in one of the standard 14
+fonts, a TrueType font, or a font from the first page of the range in
+the given PDF. Used for calculations of text position (e.g
+right-alignment).</p>
 <dl>
 <dt><strong>-font</strong> &lt;font&gt;</dt>
 <dd>
@@ -2226,6 +2241,10 @@ fonts. Used for calculations of text position (e.g right-alignment).</p>
 <dt><strong>-font-size</strong> &lt;n&gt;</dt>
 <dd>
 <p>Specify the font size.</p>
+</dd>
+<dt><strong>-no-kern</strong></dt>
+<dd>
+<p>Do not kern text.</p>
 </dd>
 </dl>
 <p><strong>Building and showing paths</strong></p>

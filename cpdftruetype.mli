@@ -20,7 +20,9 @@ type t =
    widths : int array;
    subset_fontfile : Pdfio.bytes;
    subset : int list;
-   tounicode : (int, string) Hashtbl.t option}
+   tounicode : (int, string) Hashtbl.t option;
+   kern : int -> int -> int; (** Kern between two unicode codepoints, in thousandths of the font size *)
+   missing : int list (** Members of [subset] for which the font has no glyph *)}
 
 (** Parse the given TrueType font file. It will return one or more fonts. The
    first, a plain Latin font in the given encoding. Others are for the

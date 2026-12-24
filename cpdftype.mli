@@ -26,8 +26,20 @@ val to_string : t -> string
 (** Return the font width table for a given (id, font, fontsize) combination. *)
 val font_widths : string -> Pdftext.font -> float -> float array
 
-(** Calculate the widths of a string given a font width table, and list of char codes *)
-val width_of_string : float array -> char list -> float
+(** Font widths and kerns *)
+type metrics
+
+(** Return the font metrics for a given (id, font, fontsize) combination. *)
+val font_metrics : string -> Pdftext.font -> float -> metrics
+
+(** Calculate the width of a string, including any kerning, given font metrics
+    and list of char codes. If [prev], a font and charcode, is
+    given, include the kern between it and the first character. *)
+val width_of_string : ?prev:Pdftext.font * int -> metrics -> char list -> float
+
+(** The last character of a string, to give as [prev] for what follows it, or
+    [prev] if the string is empty *)
+val last_glyph : metrics -> (Pdftext.font * int) option -> char list -> (Pdftext.font * int) option
 
 (** [typeset process_struct_tree lmargin rmargin tmargin bmargin papersize pdf contents] builds a
     list of pages of typeset content. If [split_long_words] is true (default

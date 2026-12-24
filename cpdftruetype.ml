@@ -27,7 +27,9 @@ type t =
    widths : int array;
    subset_fontfile : Pdfio.bytes;
    subset : int list;
-   tounicode : (int, string) Hashtbl.t option}
+   tounicode : (int, string) Hashtbl.t option;
+   kern : int -> int -> int;
+   missing : int list}
 
 let debug_t t =
   let hex u =
@@ -355,7 +357,7 @@ let calculate_widths unitsPerEm encoding firstchar lastchar subset cmapdata hmtx
            let width = try hmtxdata.(glyphnum) with _ -> hmtxdata.(Array.length hmtxdata - 1) in
            if !dbg then Printf.printf "width %i\n" width;
              pdf_unit unitsPerEm width
-       with e -> if !dbg then Printf.printf "no width for %i\n" code; hmtxdata.(0))
+       with e -> if !dbg then Printf.printf "no width for %i\n" code; pdf_unit unitsPerEm hmtxdata.(0))
 
 let calculate_width_higher unitsPerEm firstchar lastchar subset cmapdata hmtxdata =
  let subset = Array.of_list subset in
@@ -370,7 +372,7 @@ let calculate_width_higher unitsPerEm firstchar lastchar subset cmapdata hmtxdat
             if !dbg then Printf.printf "width %i\n" width;
               pdf_unit unitsPerEm width
         with
-          Not_found -> hmtxdata.(0))
+          Not_found -> pdf_unit unitsPerEm hmtxdata.(0))
 
 let calculate_maxwidth unitsPerEm hmtxdata =
   pdf_unit unitsPerEm (hd (sort (fun a b -> compare b a) (Array.to_list hmtxdata)))
@@ -493,6 +495,221 @@ let write_font filename data =
   let fh = open_out_bin filename in
     output_string fh (string_of_bytes data);
     close_out fh
+
+(* Kerning. We read pair adjustments from the 'kern' feature of the GPOS table or,
+   if there is none for the script in question, from the older kern table. This is
+   the choice made by other text shapers. We do not support contextual kerning in
+   GPOS tables, nor kern subtables other than simple lists of pairs. *)
+
+(* Unsigned and signed 16 bit, and unsigned 32 bit, big-endian values. *)
+let u16 data p = (bget data p lsl 8) lor bget data (p + 1)
+let s16 data p = let x = u16 data p in if x > 32767 then x - 65536 else x
+let u32 data p = (u16 data p lsl 16) lor u16 data (p + 2)
+
+(* Binary search. [compare_at i] is negative if the item sought is before item i,
+   positive if after. *)
+let binary_search n compare_at =
+  let rec search lo hi =
+    if lo >= hi then None else
+      let mid = (lo + hi) / 2 in
+        match compare_at mid with
+        | 0 -> Some mid
+        | c when c < 0 -> search lo mid
+        | _ -> search (mid + 1) hi
+  in
+    search 0 n
+
+(* Find the range record (start, end, value) containing a glyph. *)
+let find_range data p n g =
+  let record i = p + 6 * i in
+    binary_search n
+      (fun i -> if g < u16 data (record i) then -1 else if g > u16 data (record i + 2) then 1 else 0)
+  |> Option.map record
+
+(* The coverage index of a glyph, if it is covered. *)
+let coverage_index data p g =
+  let n = u16 data (p + 2) in
+    match u16 data p with
+    | 1 -> binary_search n (fun i -> compare g (u16 data (p + 4 + 2 * i)))
+    | 2 -> Option.map (fun r -> u16 data (r + 4) + g - u16 data r) (find_range data (p + 4) n g)
+    | _ -> None
+
+(* The class of a glyph. Any glyph not mentioned is in class 0. *)
+let glyph_class data p g =
+  match u16 data p with
+  | 1 ->
+      let i = g - u16 data (p + 2) in
+        if i >= 0 && i < u16 data (p + 4) then u16 data (p + 6 + 2 * i) else 0
+  | 2 ->
+      begin match find_range data (p + 4) (u16 data (p + 2)) g with
+      | Some r -> u16 data (r + 4)
+      | None -> 0
+      end
+  | _ -> 0
+
+(* Apply a pair adjustment subtable, returning the adjustment to the advance of
+   the first glyph, or None if the subtable does not apply to this pair. *)
+let gpos_pair data p g g' =
+  let format1, format2 = u16 data (p + 4), u16 data (p + 6) in
+  (* Value records contain only those fields whose bit is set. *)
+  let rec size f = if f = 0 then 0 else 2 * (f land 1) + size (f lsr 1) in
+  let size1, size2 = size format1, size format2 in
+  let advance r = if format1 land 4 = 0 then 0 else s16 data (r + size (format1 land 3)) in
+    match coverage_index data (p + u16 data (p + 2)) g with
+    | None -> None
+    | Some i ->
+        match u16 data p with
+        | 1 ->
+            let set = p + u16 data (p + 10 + 2 * i) in
+            let record i = set + 2 + (2 + size1 + size2) * i in
+              binary_search (u16 data set) (fun i -> compare g' (u16 data (record i)))
+              |> Option.map (fun i -> advance (record i + 2))
+        | 2 ->
+            let class1 = glyph_class data (p + u16 data (p + 8)) g in
+            let class2 = glyph_class data (p + u16 data (p + 10)) g' in
+            let class1count, class2count = u16 data (p + 12), u16 data (p + 14) in
+              if class1 >= class1count || class2 >= class2count then None else
+                Some (advance (p + 16 + (class1 * class2count + class2) * (size1 + size2)))
+        | _ -> None
+
+(* Lookups for the kern feature for a script, given as a tag. Each is a list of
+   the positions of its pair adjustment subtables. *)
+let gpos_kern_lookups data gpos script =
+  let tag p = String.init 4 (fun i -> char_of_int (bget data (p + i))) in
+  let list_at p = map (fun i -> u16 data (p + 2 + 2 * i)) (indx0 (many () (u16 data p))) in
+  (* Script and feature lists are of (tag, offset) records. *)
+  let records p = map (fun i -> (tag (p + 2 + 6 * i), p + u16 data (p + 6 + 6 * i))) (indx0 (many () (u16 data p))) in
+  let scripts = records (gpos + u16 data (gpos + 4)) in
+  let features = Array.of_list (records (gpos + u16 data (gpos + 6))) in
+  let lookuplist = gpos + u16 data (gpos + 8) in
+    match List.find_map (fun s -> lookup s scripts) [script; "DFLT"; "dflt"; "latn"] with
+    | None -> []
+    | Some s when u16 data s = 0 -> [] (* No default language *)
+    | Some s ->
+        let langsys = s + u16 data s in
+        let kern_features =
+          option_map
+            (fun i -> match features.(i) with ("kern", p) -> Some p | _ -> None)
+            (list_at (langsys + 4))
+        in
+        let lookups = setify (flatten (map (fun p -> list_at (p + 2)) kern_features)) in
+          map
+            (fun l ->
+              let l = lookuplist + u16 data (lookuplist + 2 + 2 * l) in
+                option_map
+                  (fun offset ->
+                    let p = l + offset in
+                      match u16 data l with
+                      | 2 -> Some p
+                      | 9 when u16 data (p + 2) = 2 -> Some (p + u32 data (p + 4))
+                      | _ -> None)
+                  (list_at (l + 4)))
+            (sort compare lookups)
+
+let gpos_kern data lookups g g' =
+  (* In each lookup, only the first subtable to apply is used. *)
+  sum
+    (map
+      (fun subtables ->
+        match List.find_map (fun p -> gpos_pair data p g g') subtables with
+        | Some k -> k
+        | None -> 0)
+      lookups)
+
+(* The (position, number of pairs, override) of each horizontal list of pairs in a
+   kern table, which may be in the original format or Apple's. *)
+let kern_subtables data p =
+  let apple = u16 data p = 1 in
+  let rec subtables n p =
+    if n = 0 then [] else
+      let len, header, format, horizontal, override =
+        if apple then
+          let flags = bget data (p + 4) in
+            u32 data p, 8, bget data (p + 5), flags land 0xE0 = 0, false
+        else
+          let flags = bget data (p + 5) in
+            u16 data (p + 2), 6, bget data (p + 4), flags land 7 = 1, flags land 8 <> 0
+      in
+      let rest = if n = 1 then [] else subtables (n - 1) (p + len) in
+        if format = 0 && horizontal
+          then (p + header + 8, u16 data (p + header), override)::rest
+          else rest
+  in
+    if apple then subtables (u32 data (p + 4)) (p + 8) else subtables (u16 data (p + 2)) (p + 4)
+
+let table_kern data subtables g g' =
+  fold_left
+    (fun total (p, n, override) ->
+      let record i = p + 6 * i in
+        match
+          binary_search n
+            (fun i -> compare (g, g') (u16 data (record i), u16 data (record i + 2)))
+        with
+        | Some i -> let k = s16 data (record i + 4) in if override then k else total + k
+        | None -> total)
+    0
+    subtables
+
+(* The OpenType tag for the script of a letter. None for characters common to
+   several scripts, such as punctuation. *)
+let script_of_codepoint u =
+  let within (a, b) = u >= a && u <= b in
+    if List.exists within [(0x41, 0x5A); (0x61, 0x7A); (0xC0, 0xD6); (0xD8, 0xF6); (0xF8, 0x2B8); (0x1E00, 0x1EFF); (0xFB00, 0xFB06)] then Some "latn"
+    else if List.exists within [(0x370, 0x3FF); (0x1F00, 0x1FFF)] then Some "grek"
+    else if List.exists within [(0x400, 0x52F); (0x1C80, 0x1C8F); (0x2DE0, 0x2DFF); (0xA640, 0xA69F)] then Some "cyrl"
+    else if within (0x530, 0x58F) then Some "armn"
+    else if within (0x10A0, 0x10FF) then Some "geor"
+    else None
+
+(* We do not lay out right-to-left text, so do not kern it. *)
+let is_right_to_left u =
+     u >= 0x590 && u <= 0x8FF || u >= 0xFB1D && u <= 0xFDFF
+  || u >= 0xFE70 && u <= 0xFEFF || u >= 0x10800 && u <= 0x10FFF || u >= 0x1E800 && u <= 0x1EFFF
+
+(* Build a function giving the kern between two unicode codepoints, in thousandths
+   of the font size. Nothing is read until it is first used. *)
+let make_kern data tables unitsPerEm glyphcodes =
+  let table tag =
+    List.find_map (fun (t, _, o, _) -> if string_of_tag t = tag then Some (i32toi o) else None) tables
+  in
+  let guard default f x =
+    try f x with
+      e -> Pdfe.log (Printf.sprintf "Bad kerning data in TrueType font: %s\n" (Printexc.to_string e)); default
+  in
+  let old_subtables =
+    lazy (match table "kern" with None -> [] | Some p -> guard [] (kern_subtables data) p)
+  in
+  let lookups = null_hash () in
+  let lookups_of_script script =
+    match Hashtbl.find_opt lookups script with
+    | Some l -> l
+    | None ->
+        let l = match table "GPOS" with None -> [] | Some p -> guard [] (gpos_kern_lookups data p) script in
+          Hashtbl.add lookups script l;
+          l
+  in
+  let find u u' =
+    match Hashtbl.find_opt glyphcodes u, Hashtbl.find_opt glyphcodes u' with
+    | Some g, Some g' when not (is_right_to_left u || is_right_to_left u') ->
+        let script =
+          match script_of_codepoint u, script_of_codepoint u' with
+          | Some s, _ | None, Some s -> s
+          | None, None -> "latn"
+        in
+          begin match lookups_of_script script with
+          | [] -> table_kern data (Lazy.force old_subtables) g g'
+          | l -> gpos_kern data l g g'
+          end
+    | _ -> 0
+  in
+  let cache = null_hash () in
+    fun u u' ->
+      match Hashtbl.find_opt cache (u, u') with
+      | Some k -> k
+      | None ->
+          let k = pdf_unit unitsPerEm (guard 0 (find u) u') in
+            Hashtbl.add cache (u, u') k;
+            k
 
 let find_main encoding subset =
   if test_subsetting then (take subset 3, [drop subset 3]) else
@@ -671,18 +888,22 @@ let parse ~subset data encoding =
                           Some h)
                     subsets_2
               in
+              let kern = make_kern data !tables unitsPerEm !glyphcodes in
+              let missing_from subset =
+                lose (fun u -> match Hashtbl.find_opt !glyphcodes u with None | Some 0 -> false | _ -> true) subset
+              in
               let one = 
                 {flags = flags_1; minx; miny; maxx; maxy; italicangle; ascent; descent;
                  capheight; stemv; xheight; avgwidth; maxwidth; firstchar = firstchar_1;
                  lastchar = lastchar_1; widths = widths_1; subset_fontfile = main_subset;
-                 subset = subset_1; tounicode = None}
+                 subset = subset_1; tounicode = None; kern; missing = missing_from subset_1}
               in
               let twos =
                 map6
                  (fun firstchar lastchar widths subset_fontfile subset tounicode ->
                    {flags = flags_2; minx; miny; maxx; maxy; italicangle; ascent; descent;
                     capheight; stemv; xheight; avgwidth; maxwidth; firstchar; lastchar;
-                    widths; subset_fontfile; subset; tounicode})
+                    widths; subset_fontfile; subset; tounicode; kern; missing = missing_from subset})
                  firstchars_2 lastchars_2 widths_2 seconds_subsets subsets_2 seconds_tounicodes
               in
                 if !dbg then (Printf.printf "\nMain subset:\n"; debug_t one);

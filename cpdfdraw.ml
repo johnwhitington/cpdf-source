@@ -200,11 +200,14 @@ let font_widths f fontsize =
       Array.map (fun x -> fontsize *. x /. 1000. ) m
   | _ -> raise (Pdf.PDFError "Cpdfdraw: Cannot draw with existing named font")
 
-let runs_of_utf8 ?(widthcache = null_hash ()) s =
-  let identifier, fontpack = (res ()).current_fontpack in
-  let codepoints = Pdftext.codepoints_of_utf8 s in
-  let triples = option_map (Cpdfembed.get_char fontpack) codepoints in
-  let collated = Cpdfembed.collate_runs triples in
+(* Characters in the current fontpack, as given by Cpdfembed.get_char *)
+let glyphs_of_utf8 s =
+  option_map (Cpdfembed.get_char (snd (res ()).current_fontpack)) (Pdftext.codepoints_of_utf8 s)
+
+let width_of_kern k =
+  (res ()).font_size *. float_of_int k /. 1000.
+
+let width_of_glyphs widthcache glyphs =
   let font_widths fontnum font font_size =
     match Hashtbl.find_opt widthcache (fontnum, font_size) with
     | Some table -> table
@@ -219,21 +222,21 @@ let runs_of_utf8 ?(widthcache = null_hash ()) s =
         (fun (charcode, fontnum, font) ->
            let widths = font_widths fontnum font (res ()).font_size in
              widths.(charcode))
-        triples)
+        glyphs)
   in
-  let output =
+    w +. width_of_kern (Cpdfembed.total_kern glyphs)
+
+let ops_of_glyphs glyphs =
+  let identifier, _ = (res ()).current_fontpack in
     flatten
       (map
-       (fun l ->
-         if l = [] then [] else
-           let f, n = match l with (_, n, f)::_ -> f, n | _ -> assert false in
-           let fontname = fst (Hashtbl.find (res ()).fonts (identifier, n)) in
-           let charcodes = map (fun (c, _, _) -> char_of_int c) l in
-             [Pdfops.Op_Tf (fontname, (res ()).font_size);
-              Pdfops.Op_Tj (implode charcodes)])
-       collated)
-  in
-    (output, w)
+       (fun (n, op) ->
+          let fontname = fst (Hashtbl.find (res ()).fonts (identifier, n)) in
+            [Pdfops.Op_Tf (fontname, (res ()).font_size); op])
+       (Cpdfembed.show_runs glyphs))
+
+let ops_of_utf8 s =
+  ops_of_glyphs (glyphs_of_utf8 s)
 
 let extgstate kind v =
   try Hashtbl.find (res ()).extgstates (kind, v) with
@@ -308,64 +311,62 @@ let rec remove_tfs prev = function
   | Pdfops.Op_Tf (f, s) as h::t -> h::remove_tfs f t
   | h::t -> h::remove_tfs prev t 
 
-let rec merge_adjacent_tjs ops =
-  let merge_tjs l =
-    Pdfops.Op_Tj (String.concat "" (map (function Pdfops.Op_Tj s -> s | _ -> assert false) l))
-  in
-    match cleavewhile (function Pdfops.Op_Tj _ -> true | _ -> false) ops with
-    | [], h::t -> h::merge_adjacent_tjs t
-    | [], [] -> []
-    | l, t -> merge_tjs l::merge_adjacent_tjs t
-
-let clean_up ops =
-  merge_adjacent_tjs (remove_tfs "" ops)
-
 (* TODO: Use Uuseg for proper unicode segmentation. *)
 let format_paragraph indent j w s =
   let ss = String.split_on_char ' ' s in
   let widthcache = null_hash () in
-  let rs_and_widths = ref (map (runs_of_utf8 ~widthcache) ss) in
-  let space_runs, space_width = runs_of_utf8 ~widthcache " " in
+  let glyphs_and_widths =
+    ref (map (fun s -> let glyphs = glyphs_of_utf8 s in (glyphs, width_of_glyphs widthcache glyphs)) ss)
+  in
+  let space = glyphs_of_utf8 " " in
+  let space_width = width_of_glyphs widthcache space in
   let remaining = ref w in
   let allops = ref [] in
-  let ops = ref [] (*[Pdfops.Op_Comment "Format paragraph"]*) in
+  let line = ref [] in (* Glyphs on the current line, in reverse. *)
   let first = ref true in
   let firstloop = ref true in
-  let justify ops =
+  (* The operators for the current line, in reverse. *)
+  let justify () =
+    let ops = rev (ops_of_glyphs (rev !line)) in
     match j with
     | Left -> (if !first then [Pdfops.Op_Td {Pdfops.x = ~-.indent; y = 0.}] else []) @ ops @ (if !first then [Pdfops.Op_Td {Pdfops.x = indent; y = 0.}] else [])
     | Right -> [Pdfops.Op_Td {Pdfops.x = ~-.(!remaining); y = 0.}] @ ops @ [Pdfops.Op_Td {Pdfops.x = !remaining; y = 0.}]
     | Centre -> [Pdfops.Op_Td {Pdfops.x = ~-.(!remaining) /. 2.; y = 0.}] @ ops @ [Pdfops.Op_Td {Pdfops.x = !remaining /. 2.; y = 0.}]
   in
-    while !rs_and_widths <> [] do
+    while !glyphs_and_widths <> [] do
       if !firstloop then (remaining -.= indent; clear firstloop);
-      let word, word_width = hd !rs_and_widths in
+      let word, word_width = hd !glyphs_and_widths in
+      let first_glyph = function h::_ -> [h] | [] -> [] in
+      (* The kerns either side of the space, if we add a space and this word. *)
+      let space_kerns =
+        width_of_kern
+          (Cpdfembed.total_kern (first_glyph !line @ space) + Cpdfembed.total_kern (space @ first_glyph word))
+      in
         if !remaining = w then
           (* If current line empty, output word. *)
           begin
-            ops := rev word @ !ops;
+            line := rev word @ !line;
             remaining := !remaining -. word_width;
-            rs_and_widths := tl !rs_and_widths
+            glyphs_and_widths := tl !glyphs_and_widths
           end
-        else if word_width +. space_width <= !remaining then
+        else if word_width +. space_width +. space_kerns <= !remaining then
           (* If current line not empty, and space for space char and word, emit them. *)
           begin
-            ops := rev space_runs @ !ops;
-            ops := rev word @ !ops;
-            remaining := !remaining -. word_width -. space_width;
-            rs_and_widths := tl !rs_and_widths
+            line := rev word @ rev space @ !line;
+            remaining := !remaining -. word_width -. space_width -. space_kerns;
+            glyphs_and_widths := tl !glyphs_and_widths
           end
         else
           (* If current line not empty, and not enough space, emit newline. *)
           begin
-            allops =| rev (Pdfops.Op_T'::justify !ops);
+            allops =| rev (Pdfops.Op_T'::justify ());
             clear first;
-            ops := [];
+            line := [];
             remaining := w;
           end;
     done;
-  allops =| rev (Pdfops.Op_T'::justify !ops);
-  clean_up (flatten (rev !allops))
+  allops =| rev (Pdfops.Op_T'::justify ());
+  remove_tfs "" (flatten (rev !allops))
 
 let current_eltinfo = null_hash ()
 
@@ -491,7 +492,7 @@ let rec ops_of_drawop struct_tree dryrun pdf endpage filename bates batespad num
       let m = if !do_auto_tag then mcid () else 0 in
         if not dryrun && !do_auto_tag then structdata := StDataMCID ("/P", m)::!structdata;
           (if struct_tree && !do_auto_tag then [Pdfops.Op_BDC ("/P", Pdf.Dictionary ["/MCID", Pdf.Integer m])] else [])
-        @ fst (runs_of_utf8 s)
+        @ ops_of_utf8 s
         @ (if struct_tree && !do_auto_tag then [Pdfops.Op_EMC] else [])
   | SpecialText s ->
       let s = process_specials pdf endpage filename bates batespad num page s in
@@ -499,7 +500,7 @@ let rec ops_of_drawop struct_tree dryrun pdf endpage filename bates batespad num
       let m = if !do_auto_tag then mcid () else 0 in
         if not dryrun && !do_auto_tag then structdata := StDataMCID ("/P", m)::!structdata;
           (if struct_tree && !do_auto_tag then [Pdfops.Op_BDC ("/P", Pdf.Dictionary ["/MCID", Pdf.Integer m])] else [])
-        @ fst (runs_of_utf8 s)
+        @ ops_of_utf8 s
         @ (if struct_tree && !do_auto_tag then [Pdfops.Op_EMC] else [])
   | Para (indent, j, w, s) ->
       if dryrun then iter (iter (fun c -> Hashtbl.replace (res ()).current_fontpack_codepoints c ())) (map Pdftext.codepoints_of_utf8 s);

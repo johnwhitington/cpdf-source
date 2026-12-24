@@ -14,18 +14,19 @@ let rec real_newline = function
   | x::r -> x::real_newline r
   | [] -> []
 
-let width_table_cache = null_hash ()
+let metrics_cache = null_hash ()
 
-let rec width_of_runs runs =
+let rec width_of_runs ?prev runs =
   match runs with
   | Cpdftype.Font (id, f, fontsize)::Cpdftype.Text t::more ->
-      let width_table =
-        match Hashtbl.find width_table_cache (id, fontsize) with
+      let metrics =
+        match Hashtbl.find metrics_cache (id, fontsize) with
         | w -> w
         | exception Not_found ->
-            let ws = Cpdftype.font_widths id f fontsize in Hashtbl.add width_table_cache (id, fontsize) ws; ws
+            let m = Cpdftype.font_metrics id f fontsize in Hashtbl.add metrics_cache (id, fontsize) m; m
       in
-        Cpdftype.width_of_string width_table t +. width_of_runs more
+        Cpdftype.width_of_string ?prev metrics t
+        +. width_of_runs ?prev:(Cpdftype.last_glyph metrics prev t) more
   | [] -> 0.
   | _ -> failwith "width_of_runs"
 
@@ -52,13 +53,13 @@ let of_pdfdocencoding fontpack fontsize t =
 let rec shorten_text_inner l t =
   match rev t with
   | Cpdftype.Text text::Cpdftype.Font (id, f, fs)::more ->
-      let width_table =
-        match Hashtbl.find width_table_cache (id, fs) with
+      let metrics =
+        match Hashtbl.find metrics_cache (id, fs) with
         | w -> w
         | exception Not_found ->
-            let ws = Cpdftype.font_widths id f fs in Hashtbl.add width_table_cache (id, fs) ws; ws
+            let m = Cpdftype.font_metrics id f fs in Hashtbl.add metrics_cache (id, fs) m; m
       in
-      if Cpdftype.width_of_string width_table text > l then
+      if Cpdftype.width_of_string metrics text > l then
         shorten_text_inner l (rev (Cpdftype.Text (all_but_last text)::Cpdftype.Font (id, f, fs)::more))
       else
         t
@@ -170,7 +171,7 @@ let ensure_minimal_struct_tree pdf =
 let typeset_table_of_contents ~font ~fontsize ~title ~bookmark ~dotleader ~process_struct_tree ?subformat pdf =
   let optional l = if process_struct_tree then l else [] in
   if process_struct_tree then ensure_minimal_struct_tree pdf;
-  Hashtbl.clear width_table_cache;
+  Hashtbl.clear metrics_cache;
   let marks = Pdfmarks.read_bookmarks ~preserve_actions:true pdf in
   if marks = [] then (Pdfe.log "No bookmarks, not making table of contents\n"; pdf) else
   let labels = Pdfpagelabels.read pdf in

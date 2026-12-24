@@ -658,7 +658,7 @@ Set all bookmarks up to and including a given level to be open.
 
 **cpdf -table-of-contents** **in.pdf** \[-toc-title \<string>] \[-toc-no-bookmark] \[-toc-dot-leaders]
 \[-font \<font>] \[-font-size \<n>] \[-embed-std14 \<path>]
-\[-process-struct-trees] \[-subformat \<subformat>] **-o out.pdf**
+\[-no-kern] \[-process-struct-trees] \[-subformat \<subformat>] **-o out.pdf**
 
 Generate a typeset table of contents from existing bookmarks, adding it to
 the beginning of the document.
@@ -686,6 +686,10 @@ the beginning of the document.
 **-embed-std14** \<path>
 
 : Embed standard 14 fonts given their path (see cpdfmanual.pdf for details).
+
+**-no-kern**
+
+: Do not kern text.
 
 **-process-struct-trees**
 
@@ -780,7 +784,7 @@ file will be marked as an artifact.
 
 **cpdf \[-add-text \<string> | -add-rectangle "\<x size> \<y size>"]** [-font \<fontname>]
 \[-font-size \<n>] \[-load-ttf \<name>=\<filename>] \[-embed-std14 \<path>]
-\[-color \<color>] \[-line-spacing \<n>] \[-outline] \[-linewidth \<n>]
+\[-no-kern] \[-color \<color>] \[-line-spacing \<n>] \[-outline] \[-linewidth \<n>]
 \[-underneath] \[-relative-to-\[crop|trim|art|bleed]box] \[-prerotate] \[-no-warn-rotate] \[-bates
 \<n>] \[-bates-at-range \<n>] \[-bates-pad-to \<n>] \[-opacity
 \<n>] \[-midline] \[-topline] \[-justify-\[left|right|center]] \[-text-[90|180|270]] \[-fast] \[-process-struct-trees] **in.pdf**
@@ -859,6 +863,10 @@ example **-load-ttf A=NotoSans-Black.ttf**.
 **-embed-std14** \<path>
 
 : Embed the standard 14 fonts given the path to the URW Base35 free fonts.
+
+**-no-kern**
+
+: Do not kern text.
 
 **-color** \<color>
 
@@ -1878,7 +1886,7 @@ Create a new PDF (default: one page, A4 portrait).
 : Give the paper size, e.g "a3landscape" or "200pt 600pt"
 
 **cpdf -typeset \<filename>** \[-create-pdf-papersize \<papersize>] \[-font
-\<font>] \[-font-size \<n>] \[-color \<color>]  \[-margin \<n>] \[-opacity \<n>]
+\<font>] \[-font-size \<n>] \[-no-kern] \[-color \<color>]  \[-margin \<n>] \[-opacity \<n>]
 \[-line-spacing \<n>] \[-outline] \[-linewidth \<n>] \[-subformat \<subformat>]
 \[-title \<string>] **-o out.pdf**
 
@@ -1895,6 +1903,10 @@ Typeset a text file into a PDF.
 **-font-size** \<n>
 
 : The font size (default 12pt).
+
+**-no-kern**
+
+: Do not kern text.
 
 **-color** \<color>
 
@@ -1985,9 +1997,11 @@ Draw on a PDF. See cpdfmanual.pdf for a tutorial, and full information.
 
 : Draw underneath instead of on top of any existing page content.
 
-**cpdf -text-width \<string>** \[-font \<font>] \[-font-size \<n>]
+**cpdf \[in.pdf] \[\<range>] -text-width \<string>** \[-font \<font>] \[-load-ttf \<name>=\<filename>]
+\[-font-size \<n>] \[-no-kern]
 
-Return the width of a string of text in a one of the standard 14 fonts. Used
+Return the width of a string of UTF8 text in one of the standard 14 fonts, a
+TrueType font, or a font from the first page of the range in the given PDF. Used
 for calculations of text position (e.g right-alignment).
 
 **-font** \<font>
@@ -1997,6 +2011,10 @@ for calculations of text position (e.g right-alignment).
 **-font-size** \<n>
 
 : Specify the font size.
+
+**-no-kern**
+
+: Do not kern text.
 
 **Building and showing paths**
 

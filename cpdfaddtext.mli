@@ -46,6 +46,11 @@ val addrectangle :
     Cpdfposition.position ->
     string -> bool -> int list -> Pdf.t -> Pdf.t
 
+(** The width of a UTF8 string in a font already used on the given page, given
+its name in the resources, or its base font name. In thousandths of the font
+size. No kerning, since text added in such a font is not kerned. *)
+val text_width_of_named_font : Pdf.t -> Pdfpage.t -> string -> string -> float
+
 (**/**)
 val bookmark_info : Pdf.t -> (Pdfmarks.t list * (int, int) Hashtbl.t) Lazy.t
 

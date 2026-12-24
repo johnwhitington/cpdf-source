@@ -60,11 +60,19 @@ let to_string es = fold_left (fun a b -> a ^ "\n" ^ b) "" (map to_string_elt es)
 
 type t = element list
 
+(* Widths for charcodes 0..255, scaled to the font size, together with the font
+   and size, for kerning. *)
+type metrics =
+  {widths : float array;
+   mfont : Pdftext.font;
+   mfontsize : float}
+
 type state =
   {mutable font : Pdftext.font option;
    mutable fontid : string option;
    mutable fontsize : float;
-   mutable width_table : float array; (* Widths for charcodes 0..255 *)
+   mutable metrics : metrics option;
+   mutable prev : (Pdftext.font * int) option; (* Preceding character, if we should kern with it. *)
    mutable xpos : float;
    mutable ypos : float;
    mutable linespacing : float;
@@ -81,7 +89,8 @@ let initial_state () =
   {font = None;
    fontid = None;
    fontsize = 0.;
-   width_table = [||];
+   metrics = None;
+   prev = None;
    xpos = 0.;
    ypos = 0.;
    linespacing = 1.3;
@@ -146,9 +155,29 @@ let font_widths id f fontsize =
         Hashtbl.add width_table_cache (id, fontsize) newtable;
         newtable
 
-let width_of_string ws s =
+let font_metrics id f fontsize =
+  {widths = font_widths id f fontsize; mfont = f; mfontsize = fontsize}
+
+let kern {mfont; mfontsize} prev c =
+  match prev with
+  | Some p -> mfontsize *. float_of_int (Cpdfembed.kern p (mfont, int_of_char c)) /. 1000.
+  | None -> 0.
+
+(* The amount by which a character advances the line, given any character before it. *)
+let advance metrics prev c =
+  metrics.widths.(int_of_char c) +. kern metrics prev c
+
+let glyph metrics c = Some (metrics.mfont, int_of_char c)
+
+(* The last character of some text, to kern with what follows. *)
+let last_glyph metrics prev = function
+  | [] -> prev
+  | l -> glyph metrics (last l)
+
+let width_of_string ?prev metrics s =
   let w = ref 0. in
-    iter (fun s -> w := !w +. ws.(int_of_char s)) s;
+  let prev = ref prev in
+    iter (fun c -> w := !w +. advance metrics !prev c; prev := glyph metrics c) s;
     !w
 
 (* For now, split each text element into words, and lay them out ragged right
@@ -159,27 +188,41 @@ let width_of_string ws s =
 (* Split into words on spaces. Find how many words (at least one, to make
    progress) fit into the available space. We set needs_newline if the next
    word would overflow. Return (text, needs_newline, remaining_text) *)
-let split_text ~split_long_words ~at_line_start space_left widths t =
+(* When characters come from several subset fonts, a word may be spread over
+   several text elements. The function [continuation], given the last character of
+   this text, returns the width of the rest of its last word. *)
+let split_text ~split_long_words ~at_line_start ~prev ~continuation space_left metrics t =
+  let after_space = match prev with Some (_, 32) -> true | _ -> false in
+  let mid_word = prev <> None && not after_space in
   let chars = ref t in
   let words = ref [] in
   let space_left = ref space_left in
+  (* The character before the current word, if any, for kerning. *)
+  let prev = ref prev in
   let return needs_newline =
     (flatten (rev !words), needs_newline, !chars)
   in
     try
       while !chars <> [] do
         let word, rest = cleavewhile (neq ' ') !chars in
-          let w = width_of_string widths word in
-          if split_long_words && !words = [] && w >= !space_left then
+          let w = width_of_string ?prev:!prev metrics word in
+          let whole_w = if rest = [] then w +. continuation (last_glyph metrics !prev word) else w in
+          if !words = [] && after_space && not at_line_start && whole_w >= !space_left then
+            raise Exit
+          else if split_long_words && !words = [] && w >= !space_left then
             begin
               (* The first word does not fit. If we are not at the start of a
-                 line, just ask for a new line and try again. Otherwise, take
-                 as many characters as fit (at least one, to make progress). *)
-              if not at_line_start then raise Exit;
+                 line, or part way through a word, just ask for a new line and
+                 try again. Otherwise, take as many characters as fit (at least
+                 one, to make progress). *)
+              let first_fits = word <> [] && advance metrics !prev (hd word) < !space_left in
+              if not at_line_start && not (mid_word && first_fits) then raise Exit;
               let rec take_fitting a w = function
-                | c::cs when a = [] || w +. widths.(int_of_char c) < !space_left ->
-                    take_fitting (c::a) (w +. widths.(int_of_char c)) cs
-                | cs -> (rev a, cs)
+                | c::cs as l ->
+                    let prev = match a with [] -> !prev | p::_ -> glyph metrics p in
+                    let w = w +. advance metrics prev c in
+                      if a = [] || w < !space_left then take_fitting (c::a) w cs else (rev a, l)
+                | [] -> (rev a, [])
               in
               let taken, left = take_fitting [] 0. word in
                 if left = [] then
@@ -196,13 +239,14 @@ let split_text ~split_long_words ~at_line_start space_left widths t =
                   end;
                 raise Exit
             end
-          else if !words = [] || w < !space_left
+          else if !words = [] || whole_w < !space_left
             then
               let is_last_word = rest = [] in
               let new_word = if is_last_word then word else word @ [' '] in
                 begin
                   words := new_word::!words;
-                  space_left := !space_left -. w -. (if is_last_word then 0. else width_of_string widths [' '])
+                  space_left := !space_left -. width_of_string ?prev:!prev metrics new_word;
+                  prev := last_glyph metrics !prev new_word
                 end
             else raise Exit;
           chars := if rest = [] then [] else tl rest;
@@ -211,40 +255,69 @@ let split_text ~split_long_words ~at_line_start space_left widths t =
     with
       Exit -> return (!chars <> [])
 
+(* Change font. We kern across a change of font, since the characters might be in
+   different subsets of one font, but not if the size changes. *)
+let change_font s id f fontsize =
+  begin match s.metrics with
+  | Some {mfontsize} when mfontsize = fontsize -> ()
+  | _ -> s.prev <- None
+  end;
+  s.metrics <- Some (font_metrics id f fontsize)
+
 let layout ~split_long_words lmargin rmargin papersize i =
   let width = Pdfunits.points (Pdfpaper.width papersize) (Pdfpaper.unit papersize) in
   let o = ref [] in
   let s = initial_state () in
   let xpos_max = width -. lmargin in
     s.xpos <- lmargin;
-    let rec layout_element = function
+    (* The width of the rest of a word, in the elements following it. *)
+    let rec continuation metrics rest prev =
+      match rest with
+      | Font (id, f, fontsize)::t ->
+          let prev = if fontsize = metrics.mfontsize then prev else None in
+            continuation (font_metrics id f fontsize) t prev
+      | Text text::t ->
+          let word, after = cleavewhile (neq ' ') text in
+            width_of_string ?prev metrics word
+            +. (if after = [] then continuation metrics t (last_glyph metrics prev word) else 0.)
+      | _ -> 0.
+    in
+    let rec layout_element rest = function
     | Font (id, f, fontsize) ->
-        s.width_table <- font_widths id f fontsize;
+        change_font s id f fontsize;
         o := Font (id, f, fontsize) :: !o
     | Text text ->
         if text = [] then () else
           begin
             let this_line, needs_newline, remaining_text =
               split_text
-                ~split_long_words ~at_line_start:(s.xpos = lmargin)
-                (xpos_max -. s.xpos) s.width_table text
+                ~split_long_words ~at_line_start:(s.xpos = lmargin) ~prev:s.prev
+                ~continuation:(continuation (unopt s.metrics) rest)
+                (xpos_max -. s.xpos) (unopt s.metrics) text
             in
               if this_line <> [] then o := Text this_line :: !o;
-              s.xpos <- s.xpos +. width_of_string s.width_table this_line;
-              if needs_newline then layout_element NewLine;
-              if remaining_text <> [] then layout_element (Text remaining_text)
+              s.xpos <- s.xpos +. width_of_string ?prev:s.prev (unopt s.metrics) this_line;
+              s.prev <- last_glyph (unopt s.metrics) s.prev this_line;
+              if needs_newline then layout_element rest NewLine;
+              if remaining_text <> [] then layout_element rest (Text remaining_text)
           end
     | HGlue len as glue ->
         s.xpos <- s.xpos +. len;
+        s.prev <- None;
         o := glue :: !o;
-        if s.xpos >= xpos_max then layout_element NewLine
+        if s.xpos >= xpos_max then layout_element rest NewLine
     | NewLine ->
         s.xpos <- lmargin;
+        s.prev <- None;
         o := NewLine :: !o
     | x ->
         o := x :: !o
     in
-    iter layout_element i;
+    let rec layout_elements = function
+    | h::t -> layout_element t h; layout_elements t
+    | [] -> ()
+    in
+    layout_elements i;
     rev !o
 
 (* Paginate, simply line-based. When ypos + lineheight exceeds max_ypos, we
@@ -366,11 +439,14 @@ let typeset ?(split_long_words=false) ~process_struct_tree lmargin rmargin tmarg
       tags := []
   in
   let rec typeset_element = function
+    | Text [] -> ()
     | Text cps ->
+        let metrics = unopt s.metrics in
+        s.xpos <- s.xpos +. kern metrics s.prev (hd cps);
         ops :=
           Pdfops.Op_Q
           ::Pdfops.Op_ET
-          ::Pdfops.Op_Tj (implode cps)
+          ::Cpdfembed.show_text (unopt s.font) (implode cps)
           ::Pdfops.Op_BT
           ::Pdfops.Op_cm (Pdftransform.mktranslate s.xpos (height -. s.ypos))
           ::Pdfops.Op_q
@@ -379,9 +455,10 @@ let typeset ?(split_long_words=false) ~process_struct_tree lmargin rmargin tmarg
         if s.dest <> None then
           begin
             let minx, miny = s.xpos, height -. s.ypos in
-              thisdestrectangles := (minx, miny, minx +. width_of_string s.width_table cps, miny +. s.fontsize)::!thisdestrectangles
+              thisdestrectangles := (minx, miny, minx +. width_of_string metrics cps, miny +. s.fontsize)::!thisdestrectangles
           end;
-        s.xpos <- s.xpos +. width_of_string s.width_table cps
+        s.xpos <- s.xpos +. width_of_string metrics cps;
+        s.prev <- last_glyph metrics s.prev cps
     | Font (id, f, fontsize) ->
         let name, objnum =
           match List.assoc_opt id !fonts with
@@ -392,18 +469,20 @@ let typeset ?(split_long_words=false) ~process_struct_tree lmargin rmargin tmarg
                 fonts := (id, num) :: !fonts;
                 (n, num)
         in
-          s.width_table <- font_widths id f fontsize;
+          change_font s id f fontsize;
           s.font <- Some f;
           s.fontid <- Some id;
           s.fontsize <- fontsize;
           thispagefontnums := objnum :: !thispagefontnums;
           ops := Pdfops.Op_Tf (name, fontsize)::!ops
     | HGlue len ->
-        s.xpos <- s.xpos +. len
+        s.xpos <- s.xpos +. len;
+        s.prev <- None
     | VGlue len ->
         s.ypos <- s.ypos +. len
     | NewLine ->
         s.xpos <- lmargin;
+        s.prev <- None;
         typeset_element (VGlue (s.fontsize *. s.linespacing))
     | NewPage ->
         write_page ();
@@ -414,6 +493,7 @@ let typeset ?(split_long_words=false) ~process_struct_tree lmargin rmargin tmarg
         mcidr := -1;
         if s.font <> None && s.fontid <> None then typeset_element (Font (unopt s.fontid, unopt s.font, s.fontsize));
         s.xpos <- lmargin;
+        s.prev <- None;
         s.ypos <- tmargin +. s.fontsize;
         typeset_element (Colour s.colour);
         typeset_element (Outline s.outline);
