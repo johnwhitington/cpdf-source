@@ -2065,13 +2065,21 @@ will be given if the bookmarks file is not in the correct form (in particular,
 the numbers in the first column which specify the level must form a proper
 tree with no entry being more than one greater than the last).
 
+A page label in square brackets may be used in place of a page number. It represents the first page found with that label:
+
+\begin{framed}{\small\begin{verbatim}
+0 "Preface" [iii] open
+1 "Thanks" [iv] "[[iv] /XYZ 200 400 null]"\end{verbatim}}\end{framed}
+
+\noindent The page number or label inside a destination is ignored: the one before it is always used.
+
 Bookmarks in JSON format (see above) may be added with \texttt{-add-bookmarks-json}:
 
   \begin{framed}
    \noindent\small\verb!cpdf -add-bookmarks-json bookmarks.json in.pdf -o out.pdf!
   \end{framed}
 
-\noindent Remember that strings in JSON bookmark files are in UTF8.
+\noindent Remember that strings in JSON bookmark files are in UTF8. A page label may be used here too, by writing it as a string, for example \texttt{"page": "[iii]"}. The page number in \texttt{"target"} is ignored.
 
 Note that, if \texttt{-preserve-actions} is used with \texttt{-list-bookmarks-json}, it will not be feasible to use \texttt{-add-bookmarks-json} to add these bookmarks to a different or modified file. They may be round-tripped to the same, unmodified file, of course.
 
@@ -3434,6 +3442,12 @@ Alternatively, we may specify a full destination, of the kind described on page 
     \noindent\small\verb!cpdf -open-at-page-custom "[3 /FitR 100 100 300 300]" in.pdf -o out.pdf!
   \end{framed}
 
+\noindent Again, any page specification describing a single page may be used for the page. For example, to use the page labelled \texttt{iii}:
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -open-at-page-custom "[[iii] /Fit]" in.pdf -o out.pdf!
+  \end{framed}
+
 \section{Document Language}
 
 The document language may be set by giving an IETF BCP 47 language tag:
@@ -3591,7 +3605,7 @@ whole rather than with an individual page, and also \textit{page-level attachmen
 
   \noindent attaches the Excel spreadsheet \texttt{sheet.xls} to the input file. If the file already has attachments, the new file is added to their number. You can specify multiple files to be attached by using \verb!-attach-file! multiple times. They will be attached in the given order.
   
-  The \texttt{-to-page} option can be used to specify that the files will be attached to the given page, rather than at the document level. The \texttt{-to-page} option may be specified at most once. 
+  The \texttt{-to-page} option can be used to specify that the files will be attached to the given page, rather than at the document level. Any page specification describing a single page may be used, for example \texttt{end} or, using a page label, \texttt{[iii]}. The \texttt{-to-page} option may be specified at most once. 
 
 The \texttt{-afd} and \texttt{-afr} options may be used to specify the textual description and/or relationship for the file.
 
@@ -4200,6 +4214,8 @@ We may extract a font file by giving the page number and the PDF font resource n
   \begin{framed}
   \small\noindent\verb!cpdf -extract-font 5,/F50 in.pdf -o out.ttf!
   \end{framed}
+
+\noindent Any page specification describing a single page may be used, for example \texttt{end,/F50} or, using a page label, \texttt{[iii],/F50}.
 
 \ \ \ 
 

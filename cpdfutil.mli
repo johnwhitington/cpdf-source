@@ -27,6 +27,10 @@ val replace_dict_entry : Pdf.t -> string -> Pdf.pdfobject -> Pdf.pdfobject optio
 (** Check for injectable characters in a string, and error out if so. *)
 val check_injectible : string -> unit
 
+(** The page label, in UTF8, of the given page number. Raises [Not_found] if there
+is no label. *)
+val utf8_page_label : Pdfpagelabels.t list -> int -> string
+
 (** PDF colours *)
 type colour =
   Grey of float

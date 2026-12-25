@@ -444,6 +444,11 @@ in [Bookmarks](bookmarks.md):
 
 `cpdf -open-at-page-custom "[3 /FitR 100 100 300 300]" in.pdf -o out.pdf`
 
+Again, any page specification describing a single page may be used for
+the page. For example, to use the page labelled `iii`:
+
+`cpdf -open-at-page-custom "[[iii] /Fit]" in.pdf -o out.pdf`
+
 ## Document Language
 
 The document language may be set by giving an IETF BCP 47 language tag:

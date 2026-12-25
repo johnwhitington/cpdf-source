@@ -1324,7 +1324,8 @@ window.
 .PP
 \f[B]cpdf \-open\-at\-page\-custom <destination> in.pdf \-o out.pdf\f[R]
 .PP
-Set the document to open at a custom destination.
+Set the document to open at a custom destination, e.g \(lq[3 /Fit]\(rq
+or, using a page label, \(lq[[iii] /Fit]\(rq.
 See cpdfmanual.pdf for details.
 .PP
 \f[B]cpdf \-set\-language <language> in.pdf \-o out.pdf\f[R]
@@ -1422,7 +1423,8 @@ Unclassified: 11229 bytes (3.62%)
 Attach a file to a PDF, given its filename.
 .TP
 \f[B]\-to\-page\f[R] <n>
-Instead of attaching globally, add it as an attachment on a single page.
+Instead of attaching globally, add it as an attachment on a single page,
+e.g 3 or end or, using a page label, [iii].
 .TP
 \f[B]\-afd\f[R] <string>
 Supply the textual description for this attachment.
@@ -1712,7 +1714,9 @@ some metadata may not be preserved.
 .PP
 \f[B]cpdf \-extract\-font <n>,<pdf font name> in.pdf \-o out.font\f[R]
 .PP
-Extract a font file from a PDF given a page number, font name pair e.g:
+Extract a font file from a PDF given a page, font name pair.
+The page may be a page label such as [iii].
+For example:
 .PP
 cpdf \-extract\-font 5,/F50 in.pdf \-o out.ttf
 .SH 15. PDF AND JSON

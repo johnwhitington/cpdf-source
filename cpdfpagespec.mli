@@ -21,11 +21,29 @@
 }
 *)
 
+(** Raised by [read_label] and [replace_destination_page] on a malformed page label. *)
+exception PageSpecBadSyntax
+
 (** Parse a (valid) page specification to a page range *)
 val parse_pagespec : Pdf.t -> string -> int list
 
 (** Same, but without a PDF. Thus 'end' etc. don't work *)
 val parse_pagespec_without_pdf : string -> int list
+
+(** [page_of_label pdf label] is the first page with the given label, in
+UTF8, if any.
+Partially apply to [pdf] if looking up many labels, so that the document's
+labels are read only once. *)
+val page_of_label : Pdf.t -> string -> int option
+
+(** Given the characters following the opening bracket of a page label, return
+the label and the characters following its closing bracket. *)
+val read_label : char list -> string * char list
+
+(** [replace_destination_page f s] applies [f] to the text of the page in a
+destination such as ["[3 /Fit]"] or ["[[iii] /Fit]"]. Anything which is not an
+array is returned unaltered. *)
+val replace_destination_page : (string -> string) -> string -> string
 
 (** Return a string for the given range. Knows how to identify all, odd, even,
 x-y ranges etc. *)

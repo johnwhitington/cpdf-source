@@ -164,7 +164,7 @@ let output_page_info ?(json=false) ?(raisejson=false) unit pdf range =
         let page = select pnum pages in
           `Assoc
             [("Page", `Int pnum);
-             ("Label", (`String (try Pdfpagelabels.pagelabeltext_of_pagenumber pnum labels with Not_found -> "")));
+             ("Label", (`String (try Cpdfutil.utf8_page_label labels pnum with Not_found -> "")));
              ("MediaBox", getbox_json page "/MediaBox");
              ("CropBox", getbox_json page "/CropBox");
              ("BleedBox", getbox_json page "/BleedBox");
@@ -185,7 +185,7 @@ let output_page_info ?(json=false) ?(raisejson=false) unit pdf range =
                let page = select pnum pages in
                  Printf.printf "Page %i:\n" pnum;
                  Printf.printf "Label: %s\n"
-                   (try Pdfpagelabels.pagelabeltext_of_pagenumber pnum labels with Not_found -> "");
+                   (try Cpdfutil.utf8_page_label labels pnum with Not_found -> "");
                  Printf.printf "MediaBox: %s\n" (getbox page "/MediaBox");
                  Printf.printf "CropBox: %s\n" (getbox page "/CropBox");
                  Printf.printf "BleedBox: %s\n" (getbox page "/BleedBox");

@@ -1084,13 +1084,23 @@ let set_open_action pdf ?dest fit pagenumber =
       let destination =
         match dest with
         | Some s ->
+            let page_of_spec spec =
+              if spec = "" then raise (Pdf.PDFError "Bad destination syntax") else
+              match Cpdfpagespec.parse_pagespec pdf spec with
+              | [x] -> string_of_int x
+              | _ -> raise (Pdf.PDFError ("custom destination does not specify single page: " ^ spec))
+            in
+            let s =
+              try Cpdfpagespec.replace_destination_page page_of_spec s with
+                Cpdfpagespec.PageSpecBadSyntax -> raise (Pdf.PDFError "Bad destination syntax")
+            in
             begin match Pdfread.parse_single_object s with
             | Pdf.Array (Pdf.Integer pagenum::more) ->
                 begin try
                   let pageobjectnumber = select pagenum (Pdf.page_reference_numbers pdf) in
                     Pdf.Array (Pdf.Indirect pageobjectnumber::more)
                 with
-                  _ -> raise (Pdf.PDFError ("bad page number in custom destination " ^ string_of_int pagenumber))
+                  _ -> raise (Pdf.PDFError ("bad page number in custom destination " ^ string_of_int pagenum))
                 end
             | _ | exception _ ->
               raise (Pdf.PDFError "Bad destination syntax")

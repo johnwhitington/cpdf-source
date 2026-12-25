@@ -143,12 +143,25 @@ particular, the numbers in the first column which specify the level must
 form a proper tree with no entry being more than one greater than the
 last).
 
+A page label in square brackets may be used in place of a page number.
+It represents the first page found with that label:
+
+```
+0 "Preface" [iii] open
+1 "Thanks" [iv] "[[iv] /XYZ 200 400 null]"
+```
+
+The page number or label inside a destination is ignored: the one before
+it is always used.
+
 Bookmarks in JSON format (see above) may be added with
 `-add-bookmarks-json`:
 
 `cpdf -add-bookmarks-json bookmarks.json in.pdf -o out.pdf`
 
-Remember that strings in JSON bookmark files are in UTF8.
+Remember that strings in JSON bookmark files are in UTF8. A page label
+may be used here too, by writing it as a string, for example
+`"page": "[iii]"`. The page number in `"target"` is ignored.
 
 Note that, if `-preserve-actions` is used with `-list-bookmarks-json`,
 it will not be feasible to use `-add-bookmarks-json` to add these

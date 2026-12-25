@@ -32,7 +32,9 @@ val set_page_mode : Pdf.t -> string -> Pdf.t
 (** Set the non full screen page mode to the given name (sans slash) e.g UseThumbs *)
 val set_non_full_screen_page_mode : Pdf.t -> string -> Pdf.t
 
-(** Set the open action. If the boolean is true, /Fit will be used, otherwise /XYZ *)
+(** Set the open action. If the boolean is true, /Fit will be used, otherwise /XYZ.
+If [dest] is given, it is used instead: a destination such as "[3 /Fit]", where
+the page may be any page specification describing a single page. *)
 val set_open_action : Pdf.t -> ?dest:string -> bool -> int -> Pdf.t
 
 (** Set the PDF version number *)

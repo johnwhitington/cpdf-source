@@ -229,11 +229,9 @@ let get_urls_line line =
     loop line;
     (implode (rev !outline), rev !urls)
 
-(* Return page label at pdf page num, or page number in arabic if no label *) 
+(* Return UTF8 page label at pdf page num, or page number in arabic if no label *) 
 let pagelabel pdf num =
-  Pdfpagelabels.pagelabeltext_of_pagenumber
-    num
-    (Pdfpagelabels.complete (Pdfpagelabels.read pdf))
+  Cpdfutil.utf8_page_label (Pdfpagelabels.complete (Pdfpagelabels.read pdf)) num
 
 (*let debug pdf fastrefnums =
   iter

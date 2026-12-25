@@ -58,6 +58,20 @@ let check_injectible s =
       exit 2
     end
 
+(* Page label prefixes are PDF text strings, but Pdfpagelabels just joins the
+prefix to the number, which is wrong for UTF16BE. So convert the prefix first. *)
+let utf8_page_label labels pnum =
+  let label = Pdfpagelabels.pagelabel_of_pagenumber pnum labels in
+  let prefix =
+    match label.Pdfpagelabels.labelprefix with
+    | None -> None
+    | Some p ->
+        try Some (Pdftext.utf8_of_pdfdocstring p) with
+          e -> Pdfe.logf "Warning: bad page label prefix: %s\n" (Printexc.to_string e); None
+  in
+    Pdfpagelabels.pagelabeltext_of_pagenumber
+      label.Pdfpagelabels.startpage [{label with Pdfpagelabels.labelprefix = prefix}]
+
 type colour =
   Grey of float
 | RGB of float * float * float

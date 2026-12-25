@@ -100,6 +100,24 @@ let parse_pagespec pdf spec =
   try Cpdfpagespec.parse_pagespec pdf spec with
     Failure x -> error x
 
+(* Parse a page specification which must describe a single page. *)
+let parse_single_page name pdf spec =
+  match if spec = "" then [] else parse_pagespec pdf spec with
+  | [x] -> x
+  | _ -> error (name ^ ": page specification does not describe a single page")
+
+(* Split <page>,<font name> at the first comma which is not in a page label. *)
+let split_page_and_font spec =
+  let rec split a = function
+    | '['::t ->
+        let _, rest = Cpdfpagespec.read_label t in
+          split (rev (take t (length t - length rest)) @ '['::a) rest
+    | ','::t -> Some (implode (rev a), implode t)
+    | h::t -> split (h::a) t
+    | [] -> None
+  in
+    try split [] (explode spec) with Cpdfpagespec.PageSpecBadSyntax -> None
+
 (* Operations. *)
 type op =
   | CopyFont of string
@@ -1295,14 +1313,7 @@ let anon_fun s =
           | [] ->
               Pdfe.log (Printf.sprintf "Warning: '%s' ignored\n" s)
           | (a, _, d, e, f, g)::t ->
-               let fixed =
-                 let buf = ref [] in
-                   iter
-                     (function '-' -> buf =@ [' '; '-'; ' '] | x -> buf =| x)
-                     (explode s);
-                   implode (rev !buf)
-               in
-                 args.inputs <- (a, fixed, d, e, f, g)::t
+               args.inputs <- (a, s, d, e, f, g)::t
 
 (* Parsing the control file *)
 let rec getuntilendquote prev = function
@@ -4094,13 +4105,10 @@ let rec go () =
       begin match args.inputs, args.out with
       | (_, pagespec, u, o, _, _)::_, File filename ->
           let pdf = get_single_pdf (Some (ExtractFontFile spec)) false in
-            begin match String.split_on_char ',' spec with
-            | [pnum; name] ->
-                let pnum =
-                  try int_of_string pnum with Failure _ -> error "extract font: bad page number"
-                in
-                  Cpdffont.extract_fontfile pnum name filename pdf
-            | _ -> error "extract font: bad specification"
+            begin match split_page_and_font spec with
+            | Some (page, name) ->
+                Cpdffont.extract_fontfile (parse_single_page "extract font" pdf page) name filename pdf
+            | None -> error "extract font: bad specification"
             end
       | _ -> error "extract fontfile: bad command line: must supply an input file"
       end 
@@ -4755,12 +4763,9 @@ let rec go () =
       | [(k, _, _, _, _, _) as input] ->
           let pdf = get_pdf_from_input_kind input args.op k in
             let topage =
-              try
-               match args.topage with
-               | None -> None
-               | Some "end" -> Some (Pdfpage.endpage pdf)
-               | Some s -> Some (int_of_string s)
-              with _ -> error "Bad -to-page"
+              match args.topage with
+              | None -> None
+              | Some s -> Some (parse_single_page "-to-page" pdf s)
             in
             let pdf = fold_left (fun pdf a -> Cpdfattach.attach_file args.keepversion topage pdf a.orelationship a.odescription a.ofilename) pdf (rev attachments) in
               write_pdf false pdf
@@ -5009,8 +5014,13 @@ let rec go () =
   | AddPageLabels ->
       let pdf = get_single_pdf args.op false in
         let range = parse_pagespec pdf (get_pagespec ()) in
+        let prefix =
+          match args.labelprefix with
+          | None -> None
+          | Some p -> Some (Pdftext.pdfdocstring_of_utf8 p)
+        in
           Cpdfpagelabels.add_page_labels
-            pdf args.labelsprogress args.labelstyle args.labelprefix args.labelstartval range;
+            pdf args.labelsprogress args.labelstyle prefix args.labelstartval range;
           write_pdf false pdf
   | AddPageLabelsJSON f ->
       let pdf = get_single_pdf args.op false in

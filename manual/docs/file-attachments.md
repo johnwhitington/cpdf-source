@@ -44,7 +44,9 @@ can specify multiple files to be attached by using `-attach-file`
 multiple times. They will be attached in the given order.
 
 The `-to-page` option can be used to specify that the files will be
-attached to the given page, rather than at the document level. The
+attached to the given page, rather than at the document level. Any page
+specification describing a single page may be used, for example `end`
+or, using a page label, `[iii]`. The
 `-to-page` option may be specified at most once.
 
 The `-afd` and `-afr` options may be used to specify the textual

@@ -100,36 +100,67 @@ let invert_range endpage r =
 let duplicate_range n r =
   flatten (map (fun x -> many x n) r)
 
+(* Look up page labels, giving the first page with each. The table is built only
+when first needed, so partially apply this if looking up many labels. *)
+let page_of_label pdf =
+  let table =
+    lazy
+      (let labs = Pdfpagelabels.read pdf in
+       let labels = Hashtbl.create 100 in
+         iter
+           (fun pnum ->
+              let text = try Cpdfutil.utf8_page_label labs pnum with Not_found -> "" in
+                if not (Hashtbl.mem labels text) then Hashtbl.add labels text pnum)
+           (ilist 1 (Pdfpage.endpage pdf));
+         labels)
+  in
+    fun label -> Hashtbl.find_opt (Lazy.force table) label
+
+(* Read a page label, having already read its opening bracket. Returns the
+label, with any escaped brackets unescaped, and the rest of the input. *)
+let read_label t =
+  let rec read a = function
+    | ']'::t -> implode (rev a), t
+    | '\\'::('[' | ']' as c)::t -> read (c::a) t
+    | '['::t -> raise PageSpecBadSyntax
+    | x::t -> read (x::a) t
+    | [] -> implode (rev a), []
+  in
+    read [] t
+
 (* e.g [1] -> 1, [iii] -> x, [/]] -> ] etc. *)
 let resolve_pagelabels pdf spec =
-  let labels =
-    let labs = Pdfpagelabels.read pdf in
-      map
-        (fun pnum -> (begin try Pdfpagelabels.pagelabeltext_of_pagenumber pnum labs with Not_found -> "" end, pnum))
-        (ilist 1 (Pdfpage.endpage pdf))
-  in
-  (*iter (fun (s, l) -> Printf.printf "%s = %i\n" s l) labels;*)
-  let rec readuntilclose a t =
-    match t with
-    | ']'::t -> rev a, t
-    | '\\'::('[' | ']' as c)::t -> readuntilclose (c::a) t
-    | '['::t -> raise PageSpecBadSyntax
-    | x::t -> readuntilclose (x::a) t
-    | [] -> rev a, []
-  in
+  let page_of_label = page_of_label pdf in
   let rec resolve_pagelabels_inner = function
     | '['::t ->
-        let pagelabel, rest = readuntilclose [] t in
-        let resolved =
-          explode (string_of_int (begin match lookup (implode pagelabel) labels with Some x -> x | None -> raise PageSpecBadSyntax end))
-        in
-          resolved @ resolve_pagelabels_inner rest
+        let pagelabel, rest = read_label t in
+          begin match page_of_label pagelabel with
+          | Some x -> explode (string_of_int x) @ resolve_pagelabels_inner rest
+          | None -> raise PageSpecBadSyntax
+          end
     | '\\'::('[' | ']' as c)::t -> c::resolve_pagelabels_inner t
     | ']'::t -> raise PageSpecBadSyntax
     | h::t -> h::resolve_pagelabels_inner t
     | [] -> []
   in
     resolve_pagelabels_inner spec
+
+(* The page is the first item of the destination array. It ends at whitespace, a
+delimiter, or the closing bracket, but a page label may contain any of those. *)
+let replace_destination_page f s =
+  let rec read_page a = function
+    | '['::t ->
+        let _, rest = read_label t in
+          read_page (rev (take t (length t - length rest)) @ '['::a) rest
+    | (']' | '/')::_ | [] as rest -> rev a, rest
+    | h::_ as rest when Pdf.is_whitespace h -> rev a, rest
+    | h::t -> read_page (h::a) t
+  in
+    match dropwhile Pdf.is_whitespace (explode s) with
+    | '['::t ->
+        let page, rest = read_page [] (dropwhile Pdf.is_whitespace t) in
+          "[" ^ f (implode page) ^ implode rest
+    | _ -> s
 
 let rec parse_pagespec_inner endpage pdf spec =
   let spec = if spec = "" then "all" else spec in (* Required for DUP to work. *)

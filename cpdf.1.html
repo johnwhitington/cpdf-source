@@ -1589,8 +1589,8 @@ out.pdf</strong></p>
 window.</p>
 <p><strong>cpdf -open-at-page-custom &lt;destination&gt; in.pdf -o
 out.pdf</strong></p>
-<p>Set the document to open at a custom destination. See cpdfmanual.pdf
-for details.</p>
+<p>Set the document to open at a custom destination, e.g “[3 /Fit]” or,
+using a page label, “[[iii] /Fit]”. See cpdfmanual.pdf for details.</p>
 <p><strong>cpdf -set-language &lt;language&gt; in.pdf -o
 out.pdf</strong></p>
 <p>Set the document’s global language, for example “en-US”</p>
@@ -1671,7 +1671,7 @@ Unclassified: 11229 bytes (3.62%)</code></pre>
 <dt><strong>-to-page</strong> &lt;n&gt;</dt>
 <dd>
 <p>Instead of attaching globally, add it as an attachment on a single
-page.</p>
+page, e.g 3 or end or, using a page label, [iii].</p>
 </dd>
 <dt><strong>-afd</strong> &lt;string&gt;</dt>
 <dd>
@@ -1998,8 +1998,8 @@ through gs in this manner may not be lossless: some metadata may not be
 preserved.</p>
 <p><strong>cpdf -extract-font &lt;n&gt;,&lt;pdf font name&gt; in.pdf -o
 out.font</strong></p>
-<p>Extract a font file from a PDF given a page number, font name pair
-e.g:</p>
+<p>Extract a font file from a PDF given a page, font name pair. The page
+may be a page label such as [iii]. For example:</p>
 <p>cpdf -extract-font 5,/F50 in.pdf -o out.ttf</p>
 <h1 id="pdf-and-json">15. PDF AND JSON</h1>
 <p><strong>cpdf in.pdf -output-json</strong>

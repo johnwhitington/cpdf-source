@@ -1,6 +1,6 @@
 (** Page labels *)
 
-(** Add page labels. *)
+(** Add page labels. The prefix, if any, is a PDF text string, not UTF8. *)
 val add_page_labels :
   Pdf.t -> bool -> Pdfpagelabels.labelstyle -> string option -> int -> int list -> unit
 

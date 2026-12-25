@@ -14,6 +14,12 @@
 
 ### Extended features
 
+- -open-at-page-custom allows any page specification describing a single page,
+  including page labels e.g "[[iii] /Fit]"
+- -to-page and -extract-font also allow any page specification describing a
+  single page, and -extract-font allows font names containing commas
+- Page labels may be used in place of page numbers in bookmark files, both text
+  and JSON
 - -set-metadata-date creates the field, or the XMP metadata, if absent
 - Any PNG may be used with -png and -draw-png, including palette, interlaced,
   and 16 bit alpha PNGs, and those with a single transparent colour
@@ -27,10 +33,7 @@
 - -text-width now takes UTF8 text (incompatible change), and works with TrueType
   fonts and with fonts from an existing PDF
 - Text in the standard 14 fonts, and in TrueType fonts loaded with -load-ttf
-  which contain kerning data, is now kerned when adding text, typesetting, making
-  a table of contents, drawing, and making redaction overlays. -text-width
-  includes the kerning. Fonts embedded with -embed-std14 are kerned identically
-  to the standard fonts they replace. Use -no-kern for the old behaviour
+  now kerned.
 - Text output is now always UTF8, so -utf8 is no longer needed. This includes
   -info, -list-bookmarks, -list-annotations, -output-json, and -print-dict-entry
   with -json. JSON strings are written as {"U": "..."} where possible
@@ -69,6 +72,10 @@
   between pages, and for image masks
 - -remove-page-comments now removes comments from form XObjects, tiling
   patterns and Type 3 glyphs
+- -label-prefix now works with non-ASCII characters
+- Page labels with non-ASCII prefixes now work in page ranges, -page-info,
+  -table-of-contents and with %Label in -add-text
+- Page labels containing dashes now work in page ranges given after a filename
 - Redaction path handling improvements
 - -squeeze no longer fails on a page whose content cannot be parsed
 - Fonts are now cached when processing page content, making redaction,

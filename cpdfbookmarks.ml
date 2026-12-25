@@ -55,12 +55,36 @@ let target_of_markfile_obj refnums pdf i' pdfobj =
 
 let target_of_markfile_target refnums pdf i' = function
   | [Pdfgenlex.LexString s] ->
-      let pdfobj = Pdfread.parse_single_object s in
+      (* The page in the destination is ignored in favour of i', but if it is a
+         page label, it must be replaced for the destination to parse. *)
+      let replace_label page =
+        if page <> "" && page.[0] = '[' then string_of_int i' else page
+      in
+      let pdfobj = Pdfread.parse_single_object (Cpdfpagespec.replace_destination_page replace_label s) in
         target_of_markfile_obj refnums pdf i' pdfobj
   | _ ->
       match page_object_number refnums i' with
       | None -> Pdfdest.NullDestination
       | Some p -> Pdfdest.Fit (Pdfdest.PageObject p)
+
+let page_of_label_or_error page_of_label label =
+  match page_of_label label with
+  | Some p -> p
+  | None -> error ("page label [" ^ label ^ "] not found")
+
+(* Replace a page label such as [iii] in a line of the bookmark file with its
+page number. Brackets inside quoted strings are not page labels. *)
+let resolve_line_label page_of_label line =
+  let rec resolve instring prev = function
+    | '\\'::c::t when instring -> resolve instring (c::'\\'::prev) t
+    | '"'::t -> resolve (not instring) ('"'::prev) t
+    | '['::t when not instring ->
+        let label, rest = Cpdfpagespec.read_label t in
+          implode (rev prev) ^ string_of_int (page_of_label_or_error page_of_label label) ^ " " ^ implode rest
+    | h::t -> resolve instring (h::prev) t
+    | [] -> line
+  in
+    if String.contains line '[' then resolve false [] (explode line) else line
 
 let bookmark_of_data refnums pdf i s i' isopen optionaldest =
   {Pdfmarks.level = i;
@@ -79,31 +103,45 @@ let rec json_make_all_float = function
   | `Int i -> `Float (float_of_int i)
   | x -> x
 
-let mark_of_json refnums pdf = function
+(* The page is a number, or a string containing a page label e.g "[iii]" *)
+let page_of_json page_of_label = function
+  | `Float pagenumber -> int_of_float pagenumber
+  | `String s ->
+      begin match explode s with
+      | '['::t ->
+          begin match Cpdfpagespec.read_label t with
+          | label, [] -> page_of_label_or_error page_of_label label
+          | _ -> error ("bad page label " ^ s)
+          end
+      | _ -> error ("bad page label " ^ s)
+      end
+  | _ -> error "malformed page in mark_of_json"
+
+let mark_of_json page_of_label refnums pdf = function
   | `Assoc [("bold", `Bool bold);
             ("colour", `List [`Float r; `Float g; `Float b]);
             ("italic", `Bool italic);
             ("level", `Float level);
             ("open", `Bool openstatus);
-            ("page", `Float pagenumber);
+            ("page", page);
             ("target", target);
             ("text", `String text)] ->
        {Pdfmarks.level = int_of_float level;
         Pdfmarks.text = Pdftext.pdfdocstring_of_utf8 text;
-        Pdfmarks.target = target_of_json_target refnums pdf (int_of_float pagenumber) target;
+        Pdfmarks.target = target_of_json_target refnums pdf (page_of_json page_of_label page) target;
         Pdfmarks.isopen = openstatus;
         Pdfmarks.colour = (r, g, b);
         Pdfmarks.flags = (if italic then 1 else 0) lor ((if bold then 1 else 0) lsl 1)}
   | _ -> error "malformed mark in mark_of_json"
 
-let mark_of_json_sort refnums pdf = function
-  | `Assoc l -> mark_of_json refnums pdf (`Assoc (sort compare l))
+let mark_of_json_sort page_of_label refnums pdf = function
+  | `Assoc l -> mark_of_json page_of_label refnums pdf (`Assoc (sort compare l))
   | _ -> error "malformed mark in mark_of_json_sort"
 
 let marks_of_json pdf = function
   | `List ms ->
       let refnums = Array.of_list (Pdf.page_reference_numbers pdf) in
-        map (mark_of_json_sort refnums pdf) (map json_make_all_float ms)
+        map (mark_of_json_sort (Cpdfpagespec.page_of_label pdf) refnums pdf) (map json_make_all_float ms)
   | _ -> error "top level of JSON boomark file not a list"
 
 let parse_bookmark_file_json verify pdf i =
@@ -130,14 +168,14 @@ let parse_bookmark_file verify pdf input =
   let currline = ref 0 in
   try
     let lines = Pdfio.read_lines input in
-      let currline = ref 0 in
+      let page_of_label = Cpdfpagespec.page_of_label pdf in
       let bookmarks = ref [] in
       let refnums = Array.of_list (Pdf.page_reference_numbers pdf) in
         iter
           (function line ->
              match
                incr currline;
-               Pdfgenlex.lex_string line
+               Pdfgenlex.lex_string (resolve_line_label page_of_label line)
              with
              | Pdfgenlex.LexInt i::Pdfgenlex.LexString s::Pdfgenlex.LexInt i'::Pdfgenlex.LexName "open"::optionaldest ->
                  bookmarks =| bookmark_of_data refnums pdf i s i' true optionaldest

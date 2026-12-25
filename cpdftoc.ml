@@ -79,17 +79,15 @@ let used pdf fastrefnums labels title marks =
   let codepoints = null_hash () in
   Hashtbl.add codepoints (int_of_char '.') ();
   let addtext t =
-    iter
-      (fun c -> Hashtbl.replace codepoints c ())
-      (Pdftext.codepoints_of_utf8 (Pdftext.utf8_of_pdfdocstring t))
+    iter (fun c -> Hashtbl.replace codepoints c ()) (Pdftext.codepoints_of_utf8 t)
   in
     iter (fun c -> Hashtbl.replace codepoints c ()) (Pdftext.codepoints_of_utf8 title);
     iter
       (fun m ->
-        addtext m.Pdfmarks.text;
+        addtext (Pdftext.utf8_of_pdfdocstring m.Pdfmarks.text);
         let pnum = Pdfpage.pagenumber_of_target ~fastrefnums pdf m.Pdfmarks.target in
         let labeltext =
-          try Pdfpagelabels.pagelabeltext_of_pagenumber pnum labels with Not_found -> string_of_int pnum
+          try Cpdfutil.utf8_page_label labels pnum with Not_found -> string_of_int pnum
         in
           addtext labeltext)
       marks;
@@ -211,8 +209,8 @@ let typeset_table_of_contents ~font ~fontsize ~title ~bookmark ~dotleader ~proce
          let labelruns =
            if mark.Pdfmarks.target = NullDestination then of_pdfdocencoding fontpack fontsize "" else 
            let pnum = Pdfpage.pagenumber_of_target ~fastrefnums pdf mark.Pdfmarks.target in
-           let pde = try Pdfpagelabels.pagelabeltext_of_pagenumber pnum labels with Not_found -> string_of_int pnum in
-             of_pdfdocencoding fontpack fontsize pde
+           let label = try Cpdfutil.utf8_page_label labels pnum with Not_found -> string_of_int pnum in
+             of_utf8 fontpack fontsize label
          in
          let textgap = width -. margin *. 2. -. indent -. width_of_runs labelruns in
          let textruns = shorten_text fontpack fontsize (textgap -. fontsize *. 3.) textruns in

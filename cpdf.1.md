@@ -1363,7 +1363,8 @@ Set the document to open at the given page number scaled to fit the window.
 
 **cpdf -open-at-page-custom \<destination> in.pdf -o out.pdf**
 
-Set the document to open at a custom destination. See cpdfmanual.pdf for details.
+Set the document to open at a custom destination, e.g "[3 /Fit]" or, using a page
+label, "[[iii] /Fit]". See cpdfmanual.pdf for details.
 
 **cpdf -set-language \<language> in.pdf -o out.pdf**
 
@@ -1459,7 +1460,8 @@ Attach a file to a PDF, given its filename.
 
 **-to-page** \<n>
 
-: Instead of attaching globally, add it as an attachment on a single page.
+: Instead of attaching globally, add it as an attachment on a single page,
+e.g 3 or end or, using a page label, [iii].
 
 **-afd** \<string>
 
@@ -1775,7 +1777,8 @@ in this manner may not be lossless: some metadata may not be preserved.
 
 **cpdf -extract-font \<n>,\<pdf font name> in.pdf -o out.font**
 
-Extract a font file from a PDF given a page number, font name pair e.g:
+Extract a font file from a PDF given a page, font name pair. The page may be a
+page label such as [iii]. For example:
 
 cpdf -extract-font 5,/F50 in.pdf -o out.ttf
 

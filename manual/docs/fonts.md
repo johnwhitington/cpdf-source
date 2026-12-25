@@ -190,3 +190,6 @@ resource name, as printed by `-list-fonts` or `-list-fonts-json`. For
 example, for the TrueType font `/F50` on page 5:
 
 `cpdf -extract-font 5,/F50 in.pdf -o out.ttf`
+
+Any page specification describing a single page may be used, for example
+`end,/F50` or, using a page label, `[iii],/F50`.
