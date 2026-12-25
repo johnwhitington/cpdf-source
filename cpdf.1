@@ -997,9 +997,10 @@ pages to make the file\(cqs length a multiple of the given number of
 pages
 .PP
 \f[B]cpdf [\-impose <pagesize> | \-impose\-xy \(lq<x> <y>\(rq]\f[R]
-\f[B]in.pdf\f[R] [\-impose\-columns] [\-impose\-rtl] [\-impose\-btt]
-[\-impose\-margin <n>] [\-impose\-spacing <n>] [\-impose\-linewidth <n>]
-[\-fast] [\-process\-struct\-trees] \f[B]\-o out.pdf\f[R]
+\f[B]in.pdf\f[R] [<range>] [\-impose\-columns] [\-impose\-rtl]
+[\-impose\-btt] [\-impose\-margin <n>] [\-impose\-spacing <n>]
+[\-impose\-linewidth <n>] [\-fast] [\-process\-struct\-trees] \f[B]\-o
+out.pdf\f[R]
 .PP
 Cpdf has two imposition operations:
 .PP
@@ -1009,6 +1010,10 @@ Cpdf has two imposition operations:
 \f[B]\-impose\-xy\f[R] builds an output page with the x pages
 horizontally and y pages vertically e.g \f[B]\-impose\-xy \(lq2
 3\(rq\f[R]
+.PP
+Only pages in the range, which must be contiguous and in order, are
+imposed.
+Pages not in the range are left alone.
 .TP
 \f[B]\-impose\-columns\f[R]
 Lay the pages out in columns rather than rows.
@@ -1038,10 +1043,10 @@ so you must account for this yourself.
 Mark the file\(cqs content as an artifact for the purposes of
 imposition.
 .PP
-\f[B]cpdf \-twoup\-stack\f[R] \f[B]in.pdf\f[R] [\-fast]
+\f[B]cpdf \-twoup\-stack\f[R] \f[B]in.pdf\f[R] [<range>] [\-fast]
 [\-process\-struct\-trees] \f[B]\-o out.pdf\f[R]
 .PP
-\f[B]cpdf \-twoup\f[R] \f[B]in.pdf\f[R] [\-fast]
+\f[B]cpdf \-twoup\f[R] \f[B]in.pdf\f[R] [<range>] [\-fast]
 [\-process\-struct\-trees] \f[B]\-o out.pdf\f[R]
 .PP
 Two old imposition functions which can now both be done with

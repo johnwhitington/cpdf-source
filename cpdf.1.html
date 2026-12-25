@@ -1273,10 +1273,10 @@ pad.pdf] <strong>-o out.pdf</strong></dt>
 pages to make the file’s length a multiple of the given number of
 pages</p>
 <p><strong>cpdf [-impose &lt;pagesize&gt; | -impose-xy “&lt;x&gt;
-&lt;y&gt;”]</strong> <strong>in.pdf</strong> [-impose-columns]
-[-impose-rtl] [-impose-btt] [-impose-margin &lt;n&gt;] [-impose-spacing
-&lt;n&gt;] [-impose-linewidth &lt;n&gt;] [-fast] [-process-struct-trees]
-<strong>-o out.pdf</strong></p>
+&lt;y&gt;”]</strong> <strong>in.pdf</strong> [&lt;range&gt;]
+[-impose-columns] [-impose-rtl] [-impose-btt] [-impose-margin &lt;n&gt;]
+[-impose-spacing &lt;n&gt;] [-impose-linewidth &lt;n&gt;] [-fast]
+[-process-struct-trees] <strong>-o out.pdf</strong></p>
 <p>Cpdf has two imposition operations:</p>
 <p><strong>-impose</strong> fits multiple pages onto a given page size
 e.g <strong>-impose a4portrait</strong> or <strong>-impose “8in
@@ -1284,6 +1284,8 @@ e.g <strong>-impose a4portrait</strong> or <strong>-impose “8in
 <p><strong>-impose-xy</strong> builds an output page with the x pages
 horizontally and y pages vertically e.g <strong>-impose-xy “2
 3”</strong></p>
+<p>Only pages in the range, which must be contiguous and in order, are
+imposed. Pages not in the range are left alone.</p>
 <dl>
 <dt><strong>-impose-columns</strong></dt>
 <dd>
@@ -1321,10 +1323,11 @@ this yourself.</p>
 imposition.</p>
 </dd>
 </dl>
-<p><strong>cpdf -twoup-stack</strong> <strong>in.pdf</strong> [-fast]
-[-process-struct-trees] <strong>-o out.pdf</strong></p>
-<p><strong>cpdf -twoup</strong> <strong>in.pdf</strong> [-fast]
-[-process-struct-trees] <strong>-o out.pdf</strong></p>
+<p><strong>cpdf -twoup-stack</strong> <strong>in.pdf</strong>
+[&lt;range&gt;] [-fast] [-process-struct-trees] <strong>-o
+out.pdf</strong></p>
+<p><strong>cpdf -twoup</strong> <strong>in.pdf</strong> [&lt;range&gt;]
+[-fast] [-process-struct-trees] <strong>-o out.pdf</strong></p>
 <p>Two old imposition functions which can now both be done with
 <strong>-impose</strong> / <strong>-impose-xy</strong>. The
 <strong>-twoup-stack</strong> operation puts two logical pages on each

@@ -145,3 +145,6 @@ val remove_struct_tree : Pdf.t -> Pdf.t
 
 (** Mark a PDF as being entirely artifacts (may be used after running [remove_struct_tree]). *)
 val mark_all_as_artifact : Pdf.t -> Pdf.t
+
+(** The same, but only for the pages in the given range. *)
+val mark_as_artifact : Pdf.t -> int list -> Pdf.t

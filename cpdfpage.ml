@@ -827,18 +827,21 @@ let remove_struct_tree pdf =
   in
     process_pages (Pdfpage.ppstub remove_struct_tree_page) pdf (ilist 1 (Pdfpage.endpage pdf))
 
-let mark_all_as_artifact pdf =
-  let mark_all_as_artifact_ops pdf resources content =
+let mark_as_artifact pdf range =
+  let mark_as_artifact_ops pdf resources content =
     let operators = Pdfops.parse_operators pdf resources content in
     let operators' = [Pdfops.Op_BMC "/Artifact"] @ operators @ [Pdfops.Op_EMC] in
       [Pdfops.stream_of_ops operators']
   in
-  let remove_struct_tree_page _ page =
-    let content' = mark_all_as_artifact_ops pdf page.Pdfpage.resources page.Pdfpage.content in
-      Pdfpage.process_xobjects pdf page mark_all_as_artifact_ops;
+  let mark_as_artifact_page _ page =
+    let content' = mark_as_artifact_ops pdf page.Pdfpage.resources page.Pdfpage.content in
+      Pdfpage.process_xobjects pdf page mark_as_artifact_ops;
       {page with Pdfpage.content = content'}
   in
-    process_pages (Pdfpage.ppstub remove_struct_tree_page) pdf (ilist 1 (Pdfpage.endpage pdf))
+    process_pages (Pdfpage.ppstub mark_as_artifact_page) pdf range
+
+let mark_all_as_artifact pdf =
+  mark_as_artifact pdf (ilist 1 (Pdfpage.endpage pdf))
 
 let stamp ~process_struct_tree relative_to_box position topline midline fast scale_to_fit isover range over pdf =
   let over = if process_struct_tree then mark_all_as_artifact (remove_struct_tree over) else over in

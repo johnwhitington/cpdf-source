@@ -14,6 +14,8 @@
 
 ### Extended features
 
+- -impose, -impose-xy, -twoup and -twoup-stack now obey a contiguous page
+  range, leaving other pages alone
 - -open-at-page-custom allows any page specification describing a single page,
   including page labels e.g "[[iii] /Fit]"
 - -to-page and -extract-font also allow any page specification describing a

@@ -161,15 +161,18 @@ let impose_pages fit x y columns rtl btt center margin output_mediabox fast fit_
           Pdfpage.resources = resources';
           Pdfpage.rest = rest'}
 
+(* The first page in the range, whose size stands for them all. *)
+let first_in_range pdf range =
+  List.nth (Pdfpage.pages_of_pagetree pdf) (hd range - 1)
+
 (* For fit, we scale contents, move to middle and retain page size. For xy, we
    expand mediabox and move contents to middle. This function also does the hard boxing. *)
-let make_space fit ~fast spacing pdf =
+let make_space fit ~fast spacing pdf range =
   let endpage = Pdfpage.endpage pdf in
-  let all = ilist 1 endpage in
-  let pdf = Cpdfpage.hard_box pdf all "/MediaBox" false fast in
+  let pdf = Cpdfpage.hard_box pdf range "/MediaBox" false fast in
   if spacing = 0. then pdf else
   let margin = spacing /. 2. in
-  let firstpage = hd (Pdfpage.pages_of_pagetree pdf) in
+  let firstpage = first_in_range pdf range in
   let width, height =
     match Pdf.parse_rectangle pdf firstpage.Pdfpage.mediabox with
       xmin, ymin, xmax, ymax -> (xmax -. xmin, ymax -. ymin)
@@ -178,36 +181,44 @@ let make_space fit ~fast spacing pdf =
     (Cpdfpage.shift_pdf
       ~fast
       (many (margin, margin) endpage)
-      (Cpdfpage.scale_contents ~fast (Cpdfposition.BottomLeft (0., 0.)) ((width -. spacing) /. width) pdf all)
-      all)
+      (Cpdfpage.scale_contents ~fast (Cpdfposition.BottomLeft (0., 0.)) ((width -. spacing) /. width) pdf range)
+      range)
   else
     (Cpdfpage.set_mediabox
       (many (0., 0., width +. spacing, height +. spacing) endpage)
-      (Cpdfpage.shift_pdf ~fast (many (margin, margin) endpage) pdf all) all)
+      (Cpdfpage.shift_pdf ~fast (many (margin, margin) endpage) pdf range) range)
 
 (* We add the border as a thick unfilled rectangle just inside the page edge,
    only if its linewidth is > 0 since, for us, 0 means none, not single-pixel
    like in PDF. *)
-let add_border linewidth ~fast pdf =
+let add_border linewidth ~fast pdf range =
   if linewidth = 0. then pdf else
-  let firstpage = hd (Pdfpage.pages_of_pagetree pdf) in
+  let firstpage = first_in_range pdf range in
   let _, _, w, h = Pdf.parse_rectangle pdf firstpage.Pdfpage.mediabox in
     Cpdfaddtext.addrectangle
       fast (string_of_float (w -. linewidth) ^ " " ^ string_of_float (h -. linewidth)) (RGB (0., 0., 0.)) true linewidth 1. (Cpdfposition.BottomLeft (linewidth /. 2., linewidth /. 2.))
-      "/MediaBox" false (ilist 1 (Pdfpage.endpage pdf)) pdf
+      "/MediaBox" false range pdf
 
-let impose ~process_struct_tree ~x ~y ~fit ~columns ~rtl ~btt ~center ~margin ~spacing ~linewidth ~fast pdf =
+(* We impose a single run of pages, in order. *)
+let check_range = function
+  | [] -> ()
+  | h::_ as range ->
+      if range <> ilist h (h + length range - 1) then
+        error "Imposition requires a single contiguous page range, in order"
+
+(* Impose the pages in the (contiguous, non-empty) range, leaving others alone.
+   Returns also the page numbers of the sheets in the output. *)
+let impose_range ~process_struct_tree ~x ~y ~fit ~columns ~rtl ~btt ~center ~margin ~spacing ~linewidth ~fast pdf range =
   let progress = !Cpdfutil.progress in
   clear Cpdfutil.progress;
-  let pdf = if process_struct_tree then Cpdfpage.mark_all_as_artifact pdf else pdf in
-  let endpage = Pdfpage.endpage pdf in
-  let pagenums = ilist 1 endpage in
-  let pdf = Cpdfpage.copy_box "/CropBox" "/MediaBox" true pdf pagenums in
-  let pdf = Cpdfpage.remove_cropping_pdf pdf pagenums in
-  let pdf = Cpdfpage.upright pagenums pdf in
-  let pdf = add_border linewidth ~fast pdf in
-  let pdf = make_space fit ~fast spacing pdf in 
-  let firstpage = hd (Pdfpage.pages_of_pagetree pdf) in
+  let pdf = if process_struct_tree then Cpdfpage.mark_as_artifact pdf range else pdf in
+  let numpages = length range in
+  let pdf = Cpdfpage.copy_box "/CropBox" "/MediaBox" true pdf range in
+  let pdf = Cpdfpage.remove_cropping_pdf pdf range in
+  let pdf = Cpdfpage.upright range pdf in
+  let pdf = add_border linewidth ~fast pdf range in
+  let pdf = make_space fit ~fast spacing pdf range in
+  let firstpage = first_in_range pdf range in
   let _, _, w, h = Pdf.parse_rectangle pdf firstpage.Pdfpage.mediabox in
   let ix = int_of_float x in
   let iy = int_of_float y in
@@ -227,76 +238,99 @@ let impose ~process_struct_tree ~x ~y ~fit ~columns ~rtl ~btt ~center ~margin ~s
              excess_vspace /. (float_of_int down +. 1.))
       else
         if ix = 0 && iy = 0 then error "impose-xy: both dimensions cannot be zero" else
-        if ix = 0 then (endpage, endpage, 1, 0., 0.)
-        else if iy = 0 then (endpage, 1, endpage, 0., 0.)
+        if ix = 0 then (numpages, numpages, 1, 0., 0.)
+        else if iy = 0 then (numpages, 1, numpages, 0., 0.)
         else (ix * iy, ix, iy, 0., 0.)
   in
   let mediabox' =
     if fit then Pdf.Array [Pdf.Real 0.; Pdf.Real 0.; Pdf.Real x; Pdf.Real y] else
       let m2 = margin *. 2. in
-      if x = 0.0 then Pdf.Array [Pdf.Real 0.; Pdf.Real 0.; Pdf.Real (w *. float_of_int endpage +. m2); Pdf.Real (h +. m2)]
-      else if y = 0.0 then Pdf.Array [Pdf.Real 0.; Pdf.Real 0.; Pdf.Real (w +. m2); Pdf.Real (h *. float_of_int endpage +. m2)]
+      if x = 0.0 then Pdf.Array [Pdf.Real 0.; Pdf.Real 0.; Pdf.Real (w *. float_of_int numpages +. m2); Pdf.Real (h +. m2)]
+      else if y = 0.0 then Pdf.Array [Pdf.Real 0.; Pdf.Real 0.; Pdf.Real (w +. m2); Pdf.Real (h *. float_of_int numpages +. m2)]
       else Pdf.Array [Pdf.Real 0.; Pdf.Real 0.; Pdf.Real (w *. x +. m2); Pdf.Real (h *. y +. m2)]
   in
   Cpdfutil.progress := progress;
-  let pages = Pdfpage.pages_of_pagetree pdf in
-  let pagesets = splitinto n pages in
+  let before, rest = cleave (Pdfpage.pages_of_pagetree pdf) (hd range - 1) in
+  let toimpose, after = cleave rest numpages in
+  let pagesets = splitinto n toimpose in
   let renumbered = map (Pdfpage.renumber_pages pdf) pagesets in
-  let pages =
+  let sheets =
      map
        (impose_pages fit (float_of_int ix) (float_of_int iy) columns rtl btt center margin mediabox' fast fit_extra_hspace fit_extra_vspace pdf)
        renumbered
   in
   clear Cpdfutil.progress;
-  let changes = map (fun x -> (x, (x + (n - 1)) / n)) pagenums in
+  let first = hd range in
+  let numsheets = length sheets in
+  let pages = before @ sheets @ after in
+  let sheet_numbers = ilist first (first + numsheets - 1) in
+  let changes =
+    map
+      (fun p ->
+         (p,
+          if p < first then p
+          else if p < first + numpages then first + (p - first) / n
+          else p - numpages + numsheets))
+      (ilist 1 (Pdfpage.endpage pdf))
+  in
   let pdf = Pdfpage.change_pages ~changes true pdf pages in
-  let r = if fit then pdf else Cpdfpage.shift_pdf ~fast (many (margin, margin) (length pages)) pdf (ilist 1 (Pdfpage.endpage pdf)) in
+  let r = if fit then pdf else Cpdfpage.shift_pdf ~fast (many (margin, margin) (length pages)) pdf sheet_numbers in
   Cpdfutil.progress := progress;
   Cpdfutil.progress_line "";
-  r
+  (r, sheet_numbers)
+
+let impose ~process_struct_tree ~x ~y ~fit ~columns ~rtl ~btt ~center ~margin ~spacing ~linewidth ~fast pdf range =
+  check_range range;
+  match range with
+  | [] -> pdf
+  | range ->
+      fst (impose_range ~process_struct_tree ~x ~y ~fit ~columns ~rtl ~btt ~center ~margin ~spacing ~linewidth ~fast pdf range)
 
 (* Legacy -twoup-stack. Impose 2x1 on a page twice the size then rotate. *)
-let twoup_stack ~process_struct_tree fast pdf =
-  let pdf =
-    impose
-      ~process_struct_tree ~x:2. ~y:1. ~fit:false ~columns:false ~rtl:false ~btt:false ~center:false
-      ~margin:0. ~spacing:0. ~linewidth:0. ~fast pdf
-  in
-   let all = ilist 1 (Pdfpage.endpage pdf) in
-   let progress = !Cpdfutil.progress in
-     clear Cpdfutil.progress;
-     let r = Cpdfpage.upright ~fast all (Cpdfpage.rotate_pdf ~-90 pdf all) in
-       Cpdfutil.progress := progress;
-       r
+let twoup_stack ~process_struct_tree fast pdf range =
+  check_range range;
+  match range with
+  | [] -> pdf
+  | range ->
+      let pdf, sheets =
+        impose_range
+          ~process_struct_tree ~x:2. ~y:1. ~fit:false ~columns:false ~rtl:false ~btt:false ~center:false
+          ~margin:0. ~spacing:0. ~linewidth:0. ~fast pdf range
+      in
+       let progress = !Cpdfutil.progress in
+         clear Cpdfutil.progress;
+         let r = Cpdfpage.upright ~fast sheets (Cpdfpage.rotate_pdf ~-90 pdf sheets) in
+           Cpdfutil.progress := progress;
+           r
 
 (* Legacy -two-up. Rotate the pages and shrink them so as to fit 2x1 on a page the same size. *)
-let twoup ~process_struct_tree fast pdf =
-  let progress = !Cpdfutil.progress in
-  let firstpage = hd (Pdfpage.pages_of_pagetree pdf) in
-  let width, height =
-    match Pdf.parse_rectangle pdf firstpage.Pdfpage.mediabox with
-      xmin, ymin, xmax, ymax -> xmax -. xmin, ymax -. ymin
-  in
-    let width_exceeds_height = width > height in
-      let sc =
-        if width_exceeds_height
-          then fmin (height /. width) ((width /. 2.) /. height)
-          else fmin (width /. height) ((height /. 2.) /. width)
+let twoup ~process_struct_tree fast pdf range =
+  check_range range;
+  match range with
+  | [] -> pdf
+  | range ->
+      let progress = !Cpdfutil.progress in
+      let firstpage = first_in_range pdf range in
+      let width, height =
+        match Pdf.parse_rectangle pdf firstpage.Pdfpage.mediabox with
+          xmin, ymin, xmax, ymax -> xmax -. xmin, ymax -. ymin
       in
-        let endpage = Pdfpage.endpage pdf in
-        let all = ilist 1 endpage in
-        clear Cpdfutil.progress;
-        let pdf = Cpdfpage.scale_pdf ~fast (many (sc, sc) endpage) pdf all in
-        Cpdfutil.progress := progress;
-        let pdf =
-          impose
-            ~process_struct_tree ~x:2. ~y:1. ~fit:false ~columns:false ~rtl:false ~btt:false ~center:true
-            ~margin:0. ~spacing:0. ~linewidth:0. ~fast pdf
-        in
-        clear Cpdfutil.progress; 
-        let endpage = Pdfpage.endpage pdf in
-        let all = ilist 1 endpage in
-        let pdf = Cpdfpage.upright all (Cpdfpage.rotate_pdf ~-90 pdf all) in
-        let r =Cpdfpage.scale_to_fit_pdf ~fast Cpdfposition.Diagonal 1. (many (width, height) endpage) () pdf all in
-          Cpdfutil.progress := progress;
-          r
+        let width_exceeds_height = width > height in
+          let sc =
+            if width_exceeds_height
+              then fmin (height /. width) ((width /. 2.) /. height)
+              else fmin (width /. height) ((height /. 2.) /. width)
+          in
+            clear Cpdfutil.progress;
+            let pdf = Cpdfpage.scale_pdf ~fast (many (sc, sc) (Pdfpage.endpage pdf)) pdf range in
+            Cpdfutil.progress := progress;
+            let pdf, sheets =
+              impose_range
+                ~process_struct_tree ~x:2. ~y:1. ~fit:false ~columns:false ~rtl:false ~btt:false ~center:true
+                ~margin:0. ~spacing:0. ~linewidth:0. ~fast pdf range
+            in
+            clear Cpdfutil.progress;
+            let pdf = Cpdfpage.upright sheets (Cpdfpage.rotate_pdf ~-90 pdf sheets) in
+            let r = Cpdfpage.scale_to_fit_pdf ~fast Cpdfposition.Diagonal 1. (many (width, height) (Pdfpage.endpage pdf)) () pdf sheets in
+              Cpdfutil.progress := progress;
+              r

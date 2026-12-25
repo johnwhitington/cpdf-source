@@ -2653,13 +2653,15 @@ These two operations add content directly to the beginning or end of the page da
     \small\noindent\verb!     [-impose-margin <margin>] [-impose-spacing <spacing>]!\\
     \small\noindent\verb!     [-impose-linewidth <width>] [-fast]!\\
     \small\noindent\verb!     [-process-struct-trees]!\\
-    \small\noindent\verb!     in.pdf -o out.pdf!
+    \small\noindent\verb!     in.pdf [<range>] -o out.pdf!
 
     \vspace{1.5mm}
-    \small\noindent\verb!cpdf -twoup-stack [-fast] [-process-struct-trees] in.pdf -o out.pdf! 
+    \small\noindent\verb!cpdf -twoup-stack [-fast] [-process-struct-trees]!\\
+    \small\noindent\verb!     in.pdf [<range>] -o out.pdf!
 
     \vspace{1.5mm}
-    \small\noindent\verb!cpdf -twoup [-fast] [-process-struct-trees] in.pdf -o out.pdf!
+    \small\noindent\verb!cpdf -twoup [-fast] [-process-struct-trees]!\\
+    \small\noindent\verb!     in.pdf [<range>] -o out.pdf!
 
     \vspace{1.5mm}
     \small\noindent\verb!cpdf -chop "<x> <y>" [-chop-columns] [-chop-rtl] [-chop-btt]!\\
@@ -2751,7 +2753,16 @@ Imposition is the act of putting two or more pages of an input document onto eac
 
 \noindent The $x$ value for \texttt{-impose-xy} may be set to zero to indicate an infinitely-wide page; the $y$ value to indicate an infinitely-long one. In both cases, the pages in the input file are assumed to be of the same dimensions.
 
-The following options may be used to modify the output:
+If a page range is given, only the pages in the range are imposed, and the others are left alone. It must be a single contiguous range, in order:
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -impose-xy "2 1" in.pdf 2-end -o out.pdf!
+
+    \vspace{2.5mm}
+    \noindent Impose a document two-up, except for its cover page.
+  \end{framed}
+
+\noindent The following options may be used to modify the output:
 
 \begin{itemize}
 \item \texttt{-impose-columns} Lay the pages out in columns rather than rows.

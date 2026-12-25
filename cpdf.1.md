@@ -1064,7 +1064,7 @@ Add blank pages before or after each page in the given range.
 Add as many blank pages as are required before or after the original pages to
 make the file's length a multiple of the given number of pages
 
-**cpdf \[-impose \<pagesize> | -impose-xy "\<x> \<y>"]** **in.pdf**
+**cpdf \[-impose \<pagesize> | -impose-xy "\<x> \<y>"]** **in.pdf** \[\<range>]
 \[-impose-columns] \[-impose-rtl] \[-impose-btt] \[-impose-margin \<n>]
 \[-impose-spacing \<n>] \[-impose-linewidth \<n>] \[-fast]
 \[-process-struct-trees] **-o out.pdf**
@@ -1076,6 +1076,9 @@ a4portrait** or **-impose "8in 12in"**
 
 **-impose-xy** builds an output page with the x pages horizontally and y pages
 vertically e.g **-impose-xy "2 3"**
+
+Only pages in the range, which must be contiguous and in order, are imposed.
+Pages not in the range are left alone.
 
 **-impose-columns**
 
@@ -1108,9 +1111,9 @@ the border is added, so you must account for this yourself.
 
 : Mark the file's content as an artifact for the purposes of imposition.
 
-**cpdf -twoup-stack** **in.pdf** \[-fast] \[-process-struct-trees] **-o out.pdf**
+**cpdf -twoup-stack** **in.pdf** \[\<range>] \[-fast] \[-process-struct-trees] **-o out.pdf**
 
-**cpdf -twoup** **in.pdf** \[-fast] \[-process-struct-trees] **-o out.pdf**
+**cpdf -twoup** **in.pdf** \[\<range>] \[-fast] \[-process-struct-trees] **-o out.pdf**
 
 Two old imposition functions which can now both be done with **-impose** /
 **-impose-xy**. The **-twoup-stack** operation puts two logical pages on each
