@@ -287,6 +287,7 @@ type op =
   | Rasterize
   | OutputImage
   | ContainsJavaScript
+  | CheckTransparency
   | RemoveJavaScript
   | Portfolio
   | RemoveArticleThreads
@@ -480,6 +481,7 @@ let string_of_op = function
   | OutputImage -> "OutputImage"
   | RemoveObj _ -> "RemoveObj"
   | ContainsJavaScript -> "ContainsJavaScript"
+  | CheckTransparency -> "CheckTransparency"
   | RemoveJavaScript -> "RemoveJavaScript"
   | Portfolio -> "Portfolio"
   | RemoveArticleThreads -> "RemoveArticleThreads"
@@ -2987,6 +2989,7 @@ let specs =
    ("-mm", Arg.Unit (fun () -> args.output_unit <- Pdfunits.Millimetre), " Output dimensions in millimetres");
    ("-remove-javascript", Arg.Unit (fun () -> setop RemoveJavaScript ()), " Remove JavaScript");
    ("-contains-javascript", Arg.Unit (fun () -> setop ContainsJavaScript ()), " Detect if a PDF contains JavaScript");
+   ("-check-transparency", Arg.Unit (fun () -> setop CheckTransparency ()), " List pages which contain transparency");
    ("-portfolio", Arg.Unit (fun () -> setop Portfolio ()), " Build a PDF portfolio");
    ("-pf", Arg.String (fun s -> args.portfolio_files <- {filename = s; relationship = None; description = None}::args.portfolio_files), " Add a portfolio file");
    ("-pfd", Arg.String (fun s -> match args.portfolio_files with h::t -> args.portfolio_files <- {h with description = Some s}::t | [] -> error "no portfolio file to take description. Portfolio file goes first."), " Set portfolio file description");
@@ -5390,6 +5393,10 @@ let rec go () =
   | ContainsJavaScript ->
       let pdf = get_single_pdf args.op true in
         print_string (Printf.sprintf "%b\n" (Cpdfjs.contains_javascript pdf))
+  | CheckTransparency ->
+      let pdf = get_single_pdf args.op true in
+        let range = parse_pagespec pdf (get_pagespec ()) in
+          iter (Printf.printf "%i\n") (Cpdftransparency.pages_with_transparency pdf range)
   | Portfolio ->
       let pdf = get_single_pdf args.op true in
         args.create_objstm <- true;

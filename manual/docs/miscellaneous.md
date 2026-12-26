@@ -42,6 +42,10 @@ cpdf -list-spot-colors in.pdf
 ```
 
 ```
+cpdf -check-transparency in.pdf [<range>]
+```
+
+```
 cpdf -print-dict-entry <key> [-json]  in.pdf
 ```
 
@@ -239,6 +243,26 @@ given PDF file.
 `cpdf -list-spot-colors in.pdf`
 
 > List the spot colors, one per line in `in.pdf`, writing to `stdout`.
+
+## Detecting Transparency
+
+This operation lists the pages which contain transparency, using the
+method given in Annex Q of the PDF 2.0 standard (ISO 32000-2).
+
+`cpdf -check-transparency in.pdf`
+
+> Print the page numbers of any pages in `in.pdf` which contain
+> transparency, one per line. Nothing is printed if there are none.
+
+A page contains transparency if anything is painted with a soft mask, an
+opacity less than one, or a blend mode other than `Normal`, or if it uses
+a transparency group or an image with a soft mask. Form XObjects, tiling
+patterns, Type 3 fonts, and the appearances of annotations are included.
+Opacity for fills counts only if something is filled, and opacity for
+strokes only if something is stroked, which is a little less strict than
+Annex Q. Transparency which is defined but never used does not count. Nor does a
+transparency group belonging to the page itself, since many programs add
+one to every page.
 
 ## PDF Dictionary Entries
 

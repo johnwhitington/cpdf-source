@@ -2633,6 +2633,12 @@ Remove the ID from a PDF.
 
 List the names of any separation colour spaces in a PDF.
 
+**cpdf -check-transparency in.pdf** \[\<range>]
+
+List the page numbers of any pages which contain transparency, one per line,
+using the method in Annex Q of the PDF 2.0 standard. Nothing is printed if there
+are none.
+
 **cpdf -print-dict-entry** **\<key> in.pdf** [-json]
 
 **cpdf -remove-dict-entry \<key>** **in.pdf** [-dict-entry-search \<term>] **-o out.pdf**

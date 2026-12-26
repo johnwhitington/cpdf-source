@@ -2845,6 +2845,10 @@ ten to the number. E.g for PDF 2.0, use <strong>-set-version
 <p>Remove the ID from a PDF.</p>
 <p><strong>cpdf -list-spot-colors in.pdf</strong></p>
 <p>List the names of any separation colour spaces in a PDF.</p>
+<p><strong>cpdf -check-transparency in.pdf</strong> [&lt;range&gt;]</p>
+<p>List the page numbers of any pages which contain transparency, one
+per line, using the method in Annex Q of the PDF 2.0 standard. Nothing
+is printed if there are none.</p>
 <p><strong>cpdf -print-dict-entry</strong> <strong>&lt;key&gt;
 in.pdf</strong> [-json]</p>
 <p><strong>cpdf -remove-dict-entry &lt;key&gt;</strong>

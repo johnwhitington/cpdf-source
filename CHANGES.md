@@ -12,6 +12,7 @@
 - Set XMP metadata along with old-style metadata, creating the field or the XMP
   metadata if absent, with -also-set-or-create-xmp
 - Set the user units of pages with -user-units
+- List the pages which contain transparency with -check-transparency
 
 ### Extended features
 

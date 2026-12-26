@@ -10,6 +10,7 @@ DOC = cpdfutil cpdfunicodedata cpdferror cpdfsaslprep cpdfdebug cpdfjson cpdfstr
       cpdftoc cpdfjpeg cpdfjpeg2000 cpdfpng cpdfimage cpdfdraw \
       cpdfcomposition cpdfcontent cpdfsqueeze cpdfshape cpdfcolours \
       cpdfdrawcontrol cpdfjs cpdfportfolio cpdfclip cpdfredact cpdfrasterize \
+      cpdftransparency \
       cpdfcommand
 
 MODS = $(NONDOC) $(DOC)
