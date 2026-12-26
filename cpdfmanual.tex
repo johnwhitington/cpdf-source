@@ -1383,6 +1383,9 @@ The \texttt{-process-struct-trees} option used in conjunction with any splitting
   \noindent\verb!     in.pdf [<range>] -o out.pdf!
 
   \vspace{1.5mm}
+  \small\noindent\verb!cpdf -user-units <number> in.pdf [<range>] -o out.pdf!
+
+  \vspace{1.5mm}
   \small\noindent\verb!cpdf -hard-box <boxname> [-fast] in.pdf [<range>]!\\
   \small\noindent\verb!     [-mediabox-if-missing] -o out.pdf!
 
@@ -1675,6 +1678,26 @@ A hard box (one which clips its contents by inserting a clipping rectangle) may 
   \end{framed}
 
 \noindent This means the resultant file may be used as a stamp without contents outside the given box reappearing. The \texttt{-mediabox-if-missing} option may also be used here.
+
+\section{User Units}
+\index{user units}
+
+The numbers in a page's content and boxes are normally in points, of which there are 72 to the inch. A page may instead specify its own \textit{user units}, giving the size in points of one unit. This allows for very large pages, since some PDF viewers do not support pages larger than 14400 units in either direction. The \texttt{-user-units} operation sets the user units of the chosen pages:
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -user-units 10 in.pdf -o out.pdf!
+
+    \vspace{2.5mm}
+    \noindent Set the user units to 10 points, making each page ten times larger in each direction.
+
+    \vspace{2.5mm}
+    \noindent\verb!cpdf -user-units 1 in.pdf -o out.pdf!
+
+    \vspace{2.5mm}
+    \noindent Return to the default user units.
+  \end{framed}
+
+\noindent The numbers in the page content and boxes are not altered. The PDF version is set to at least 1.6, unless \texttt{-keep-version} is given. The user units of each page may be read with \texttt{-page-info}. Other operations, and dimensions given to or printed by Cpdf, do not take account of user units.
 
 \section{Showing Boxes and Printer's Marks}
 \index{printer's marks}\index{trim marks}
@@ -3163,7 +3186,7 @@ The \texttt{-info-json} operation prints the information in JSON format instead.
 }
 \end{verbatim}}\end{framed}
 
-\noindent The \texttt{-page-info} operation prints the page label, media box and other boxes, and number of annotations page-by-page to standard output, for all pages in the current range.
+\noindent The \texttt{-page-info} operation prints the page label, media box and other boxes, rotation, number of annotations, and user units page-by-page to standard output, for all pages in the current range.
 
 \begin{framed}
 {\small\begin{verbatim}
@@ -3177,10 +3200,11 @@ TrimBox:
 ArtBox:
 Rotation: 0
 Annotations: 0
+UserUnit: 1.000000
 \end{verbatim}}
 \end{framed}
 
-\noindent Note that the format for boxes is minimum x, minimum y, maximum x, maximum y. Add \texttt{-in}, \texttt{-cm} or \texttt{mm} to print boxes in inches, centimetres, or millimetres instead of points. Using \texttt{-page-info-json} we can get the information in JSON format. For example:
+\noindent Note that the format for boxes is minimum x, minimum y, maximum x, maximum y. Add \texttt{-in}, \texttt{-cm} or \texttt{mm} to print boxes in inches, centimetres, or millimetres instead of points. The box sizes are not scaled by the user units. Using \texttt{-page-info-json} we can get the information in JSON format. For example:
 
 \begin{framed}
 {\small\begin{verbatim}
@@ -3194,7 +3218,8 @@ Annotations: 0
     "TrimBox": null,
     "ArtBox": null,
     "Rotation": 0,
-    "Annotations": 0
+    "Annotations": 0,
+    "UserUnit": 1.0
   }
 ]
 \end{verbatim}}

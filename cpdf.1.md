@@ -448,6 +448,13 @@ Copy a box to another. For example from **/TrimBox** to **/CropBox**.
 
 : Use media box, rather than failing, if the **-frombox** is missing.
 
+**cpdf -user-units \<number> in.pdf** \[\<range>] **-o out.pdf**
+
+Set the user units of pages, that is the size in points of one unit in the page
+content and boxes. For example, **-user-units 10** makes a page ten times larger
+in each direction. Nothing else is altered. To return to the default, use
+**-user-units 1**.
+
 **cpdf -hard-box \<boxname>** **in.pdf** \[\<range>] \[-fast] \[-mediabox-if-missing] **-o out.pdf**
 
 Create a hard box for a given box name - that is to say, one which clips its content.
@@ -1258,11 +1265,13 @@ TrimBox:
 ArtBox:
 Rotation: 0
 Annotations: 0
+UserUnit: 1.000000
 ```
 
 **-in** / **-mm** / **-cm**
 
 : Output dimensions in inches, millimetres or centimetres instead of points.
+The UserUnit is not taken into account.
 
 **cpdf -pages in.pdf**
 

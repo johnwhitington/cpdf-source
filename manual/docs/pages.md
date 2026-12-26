@@ -73,6 +73,10 @@ cpdf -frombox <boxname> -tobox <boxname> [-mediabox-if-missing]
 ```
 
 ```
+cpdf -user-units <number> in.pdf [<range>] -o out.pdf
+```
+
+```
 cpdf -hard-box <boxname> [-fast] in.pdf [<range>]
      [-mediabox-if-missing] -o out.pdf
 ```
@@ -327,6 +331,29 @@ rectangle) may be created with the `-hard-box` operation:
 This means the resultant file may be used as a stamp without contents
 outside the given box reappearing. The `-mediabox-if-missing` option may
 also be used here.
+
+## User Units
+
+The numbers in a page's content and boxes are normally in points, of
+which there are 72 to the inch. A page may instead specify its own *user
+units*, giving the size in points of one unit. This allows for very
+large pages, since some PDF viewers do not support pages larger than
+14400 units in either direction. The `-user-units` operation sets the
+user units of the chosen pages:
+
+`cpdf -user-units 10 in.pdf -o out.pdf`
+
+> Set the user units to 10 points, making each page ten times larger in each direction.
+
+`cpdf -user-units 1 in.pdf -o out.pdf`
+
+> Return to the default user units.
+
+The numbers in the page content and boxes are not altered. The PDF
+version is set to at least 1.6, unless `-keep-version` is given. The user
+units of each page may be read with `-page-info`. Other operations, and
+dimensions given to or printed by Cpdf, do not take account of user
+units.
 
 ## Showing Boxes and Printer's Marks
 

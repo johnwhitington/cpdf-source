@@ -184,6 +184,7 @@ type op =
   | CopyBox
   | MediaBox
   | HardBox of string
+  | UserUnits of float
   | Rotate of int
   | Rotateby of int
   | RotateContents of float
@@ -372,6 +373,7 @@ let string_of_op = function
   | CopyBox -> "CopyBox"
   | MediaBox -> "MediaBox"
   | HardBox _ -> "HardBox"
+  | UserUnits _ -> "UserUnits"
   | Rotate _ -> "Rotate"
   | Rotateby _ -> "Rotateby"
   | RotateContents _ -> "RotateContents"
@@ -1163,7 +1165,7 @@ let banned banlist = function
   | TwoUp | TwoUpStack | RemoveBookmarks | AddRectangle | RemoveText|
     Draft | Shift | ShiftBoxes | Scale | ScaleToFit|Stretch|CenterToFit|RemoveAttachedFiles|
     RemoveAnnotations|RemoveFonts|Crop|RemoveCrop|Trim|RemoveTrim|Bleed|RemoveBleed|Art|RemoveArt|
-    CopyBox|MediaBox|HardBox _|SetTrapped|SetUntrapped|Presentation|
+    CopyBox|MediaBox|HardBox _|UserUnits _|SetTrapped|SetUntrapped|Presentation|
     BlackText|BlackLines|BlackFills|CopyFont _|StampOn _|StampUnder _|StampAsXObject _|
     AddText _|ScaleContents _|AttachFile _| ThinLines _ | RemoveClipping | JoinContentStreams | RemoveAllText
   | Prepend _ | Postpend _ | Draw | ProcessImages ->
@@ -1737,6 +1739,9 @@ let specs =
             setop MediaBox ();
             args.rectangle <- s),
        " Set media box on specified pages");
+   ("-user-units",
+       Arg.Float (fun f -> setop (UserUnits f) ()),
+       " Set user units on specified pages");
    ("-encrypt",
        Arg.Unit (fun () -> encrypt_to_collect := 3),
        " Encrypt a document");
@@ -3959,7 +3964,7 @@ let allowed_with_update = function
       | Rotate _ | Rotateby _ | RotateContents _ | Upright | VFlip | HFlip
       | Shift | ShiftBoxes | Scale | ScaleToFit | ScaleContents _ | Stretch
       | CenterToFit | Crop | Trim | Bleed | Art | MediaBox | CopyBox | HardBox _
-      | RemoveCrop | RemoveArt | RemoveTrim | RemoveBleed
+      | RemoveCrop | RemoveArt | RemoveTrim | RemoveBleed | UserUnits _
       | AddText _ | AddRectangle | ThinLines _ | BlackText | BlackLines | BlackFills
       | PadBefore | PadAfter | PadEvery _ | PadMultiple _ | PadMultipleBefore _
       | SetAuthor _ | SetTitle _ | SetSubject _ | SetKeywords _ | SetCreate _
@@ -4289,6 +4294,15 @@ let rec go () =
                 let pdf = Cpdfpage.set_mediabox xywhlist pdf range in
                   write_pdf false pdf
       | _ -> error "set media box: bad command line: no input file"
+      end
+  | UserUnits u ->
+      begin match args.inputs, args.out with
+      | (_, pagespec, _, _, _, _)::_, _ ->
+          let pdf = get_single_pdf args.op false in
+            let range = parse_pagespec pdf pagespec in
+              let pdf = Cpdfpage.set_user_units ~keepversion:args.keepversion u pdf range in
+                write_pdf false pdf
+      | _ -> error "user units: bad command line: no input file"
       end
   | HardBox box ->
       begin match args.inputs, args.out with

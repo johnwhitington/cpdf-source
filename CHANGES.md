@@ -11,6 +11,7 @@
   compression
 - Set XMP metadata along with old-style metadata, creating the field or the XMP
   metadata if absent, with -also-set-or-create-xmp
+- Set the user units of pages with -user-units
 
 ### Extended features
 
@@ -22,6 +23,7 @@
   single page, and -extract-font allows font names containing commas
 - Page labels may be used in place of page numbers in bookmark files, both text
   and JSON
+- -page-info and -page-info-json show the user units of each page
 - -set-metadata-date creates the field, or the XMP metadata, if absent
 - Any PNG may be used with -png and -draw-png, including palette, interlaced,
   and 16 bit alpha PNGs, and those with a single transparent colour

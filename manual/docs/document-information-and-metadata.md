@@ -189,8 +189,8 @@ instead. For example:
     }
 
 The `-page-info` operation prints the page label, media box and other
-boxes, and number of annotations page-by-page to standard output, for
-all pages in the current range.
+boxes, rotation, number of annotations, and user units page-by-page to
+standard output, for all pages in the current range.
 
     $cpdf -page-info 14psfonts.pdf
     Page 1:
@@ -202,11 +202,12 @@ all pages in the current range.
     ArtBox:
     Rotation: 0
     Annotations: 0
+    UserUnit: 1.000000
 
 Note that the format for boxes is minimum x, minimum y, maximum x,
 maximum y. Add `-in`, `-cm` or `mm` to print boxes in inches,
-centimetres, or millimetres instead of points. Using `-page-info-json`
-we can get the information in JSON format. For example:
+centimetres, or millimetres instead of points. The box sizes are not
+scaled by the user units. Using `-page-info-json` we can get the information in JSON format. For example:
 
     [
       {
@@ -218,7 +219,8 @@ we can get the information in JSON format. For example:
         "TrimBox": null,
         "ArtBox": null,
         "Rotation": 0,
-        "Annotations": 0
+        "Annotations": 0,
+        "UserUnit": 1.0
       }
     ]
 

@@ -61,6 +61,17 @@ val remove_art_pdf : Pdf.t -> int list -> Pdf.t
 (** Modify the rotation of the page and its contents to leave the rotation at 0 with the page effectively unaltered. *)
 val upright : ?fast:bool -> int list -> Pdf.t -> Pdf.t
 
+(** The size of the default user space unit of a page, in points. This is 1.0 if
+the page has no valid /UserUnit entry. *)
+val user_units : Pdf.t -> Pdfpage.t -> float
+
+(** [set_user_units keepversion u pdf range] sets the size of the default user
+space unit, in points, on the given pages. Nothing else is altered, so the
+physical size of the page changes. The default, 1.0, is set by removing any
+/UserUnit entry. Otherwise, the PDF version is set to at least 1.6, unless
+[keepversion] is true. Raises an error if [u] is not greater than zero. *)
+val set_user_units : ?keepversion:bool -> float -> Pdf.t -> int list -> Pdf.t
+
 (** Change rotation to a given value 0, 90, 180, 270 on given pages. *)
 val rotate_pdf : int -> Pdf.t -> int list -> Pdf.t
 

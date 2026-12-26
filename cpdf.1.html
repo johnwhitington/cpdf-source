@@ -658,6 +658,13 @@ instead.</p>
 is missing.</p>
 </dd>
 </dl>
+<p><strong>cpdf -user-units &lt;number&gt; in.pdf</strong>
+[&lt;range&gt;] <strong>-o out.pdf</strong></p>
+<p>Set the user units of pages, that is the size in points of one unit
+in the page content and boxes. For example, <strong>-user-units
+10</strong> makes a page ten times larger in each direction. Nothing
+else is altered. To return to the default, use <strong>-user-units
+1</strong>.</p>
 <p><strong>cpdf -hard-box &lt;boxname&gt;</strong>
 <strong>in.pdf</strong> [&lt;range&gt;] [-fast] [-mediabox-if-missing]
 <strong>-o out.pdf</strong></p>
@@ -1479,13 +1486,14 @@ BleedBox:
 TrimBox:
 ArtBox:
 Rotation: 0
-Annotations: 0</code></pre>
+Annotations: 0
+UserUnit: 1.000000</code></pre>
 <dl>
 <dt><strong>-in</strong> / <strong>-mm</strong> /
 <strong>-cm</strong></dt>
 <dd>
 <p>Output dimensions in inches, millimetres or centimetres instead of
-points.</p>
+points. The UserUnit is not taken into account.</p>
 </dd>
 </dl>
 <p><strong>cpdf -pages in.pdf</strong></p>

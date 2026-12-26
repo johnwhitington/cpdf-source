@@ -117,6 +117,14 @@ let change_pattern_matrices_page pdf tr page =
   let used = patterns_used pdf page.Pdfpage.content page.Pdfpage.resources in
     {page with Pdfpage.resources = change_pattern_matrices_resources pdf tr page.Pdfpage.resources used}
 
+(* The size of a page's default user space unit, in points. Not inheritable. If
+absent or malformed, it is 1.0. *)
+let user_units pdf page =
+  match Pdf.lookup_direct pdf "/UserUnit" page.Pdfpage.rest with
+  | Some (Pdf.Integer i) when i > 0 -> float i
+  | Some (Pdf.Real r) when r > 0. -> r
+  | _ -> 1.0
+
 (* Output information for each page *)
 exception Exceptjson of Cpdfyojson.Safe.t
 
@@ -171,7 +179,8 @@ let output_page_info ?(json=false) ?(raisejson=false) unit pdf range =
              ("TrimBox", getbox_json page "/TrimBox");
              ("ArtBox", getbox_json page "/ArtBox");
              ("Rotation", `Int (rotation page));
-             ("Annotations", `Int (num_annots page))]
+             ("Annotations", `Int (num_annots page));
+             ("UserUnit", `Float (user_units pdf page))]
       in
         if json then
           let thejson = `List (map json_entry_of_pnum range) in
@@ -192,7 +201,8 @@ let output_page_info ?(json=false) ?(raisejson=false) unit pdf range =
                  Printf.printf "TrimBox: %s\n" (getbox page "/TrimBox");
                  Printf.printf "ArtBox: %s\n" (getbox page "/ArtBox");
                  Printf.printf "Rotation: %i\n" (rotation page);
-                 Printf.printf "Annotations: %i\n" (num_annots page))
+                 Printf.printf "Annotations: %i\n" (num_annots page);
+                 Printf.printf "UserUnit: %f\n" (user_units pdf page))
             range
 
 let json_page_info pdf range unit =
@@ -461,6 +471,21 @@ let upright ?(fast=false) range pdf =
             (rectify_boxes ~fast pdf {page with Pdfpage.rotate = Pdfpage.Rotate0}, pnum, tr)
     in
       process_pages (upright_page pdf) pdf range
+
+(* Set the user units. The default is set by removing the entry. *)
+let set_user_units ?(keepversion=false) u pdf range =
+  if not (u > 0. && u < infinity) then error "User units must be greater than zero";
+  let set_user_units_page _ page =
+    {page with
+       Pdfpage.rest =
+         if u = 1.0
+           then Pdf.remove_dict_entry page.Pdfpage.rest "/UserUnit"
+           else Pdf.add_dict_entry page.Pdfpage.rest "/UserUnit" (Pdf.Real u)}
+  in
+    let pdf = process_pages (Pdfpage.ppstub set_user_units_page) pdf range in
+      if u <> 1.0 && not keepversion && pdf.Pdf.major = 1 then
+        pdf.Pdf.minor <- max pdf.Pdf.minor 6;
+      pdf
 
 (* Rotating pages *)
 let rotate_pdf r pdf range =
