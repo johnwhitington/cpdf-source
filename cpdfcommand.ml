@@ -1364,6 +1364,9 @@ let annotation_subtypes_of_string s =
   | _ -> []
   | exception _ -> []
 
+(* This is in several parts because one long list literal becomes, in
+   coherentpdf.js, an expression nested too deeply for Safari to parse in a web
+   worker, where the stack is small. *)
 let specs =
   [("-version",
       Arg.Unit (setop Version),
@@ -1772,8 +1775,8 @@ let specs =
        " Decompress just content streams");
    ("-compress",
        Arg.Unit (setop Compress),
-       " Compress streams, leaving metadata alone");
-   ("-list-bookmarks",
+       " Compress streams, leaving metadata alone")] @
+  [("-list-bookmarks",
       Arg.Unit (setop ListBookmarks),
       " List Bookmarks");
    ("-list-bookmarks-json",
@@ -2221,8 +2224,8 @@ let specs =
       " Set Keywords");
    ("-set-create",
       Arg.String (fun s -> setop (SetCreate s) ()),
-      " Set Creation date");
-   ("-set-modify",
+      " Set Creation date")] @
+  [("-set-modify",
       Arg.String (fun s -> setop (SetModify s) ()),
       " Set Modification date");
    ("-set-creator",
@@ -2614,8 +2617,8 @@ let specs =
      " Merge images and their soft masks");
    ("-process-images",
      Arg.Unit (setop ProcessImages),
-     " Process images within PDF");
-   ("-process-images-info",
+     " Process images within PDF")] @
+  [("-process-images-info",
      Arg.Unit (fun () -> set Cpdfimage.debug_image_processing),
      " Show info when processing images");
    ("-process-images-force",
@@ -2856,8 +2859,8 @@ let specs =
    ("-mscale", Arg.String Cpdfdrawcontrol.setmscale, " Scale the graphics matrix");
    ("-mshearx", Arg.String Cpdfdrawcontrol.setmshearx, " Shear the graphics matrix in X");
    ("-msheary", Arg.String Cpdfdrawcontrol.setmsheary, " Shear the graphics matrix in Y");
-   ("-xobj-bbox", Arg.String Cpdfdrawcontrol.xobjbbox, " Specify the bounding box for xobjects");
-   ("-xobj", Arg.String Cpdfdrawcontrol.startxobj, " Begin saving a sequence of graphics operators");
+   ("-xobj-bbox", Arg.String Cpdfdrawcontrol.xobjbbox, " Specify the bounding box for xobjects")] @
+  [("-xobj", Arg.String Cpdfdrawcontrol.startxobj, " Begin saving a sequence of graphics operators");
    ("-end-xobj", Arg.Unit Cpdfdrawcontrol.endxobj, " End saving a sequence of graphics operators");
    ("-use", Arg.String Cpdfdrawcontrol.usexobj, " Use a saved sequence of graphics operators");
    ("-draw-jpeg", Arg.String (fun s -> Cpdfdrawcontrol.addjpeg s), " Load a JPEG from file and name it");
@@ -3036,8 +3039,8 @@ let specs =
    ("-pc-no-text", Arg.Unit (fun () -> args.page_content_text <- false), " Don't list text in page content");
    ("-pc-no-graphics", Arg.Unit (fun () -> args.page_content_graphics <- false), " Don't list paths and shadings in page content");
    ("-annotate", Arg.String (fun s -> setop AddAnnotation (); args.rectangle <- s), " Annotate pages");
-   ("-annot-type", Arg.String (fun s -> args.annotation_subtypes <- annotation_subtypes_of_string s), " Select annotation type");
-   ("-annot-no-type", Arg.String (fun s -> args.annotation_no_subtypes <- annotation_subtypes_of_string s), " Select annotation types to avoid");
+   ("-annot-type", Arg.String (fun s -> args.annotation_subtypes <- annotation_subtypes_of_string s), " Select annotation type")] @
+  [("-annot-no-type", Arg.String (fun s -> args.annotation_no_subtypes <- annotation_subtypes_of_string s), " Select annotation types to avoid");
    ("-redact-text", Arg.String (fun s -> args.redact_text <- parse_redaction_spec s), " Specify annotation redaction mode");
    ("-redact-images", Arg.String (fun s -> args.redact_images <- parse_redaction_spec s), " Specify annotation redaction mode");
    ("-redact-inline-images", Arg.String (fun s -> args.redact_inline_images <- parse_redaction_spec s), " Specify annotation redaction mode");
