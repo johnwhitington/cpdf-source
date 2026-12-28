@@ -1,2 +1,2 @@
 #!/bin/bash
-make clean; make; ocamlfind remove cpdf; make install
+dune clean; dune build --profile release @install ./cpdf; dune uninstall --profile release cpdf; dune install --profile release cpdf

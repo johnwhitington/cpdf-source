@@ -63,9 +63,9 @@ Documentation
 
 The user manual for the command line tools is online at
 [https://coherentpdf.com/cpdfmanual/](https://coherentpdf.com/cpdfmanual/), and
-as [cpdfmanual.pdf](cpdfmanual.pdf) in this folder. The documentation for the cpdf OCaml library is in
-`doc/html/cpdf/` in this folder once the library has been built or can be found
-online at [https://coherentpdf.com/cpdf](https://coherentpdf.com/cpdf).
+as [cpdfmanual.pdf](cpdfmanual.pdf) in this folder. The documentation for the cpdf OCaml library is
+built by `dune build @doc` in `_build/default/_doc/_html/` (this requires odoc)
+or can be found online at [https://coherentpdf.com/cpdf](https://coherentpdf.com/cpdf).
 
 Acknowledgments
 ---------------

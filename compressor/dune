@@ -1,0 +1,5 @@
+; Substitutes data files into the ../*.source.ml files. See README.md.
+(executable
+  (name compressor)
+  (libraries camlpdf)
+  (flags (-g)))

@@ -1,1 +1,6 @@
-./compressor ../cpdfunicodedata.source.ml ../cpdfunicodedata.ml
+#!/bin/bash
+# Build the compressor, then regenerate the compressed source with it.
+set -e
+cd "$(dirname "$0")"
+dune build --root .. ./compressor/compressor.exe
+../_build/default/compressor/compressor.exe ../cpdfunicodedata.source.ml ../cpdfunicodedata.ml

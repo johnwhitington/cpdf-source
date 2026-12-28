@@ -4,7 +4,7 @@
 if ! command -v dune >/dev/null 2>&1 && [ -n "$LOCALAPPDATA" ] && command -v cygpath >/dev/null 2>&1; then
   PATH="$(cygpath -u "$LOCALAPPDATA")/opam/default/bin:$PATH"
 fi
-# Remove build products left by the OCamlMakefile build, which confuse dune
+# Remove build products left by the old Makefile build, which confuse dune
 cleanmake () {
   rm -rf ._bcdi ._d ._ncdi *.cm[ioxa] *.cmt *.cmti *.cmxa *.o *.a *.so
 }

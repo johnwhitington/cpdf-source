@@ -1,7 +1,7 @@
 Prerequisites to build
 ----------------------
 
-The OCaml compiler
+The OCaml compiler, version 5.1 or later
 
 [https://ocaml.org](https://ocaml.org)
 
@@ -9,9 +9,9 @@ The camlpdf library
 
 [https://github.com/johnwhitington/camlpdf](https://www.github.com/johnwhitington/camlpdf)
 
-The ocamlfind library manager
+The dune build system, version 3.0 or later
 
-[https://projects.camlcity.org/projects/findlib.html](https://projects.camlcity.org/projects/findlib.html)
+[https://dune.build](https://dune.build)
 
 If you are using the OPAM package manager:
 
@@ -20,7 +20,7 @@ If you are using the OPAM package manager:
 these can be installed by:
 
 ```
-opam install camlpdf
+opam install dune camlpdf
 ```
 
 To build
@@ -30,11 +30,11 @@ If downloading from Github, obtain the correct source. This means choosing the
 tag for a particular version, such as "v2.9.3". The head of the master branch
 is unstable.
 
-1. Type `make` to make the cpdf executable and the library
+1. Type `dune build` to build the cpdf executable and the library. The
+   executable is copied to `cpdf` in this folder.
 
-2. Type `make install` to install the OCaml cpdf library.
-
-The `cpdf` executable should be manually placed somewhere suitable.
+2. Type `dune install` to install the cpdf executable and the OCaml cpdf
+   library.
 
 Alternatively, the library and command-line binary can be installed by
 
