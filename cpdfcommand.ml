@@ -1,7 +1,7 @@
 (* cpdf command line tools *)
 let agpl = true
-let major_version = 2
-let minor_version = 3
+let major_version = 3
+let minor_version = 0
 let minor_minor_version = 0
 let version_date = "(to come)"
 
