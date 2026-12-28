@@ -3776,7 +3776,7 @@ let collate n (names, pdfs, ranges) =
     split3 (rev !nis)
 
 let warn_prerotate range pdf =
-  if not args.prerotate && not (Cpdfpage.alluprightonly range pdf) then
+  if not args.prerotate && not args.no_warn_rotate && not (Cpdfpage.alluprightonly range pdf) then
     Pdfe.log "Some pages in the range have non-zero rotation. \
               Consider adding -prerotate or pre-processing with -upright. \
               To silence this warning use -no-warn-rotate\n"
@@ -4911,6 +4911,10 @@ let rec go () =
       in
         let pdf = get_single_pdf args.op false in
           let range = parse_pagespec pdf (get_pagespec ()) in
+            warn_prerotate range pdf;
+            warn_prerotate [1] overpdf;
+            let pdf = if args.prerotate then prerotate range pdf else pdf in
+            let overpdf = if args.prerotate then prerotate [1] overpdf else overpdf in
             let pdf =
               Cpdfpage.stamp
                 ~process_struct_tree:args.process_struct_trees args.relative_to_box args.position args.topline args.midline args.fast
@@ -4925,6 +4929,10 @@ let rec go () =
       in
         let pdf = get_single_pdf args.op false in
           let range = parse_pagespec pdf (get_pagespec ()) in
+            warn_prerotate range pdf;
+            warn_prerotate [1] underpdf;
+            let pdf = if args.prerotate then prerotate range pdf else pdf in
+            let underpdf = if args.prerotate then prerotate [1] underpdf else underpdf in
             let pdf =
               Cpdfpage.stamp
                 ~process_struct_tree:args.process_struct_trees args.relative_to_box args.position args.topline args.midline args.fast

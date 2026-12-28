@@ -6,14 +6,16 @@
 cpdf -stamp-on source.pdf
      [-scale-stamp-to-fit] [<positioning command>]
      [-relative-to-[crop|trim|art|bleed]box]
-     [-process-struct-trees] in.pdf [<range>] [-fast] -o out.pdf
+     [-prerotate] [-no-warn-rotate] [-process-struct-trees]
+     in.pdf [<range>] [-fast] -o out.pdf
 ```
 
 ```
 cpdf -stamp-under source.pdf
      [-scale-stamp-to-fit] [<positioning command>]
      [-relative-to-[crop|trim|art|bleed]box]
-     [-process-struct-trees] in.pdf [<range>] [-fast] -o out.pdf
+     [-prerotate] [-no-warn-rotate] [-process-struct-trees]
+     in.pdf [<range>] [-fast] -o out.pdf
 ```
 
 ```
@@ -86,6 +88,11 @@ with `-scale-stamp-to-fit` is not recommended.
 The `-relative-to-[crop|trim|art|bleed]box` option takes the positioning
 command to be relative to the given box of each page rather than the
 media box.
+
+No attempt is made to take account of page rotation when stamping, so a
+warning is given if any page in the range, or the stamp, has a non-zero
+viewing rotation. Add `-prerotate` to remove the rotation first, or
+`-no-warn-rotate` to silence the warning.
 
 To maintain Tagged PDF, for example with PDF/UA, add
 `-process-struct-trees`. The main file will keep its structure; the

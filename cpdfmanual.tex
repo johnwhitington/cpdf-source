@@ -2238,13 +2238,15 @@ the file using a different page range each time.
   \noindent\small\verb!cpdf -stamp-on source.pdf!\\
   \noindent\small\verb!     [-scale-stamp-to-fit] [<positioning command>]!
   \noindent\small\verb!     [-relative-to-[crop|trim|art|bleed]box] !\\
-  \noindent\small\verb!     [-process-struct-trees] in.pdf [<range>] [-fast] -o out.pdf!
+  \noindent\small\verb!     [-prerotate] [-no-warn-rotate] [-process-struct-trees]!\\
+  \noindent\small\verb!     in.pdf [<range>] [-fast] -o out.pdf!
   
   \vspace{1.5mm}
   \noindent\small\verb!cpdf -stamp-under source.pdf!\\
   \noindent\small\verb!     [-scale-stamp-to-fit] [<positioning command>]!\\
   \noindent\small\verb!     [-relative-to-[crop|trim|art|bleed]box]!\\
-  \noindent\small\verb!     [-process-struct-trees] in.pdf [<range>] [-fast] -o out.pdf!
+  \noindent\small\verb!     [-prerotate] [-no-warn-rotate] [-process-struct-trees]!\\
+  \noindent\small\verb!     in.pdf [<range>] [-fast] -o out.pdf!
 
   \vspace{1.5mm}
   \noindent\small\verb!cpdf -combine-pages over.pdf under.pdf!\\
@@ -2310,6 +2312,8 @@ writing to \texttt{out.pdf}. A watermark should go underneath each page:
 The \texttt{-scale-stamp-to-fit} option can be added to scale the stamp to fit the page before applying it. The use of positioning commands together with \texttt{-scale-stamp-to-fit} is not recommended.
 
 The \texttt{-relative-to-[crop|trim|art|bleed]box} option takes the positioning command to be relative to the given box of each page rather than the media box.
+
+No attempt is made to take account of page rotation when stamping, so a warning is given if any page in the range, or the stamp, has a non-zero viewing rotation. Add \texttt{-prerotate} to remove the rotation first, or \texttt{-no-warn-rotate} to silence the warning.
 
 To maintain Tagged PDF, for example with PDF/UA, add \texttt{-process-struct-trees}. The main file will keep its structure; the stamp will be marked as an artifact.
 

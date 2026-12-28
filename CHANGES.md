@@ -49,6 +49,7 @@
 
 ### Fixes
 
+- -no-warn-rotate now silences the rotation warning
 - -also-set-xmp now sets dc:creator from -set-author rather than -set-creator,
   and dc:description rather than dc:subject from -set-subject (incompatible
   change)

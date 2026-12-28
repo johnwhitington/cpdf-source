@@ -728,7 +728,7 @@ information.
 
 **cpdf \[-stamp-on | -stamp-under] stamp.pdf** **in.pdf** \[\<range>]
 \[-scale-stamp-to-fit] \[\<positioning command>] \[-relative-to-\[crop|trim|art|bleed]box]
-\[-process-struct-trees] \[-fast] **-o out.pdf**
+\[-prerotate] \[-no-warn-rotate] \[-process-struct-trees] \[-fast] **-o out.pdf**
 
 Stamp a one-page PDF over or under each page in the given range. The
 positioning commands described later in this chapter may be used to choose
@@ -741,6 +741,14 @@ where to stamp it (default, bottom left of media box).
 **-relative-to-\[crop|trim|art|bleed]box**
 
 : Take the positioning command relative to the given box rather than the media box.
+
+**-prerotate**
+
+: Remove any viewing rotation from the pages and the stamp before stamping.
+
+**-no-warn-rotate**
+
+: Do not warn of unresolved viewing rotation.
 
 **-process-struct-trees**
 

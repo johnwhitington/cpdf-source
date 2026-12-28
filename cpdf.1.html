@@ -930,7 +930,8 @@ information.</p>
 <p><strong>cpdf [-stamp-on | -stamp-under] stamp.pdf</strong>
 <strong>in.pdf</strong> [&lt;range&gt;] [-scale-stamp-to-fit]
 [&lt;positioning command&gt;] [-relative-to-[crop|trim|art|bleed]box]
-[-process-struct-trees] [-fast] <strong>-o out.pdf</strong></p>
+[-prerotate] [-no-warn-rotate] [-process-struct-trees] [-fast]
+<strong>-o out.pdf</strong></p>
 <p>Stamp a one-page PDF over or under each page in the given range. The
 positioning commands described later in this chapter may be used to
 choose where to stamp it (default, bottom left of media box).</p>
@@ -943,6 +944,15 @@ choose where to stamp it (default, bottom left of media box).</p>
 <dd>
 <p>Take the positioning command relative to the given box rather than
 the media box.</p>
+</dd>
+<dt><strong>-prerotate</strong></dt>
+<dd>
+<p>Remove any viewing rotation from the pages and the stamp before
+stamping.</p>
+</dd>
+<dt><strong>-no-warn-rotate</strong></dt>
+<dd>
+<p>Do not warn of unresolved viewing rotation.</p>
 </dd>
 <dt><strong>-process-struct-trees</strong></dt>
 <dd>
