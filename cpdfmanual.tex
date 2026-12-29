@@ -6258,6 +6258,9 @@ There are several ways to check that redaction has proceeded as we would have wi
   \noindent\verb!cpdf -list-spot-colors in.pdf!
 
   \vspace{1.5mm}
+  \noindent\verb!cpdf -remove-spot-color <name> in.pdf -o out.pdf!
+
+  \vspace{1.5mm}
   \noindent\verb!cpdf -check-transparency in.pdf [<range>]!
 
   \vspace{1.5mm}
@@ -6452,7 +6455,7 @@ input, writing to the output.
 
 \section{List Spot Colours}
 \index{spot colour}
-This operation lists the name of any ``separation'' color space in the given PDF file.
+This operation lists the name of any spot color in the given PDF file, whether used alone in a ``Separation'' color space, or with others in a ``DeviceN'' color space.
 
   \begin{framed}
   \small\noindent\verb!cpdf -list-spot-colors in.pdf!
@@ -6460,6 +6463,27 @@ This operation lists the name of any ``separation'' color space in the given PDF
   \vspace{2.5mm}
   \noindent List the spot colors, one per line in \texttt{in.pdf}, writing to \texttt{stdout}.
   \end{framed}
+
+\section{Removing a Spot Colour}
+\index{spot colour!removing}
+The \texttt{-remove-spot-color} operation removes a spot color, such as a cutter guide or varnish, given its name as shown by \texttt{-list-spot-colors}, including the initial slash.
+
+  \begin{framed}
+  \small\noindent\verb!cpdf -remove-spot-color <name> in.pdf -o out.pdf!
+
+  \vspace{2.5mm}
+  \noindent Remove the given spot color from \texttt{in.pdf}, writing to \texttt{out.pdf}.
+
+  \vspace{2.5mm}
+  \noindent\verb!cpdf -remove-spot-color "/CUT" in.pdf -o out.pdf!
+
+  \vspace{2.5mm}
+  \noindent Remove the spot color \texttt{/CUT}.
+  \end{framed}
+
+\noindent The color is removed from the whole file. If it is not present, a warning is printed, and the file is written anyway.
+
+The content of the pages is not altered. Instead, each use of the color is redefined to paint nothing. Some PDF viewers do not support this fully: in those, an object which was painted in the spot color without overprinting may appear white. Where the spot color is combined with others in a ``DeviceN'' color space, only the spot color is removed.
 
 \section{Detecting Transparency}
 \index{transparency!detecting}

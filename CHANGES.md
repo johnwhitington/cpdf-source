@@ -6,99 +6,61 @@
 
 - Turn off the new kerning of text (see below) with -no-kern
 - Join each page's content streams into one with -join-content-streams
-- -squeeze-reprocess-pagedata-more removes operators which have no effect
-  from page content, form XObjects and Type 3 glyphs, for a little more
-  compression
-- Set XMP metadata along with old-style metadata, creating the field or the XMP
-  metadata if absent, with -also-set-or-create-xmp
+- Remove page operators which have no effect when squeezing with -squeeze-reprocess-pagedata-more
+- Set XMP metadata along with old-style metadata, creating it if absent, with -also-set-or-create-xmp
 - Set the user units of pages with -user-units
 - List the pages which contain transparency with -check-transparency
+- Remove a spot color with -remove-spot-color
 
 ### Extended features
 
-- -impose, -impose-xy, -twoup and -twoup-stack now obey a contiguous page
-  range, leaving other pages alone
-- -open-at-page-custom allows any page specification describing a single page,
-  including page labels e.g "[[iii] /Fit]"
-- -to-page and -extract-font also allow any page specification describing a
-  single page, and -extract-font allows font names containing commas
-- Page labels may be used in place of page numbers in bookmark files, both text
-  and JSON
+- -impose, -impose-xy, -twoup and -twoup-stack obey a contiguous page range, leaving other pages alone
+- -open-at-page-custom allows any single-page specification, including page labels e.g "[[iii] /Fit]"
+- -to-page and -extract-font allow any single-page specification, and -extract-font allows font names with commas
+- Page labels may be used in place of page numbers in bookmark files, both text and JSON
 - -page-info and -page-info-json show the user units of each page
 - -set-metadata-date creates the field, or the XMP metadata, if absent
-- Any PNG may be used with -png and -draw-png, including palette, interlaced,
-  and 16 bit alpha PNGs, and those with a single transparent colour
+- Any PNG may be used with -png and -draw-png, including palette, interlaced, 16 bit alpha and single transparent colour
 - -1bpp-method CCITTG4 no longer requires ImageMagick
 - Linearization (-l, -keep-l) is built in, -cpdflin deprecated
-- Splitting commands (-split, -split-bookmarks, -split-max, -spray) remove
-  the structure tree unless -process-struct-trees is given, rather than
-  copying it whole into every output file (incompatible change)
-- -squeeze now also reprocesses Type 3 glyphs, and the form XObjects of pages
-  whose content streams are shared
-- -text-width now takes UTF8 text (incompatible change), and works with TrueType
-  fonts and with fonts from an existing PDF
-- Text in the standard 14 fonts, and in TrueType fonts loaded with -load-ttf
-  now kerned.
-- Text output is now always UTF8, so -utf8 is no longer needed. This includes
-  -info, -list-bookmarks, -list-annotations, -output-json, and -print-dict-entry
-  with -json. JSON strings are written as {"U": "..."} where possible
-  (incompatible change)
-- -stripped is ignored, with a warning. -raw applies only to -add-text,
-  -extract-images and -extract-single-image, and is otherwise ignored, with a
-  warning.
+- Splitting commands remove the structure tree unless -process-struct-trees is given (incompatible change)
+- -squeeze also reprocesses Type 3 glyphs, and form XObjects of pages with shared content streams
+- -text-width takes UTF8 (incompatible change), and works with TrueType fonts and fonts from an existing PDF
+- Text in the standard 14 fonts, and in TrueType fonts loaded with -load-ttf, is now kerned
+- Text output, including in JSON, is always UTF8, so -utf8 is no longer needed (incompatible change)
+- -stripped is ignored, as is -raw except with -add-text, -extract-images and -extract-single-image, with a warning
 
 ### Fixes
 
 - -no-warn-rotate now silences the rotation warning
-- -also-set-xmp now sets dc:creator from -set-author rather than -set-creator,
-  and dc:description rather than dc:subject from -set-subject (incompatible
-  change)
-- -also-set-xmp now sets XMP fields given as attributes, and writes dc:title and
-  similar as the arrays the XMP standard requires
-- -set-keywords, when setting XMP metadata, removes any dc:subject field, whose
-  contents Adobe Reader would show as additional keywords
-- The date "now" is written in UTC and marked as such. Before, XMP dates gave
-  local time as if it were UTC
+- -also-set-xmp sets dc:creator from -set-author and dc:description from -set-subject (incompatible change)
+- -also-set-xmp sets XMP fields given as attributes, and writes dc:title and similar as arrays, as XMP requires
+- -set-keywords, when setting XMP metadata, removes dc:subject, which Adobe Reader would show as extra keywords
+- The date "now" is written in UTC and marked as such: XMP dates gave local time as if it were UTC
 - Editing XMP metadata no longer removes its xpacket wrapper
-- -just-set-xmp now works without -also-set-xmp, and sets the XMP metadata date
-  so that Adobe Reader uses the new value
-- -create-metadata now writes dc:creator and dc:description, copes with
-  characters such as & in the old-style metadata, and obeys -keep-version
-- -collate, and merges including a file many times, are much faster, use less
-  memory, and no longer write duplicate destination names
+- -just-set-xmp works without -also-set-xmp, and sets the XMP metadata date so Adobe Reader uses the new value
+- -create-metadata writes dc:creator and dc:description, copes with characters such as &, and obeys -keep-version
+- -collate, and merges including a file many times, are faster, smaller in memory, and write no duplicate destinations
 - DUP page ranges are much faster on large files
-- Merging a file into several places with -process-struct-trees no longer
-  destroys its structure tree
+- Merging a file into several places with -process-struct-trees no longer destroys its structure tree
 - Annotations are no longer shared between copies of a page when merging
-- -list-images and -extract-images now find images used only within the soft
-  masks of graphics states
-- -extract-images now extracts (and with -merge-masks, merges) the soft masks
-  of images in form XObjects
-- -list-images gives every page number for images in form XObjects shared
-  between pages, and for image masks
-- -remove-page-comments now removes comments from form XObjects, tiling
-  patterns and Type 3 glyphs
+- -list-images and -extract-images find images used only within the soft masks of graphics states
+- -extract-images extracts (and with -merge-masks, merges) the soft masks of images in form XObjects
+- -list-images gives every page number for image masks, and for images in form XObjects shared between pages
+- -remove-page-comments removes comments from form XObjects, tiling patterns and Type 3 glyphs
 - -label-prefix now works with non-ASCII characters
-- Page labels with non-ASCII prefixes now work in page ranges, -page-info,
-  -table-of-contents and with %Label in -add-text
+- Non-ASCII page label prefixes work in page ranges, -page-info, -table-of-contents and with %Label in -add-text
 - Page labels containing dashes now work in page ranges given after a filename
 - Redaction path handling improvements
 - -squeeze no longer fails on a page whose content cannot be parsed
-- Fonts are now cached when processing page content, making redaction,
-  -show-bboxes and friends faster
+- Fonts are cached when processing page content, making redaction, -show-bboxes and friends faster
 - Dimensions of progressive and other unusual JPEGs are read without ImageMagick
-- Greyscale and CMYK JPEGs are given the correct colour space when making a PDF
-  from them, drawing them, or rasterizing to greyscale JPEG
-- Bookmark titles and other text strings containing bytes undefined in
-  PDFDocEncoding, such as control characters, can now be read
-- -extract-images -raw and -extract-single-image -raw write .pnm files again,
-  rather than converting them to .png with ImageMagick
-- -add-text -raw now accepts text which is not valid UTF8, and passes it to
-  a standard font or a font from the existing file unaltered
-- -add-text, when using a font from the existing file, now converts the text to
-  the font's encoding, rather than just writing it as UTF8
-- More robust reading of JPEG2000, JBIG2, and PNG dimensions, with errors for
-  unsuitable files instead of bad output
+- Greyscale and CMYK JPEGs get the correct colour space when making a PDF, drawing, or rasterizing to greyscale JPEG
+- Bookmark titles and other text strings containing bytes undefined in PDFDocEncoding can now be read
+- -extract-images -raw and -extract-single-image -raw write .pnm files again, rather than converting them to .png
+- -add-text -raw accepts text which is not valid UTF8, passing it unaltered to a standard or existing font
+- -add-text, when using a font from the existing file, converts the text to the font's encoding
+- More robust reading of JPEG2000, JBIG2, and PNG dimensions, with errors for unsuitable files
 
 ## 2.9.4 (December 2026)
 
@@ -122,15 +84,12 @@
 - Whole page redaction now removes form fields of widgets *
 - Redaction now removes metadata from redacted JPEGs *
 - Chopped images now have their alternate images removed *
-- Lossy JBIG2 images are made lossless when removing images, so
-  shared JBIG2Globals from removed images do not remain *
+- Lossy JBIG2 images are made lossless when removing images, so shared JBIG2Globals from removed images do not remain *
 
 ### Fixes
 
-- -print-font-table, -extract-font and -copy-font now accept a base font
-  name (e.g /Times-Italic) as well as a resource name
-- Patterns inside form XObjects are no longer transformed twice when
-  transforming pages
+- -print-font-table, -extract-font and -copy-font now accept a base font name (e.g /Times-Italic) as well as a resource name
+- Patterns inside form XObjects are no longer transformed twice when transforming pages
 - Flattened annotations are now removed from the page properly *
 - Malformed CMaps (e.g from tesseract) are now handled
 - Redaction now works on files using Adobe's predefined CJK CMaps *
@@ -285,7 +244,7 @@
 - PDF/UA verifier now returns extra information with most failures *
 - Font lister now returns the font itself *
 - Allow %objnum in output name for -extract-images
-- -show-boxes, -trim-marks, -table-of-contents, -add-text -add-rectangle, -impose, -twoup, -twoup-stack now preserve PDF/UA and PDF/UA-2 compatibility *
+- -show-boxes, -trim-marks, -table-of-contents, -add-text, -add-rectangle, -impose, -twoup, -twoup-stack preserve PDF/UA-1/2 *
 - Preserve PDF/UA and PDF/UA-2 when drawing on existing PDF *
 - Preserve PDF/UA and PDF/UA-2 with -stamp-on and -combine-pages *
 - Allow -scale-stamp-to-fit for -combine-pages

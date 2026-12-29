@@ -46,6 +46,10 @@ cpdf -list-spot-colors in.pdf
 ```
 
 ```
+cpdf -remove-spot-color <name> in.pdf -o out.pdf
+```
+
+```
 cpdf -check-transparency in.pdf [<range>]
 ```
 
@@ -241,12 +245,36 @@ You cannot use `-recrypt` with `-remove-id`.
 
 ## List Spot Colours
 
-This operation lists the name of any "separation" color space in the
-given PDF file.
+This operation lists the name of any spot color in the given PDF file,
+whether used alone in a "Separation" color space, or with others in a
+"DeviceN" color space.
 
 `cpdf -list-spot-colors in.pdf`
 
 > List the spot colors, one per line in `in.pdf`, writing to `stdout`.
+
+## Removing a Spot Colour
+
+The `-remove-spot-color` operation removes a spot color, such as a cutter
+guide or varnish, given its name as shown by `-list-spot-colors`,
+including the initial slash.
+
+`cpdf -remove-spot-color <name> in.pdf -o out.pdf`
+
+> Remove the given spot color from `in.pdf`, writing to `out.pdf`.
+
+`cpdf -remove-spot-color "/CUT" in.pdf -o out.pdf`
+
+> Remove the spot color `/CUT`.
+
+The color is removed from the whole file. If it is not present, a
+warning is printed, and the file is written anyway.
+
+The content of the pages is not altered. Instead, each use of the color
+is redefined to paint nothing. Some PDF viewers do not support this
+fully: in those, an object which was painted in the spot color without
+overprinting may appear white. Where the spot color is combined with
+others in a "DeviceN" color space, only the spot color is removed.
 
 ## Detecting Transparency
 

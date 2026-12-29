@@ -2482,7 +2482,12 @@ Remove the ID from a PDF.
 .PP
 \f[B]cpdf \-list\-spot\-colors in.pdf\f[R]
 .PP
-List the names of any separation colour spaces in a PDF.
+List the names of any spot colours in a PDF.
+.PP
+\f[B]cpdf \-remove\-spot\-color\f[R] \f[B]<name> in.pdf \-o out.pdf\f[R]
+.PP
+Remove the spot colour of the given name, e.g.\ /CUT, without altering
+page content.
 .PP
 \f[B]cpdf \-check\-transparency in.pdf\f[R] [<range>]
 .PP

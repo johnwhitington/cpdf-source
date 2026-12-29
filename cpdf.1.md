@@ -2639,7 +2639,12 @@ Remove the ID from a PDF.
 
 **cpdf -list-spot-colors in.pdf**
 
-List the names of any separation colour spaces in a PDF.
+List the names of any spot colours in a PDF.
+
+**cpdf -remove-spot-color** **\<name> in.pdf -o out.pdf**
+
+Remove the spot colour of the given name, e.g. /CUT, without altering page
+content.
 
 **cpdf -check-transparency in.pdf** \[\<range>]
 

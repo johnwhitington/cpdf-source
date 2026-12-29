@@ -237,6 +237,7 @@ type op =
   | ReplaceDictEntry of string
   | PrintDictEntry of string
   | ListSpotColours
+  | RemoveSpotColour of string
   | RemoveClipping
   | JoinContentStreams
   | SetMetadataDate of string
@@ -426,6 +427,7 @@ let string_of_op = function
   | RemoveDictEntry _ -> "RemoveDictEntry"
   | ReplaceDictEntry _ -> "ReplaceDictEntry"
   | ListSpotColours -> "ListSpotColours"
+  | RemoveSpotColour _ -> "RemoveSpotColour"
   | RemoveClipping -> "RemoveClipping"
   | JoinContentStreams -> "JoinContentStreams"
   | Trim -> "Trim"
@@ -1169,7 +1171,7 @@ let banned banlist = function
     RemoveAnnotations|RemoveFonts|Crop|RemoveCrop|Trim|RemoveTrim|Bleed|RemoveBleed|Art|RemoveArt|
     CopyBox|MediaBox|HardBox _|UserUnits _|SetTrapped|SetUntrapped|Presentation|
     BlackText|BlackLines|BlackFills|CopyFont _|StampOn _|StampUnder _|StampAsXObject _|
-    AddText _|ScaleContents _|AttachFile _| ThinLines _ | RemoveClipping | JoinContentStreams | RemoveAllText
+    AddText _|ScaleContents _|AttachFile _| ThinLines _ | RemoveClipping | JoinContentStreams | RemoveAllText | RemoveSpotColour _
   | Prepend _ | Postpend _ | Draw | ProcessImages ->
       mem Pdfcrypt.NoEdit banlist
   | _ -> false
@@ -2548,6 +2550,9 @@ let specs =
    ("-list-spot-colors",
     Arg.Unit (setop ListSpotColours),
     " List spot colors");
+   ("-remove-spot-color",
+    Arg.String (fun s -> setop (RemoveSpotColour s) ()),
+    " Remove a spot color, given its name");
    ("-create-pdf",
     Arg.Unit (setop CreatePDF),
     " Create a new PDF");
@@ -5102,6 +5107,17 @@ let rec go () =
   | ListSpotColours ->
       let pdf = get_single_pdf args.op false in
         Cpdfspot.list_spot_colours pdf
+  | RemoveSpotColour name ->
+      if name = "" || name.[0] <> '/' then error "-remove-spot-color: name must begin with /";
+        begin match name with
+        | "/All" | "/None" | "/Cyan" | "/Magenta" | "/Yellow" | "/Black" ->
+            error (Printf.sprintf "-remove-spot-color: %s is not a spot color" name)
+        | _ -> ()
+        end;
+        let pdf = get_single_pdf args.op false in
+          if not (Cpdfspot.remove_spot_colour pdf name) then
+            Pdfe.log (Printf.sprintf "Warning: spot color %s not found\n" name);
+          write_pdf false pdf
   | RemoveClipping ->
       let pdf = get_single_pdf args.op false in
         let range = parse_pagespec pdf (get_pagespec ()) in
