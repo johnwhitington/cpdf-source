@@ -1,3 +1,7 @@
+---
+description: "Draw on new or existing PDFs from the command line with cpdf: paths, colors, images, transparency, text, paragraphs and structure information."
+---
+
 # Drawing on PDFs
 
 <div class="synopsis" markdown>

@@ -1,3 +1,7 @@
+---
+description: "Scale, shift, rotate, flip and crop PDF pages from the command line with cpdf. Change page sizes, edit page boxes and show printer's marks."
+---
+
 # Pages
 
 <div class="synopsis" markdown>

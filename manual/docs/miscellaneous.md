@@ -1,3 +1,7 @@
+---
+description: "More cpdf tools for PDF files: make draft documents, remove hairlines, clipping and thumbnails, detect transparency, and explore PDF internals."
+---
+
 # Miscellaneous
 
 <div class="synopsis" markdown>

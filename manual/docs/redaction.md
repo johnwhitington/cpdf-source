@@ -1,3 +1,7 @@
+---
+description: "Redact PDF files from the command line with cpdf: remove whole pages or selected content, apply redaction annotations, and sanitize metadata."
+---
+
 # Redaction
 
 <div class="synopsis" markdown>

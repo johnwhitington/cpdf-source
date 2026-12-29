@@ -1,3 +1,7 @@
+---
+description: "List, set, copy, remove and flatten PDF annotations from the command line with cpdf, including export and import of annotations in JSON format."
+---
+
 # Annotations
 
 <div class="synopsis" markdown>

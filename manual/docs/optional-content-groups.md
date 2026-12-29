@@ -1,3 +1,7 @@
+---
+description: "List, rename, remove and merge the optional content groups (layers) in a PDF from the command line with cpdf, with JSON import and export."
+---
+
 # Optional Content Groups
 
 <div class="synopsis" markdown>

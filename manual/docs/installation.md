@@ -1,3 +1,7 @@
+---
+description: "How to download and install cpdf, the PDF command line tools, on Windows, macOS and Linux, and check that the installation works."
+---
+
 # Installation
 
 Cpdf is a command-line program. It has no windows or menus, and nothing useful

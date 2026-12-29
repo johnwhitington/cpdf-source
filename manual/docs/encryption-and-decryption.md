@@ -1,3 +1,7 @@
+---
+description: "Encrypt and decrypt PDF files from the command line with cpdf. Set user and owner passwords, choose AES encryption, and control permissions."
+---
+
 # Encryption and Decryption
 
 <div class="synopsis" markdown>

@@ -1,3 +1,7 @@
+---
+description: "Read and set PDF document information and XMP metadata with cpdf: title, author, dates, page labels, language, page layout and display options."
+---
+
 # Document Information and Metadata
 
 <div class="synopsis" markdown>

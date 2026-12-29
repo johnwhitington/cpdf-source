@@ -1,3 +1,7 @@
+---
+description: "Turn any PDF into a slide-show presentation from the command line with cpdf, choosing page transitions, their direction and their duration."
+---
+
 # Presentations
 
 <div class="synopsis" markdown>

@@ -1,3 +1,7 @@
+---
+description: "List, copy, remove and extract the fonts in a PDF from the command line with cpdf, find missing fonts, and see which characters a font contains."
+---
+
 # Fonts
 
 <div class="synopsis" markdown>

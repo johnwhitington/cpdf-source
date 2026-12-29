@@ -1,3 +1,7 @@
+---
+description: "Reference for the date formats cpdf accepts: the PDF date format used in document information, and the XMP metadata date format."
+---
+
 # Dates
 
 ## PDF Date Format

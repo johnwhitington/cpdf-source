@@ -1,3 +1,7 @@
+---
+description: "Add, list, remove and extract PDF file attachments from the command line with cpdf, for a whole document or for an individual page."
+---
+
 # File Attachments
 
 <div class="synopsis" markdown>

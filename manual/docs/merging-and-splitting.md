@@ -1,3 +1,7 @@
+---
+description: "Merge PDF files and split them by page, by bookmark or to a maximum size from the command line with cpdf. Collate pages and build PDF portfolios."
+---
+
 # Merging and Splitting
 
 <div class="synopsis" markdown>

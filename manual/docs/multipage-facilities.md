@@ -1,3 +1,7 @@
+---
+description: "Insert blank pages, impose several pages onto one sheet (2-up and more), and chop pages into pieces from the command line with cpdf."
+---
+
 # Multipage Facilities
 
 <div class="synopsis" markdown>

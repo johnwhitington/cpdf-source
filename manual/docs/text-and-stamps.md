@@ -1,3 +1,7 @@
+---
+description: "Add watermarks, logos, page numbers, dates, Bates numbers and other text to PDF files from the command line with cpdf, with full control of position."
+---
+
 # Text and Stamps
 
 <div class="synopsis" markdown>

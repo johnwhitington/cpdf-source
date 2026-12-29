@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+
+{# The readthedocs theme only outputs a description on the home page. Output each
+   other page's own, from the "description" at the top of its .md file. #}
+{%- block extrahead %}
+    {%- if page and not page.is_homepage and page.meta.description %}
+    <meta name="description" content="{{ page.meta.description|e }}" />
+    {%- endif %}
+{%- endblock %}

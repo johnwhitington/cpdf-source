@@ -1,3 +1,7 @@
+---
+description: "List, extract, remove and recompress the images in a PDF from the command line with cpdf, and rasterize PDF pages to images."
+---
+
 # Images
 
 <div class="synopsis" markdown>

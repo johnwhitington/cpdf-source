@@ -1,3 +1,7 @@
+---
+description: "List, add and remove PDF bookmarks (the document outline) from the command line with cpdf, and make a table of contents from them."
+---
+
 # Bookmarks
 
 <div class="synopsis" markdown>

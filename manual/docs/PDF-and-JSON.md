@@ -1,3 +1,7 @@
+---
+description: "Convert PDF files to JSON and back again from the command line with cpdf, to inspect or edit PDF objects and content streams with other tools."
+---
+
 # PDF and JSON
 
 <div class="synopsis" markdown>

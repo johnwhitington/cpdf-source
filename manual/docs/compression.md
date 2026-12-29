@@ -1,3 +1,7 @@
+---
+description: "Compress, decompress and squeeze PDF files from the command line with cpdf, reducing file size losslessly or by removing unwanted metadata."
+---
+
 # Compression
 
 <div class="synopsis" markdown>

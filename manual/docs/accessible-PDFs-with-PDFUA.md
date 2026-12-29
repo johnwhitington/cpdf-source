@@ -1,3 +1,7 @@
+---
+description: "Work with accessible PDFs using cpdf: inspect structure trees, verify PDF/UA conformance, fix verification errors, and create new PDF/UA files."
+---
+
 # Accessible PDFs with PDF/UA
 
 <div class="synopsis" markdown>

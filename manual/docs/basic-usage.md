@@ -1,3 +1,7 @@
+---
+description: "Learn the basics of the cpdf command line: input and output files, page ranges, encrypted documents, units, control files and malformed PDFs."
+---
+
 # Basic Usage
 
 <div class="synopsis options" markdown>

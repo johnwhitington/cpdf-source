@@ -1,3 +1,7 @@
+---
+description: "Create new PDF files from the command line with cpdf: blank documents, text files converted to PDF, and PDFs from PNG, JPEG, JPEG2000 and JBIG2 images."
+---
+
 # Creating New PDFs
 
 <div class="synopsis" markdown>
