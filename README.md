@@ -3,7 +3,7 @@
 Coherent PDF Command Line Tools Source
 ======================================
 
-(Binaries are here https://www.github.com/coherentgraphics/cpdf-binaries or may be downloaded by clicking on "Releases" on this GitHub page.)
+**[Download the latest version](https://github.com/coherentgraphics/cpdf-binaries/releases/latest/download/cpdf-binaries-master.zip)** (Windows, Mac, Linux), or see the [cpdf-binaries](https://github.com/coherentgraphics/cpdf-binaries) repository.
 
 Cpdf is a command line tool for processing PDFs:
 
