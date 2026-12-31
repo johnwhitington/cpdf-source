@@ -41,3 +41,16 @@ Alternatively, the library and command-line binary can be installed by
 ```
 opam install cpdf
 ```
+
+To build the library documentation
+----------------------------------
+
+Type `dune build @doc` to build the documentation for the cpdf OCaml library in
+`_build/default/_doc/_html/`. This requires odoc, which can be installed by
+
+```
+opam install odoc
+```
+
+The documentation is also online at
+[https://coherentpdf.com/cpdf/](https://coherentpdf.com/cpdf/).

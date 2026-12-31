@@ -3,53 +3,73 @@
 Coherent PDF Command Line Tools Source
 ======================================
 
-**[Download the latest version](https://github.com/coherentgraphics/cpdf-binaries/releases/latest/download/cpdf-binaries-master.zip)** (Windows, Mac, Linux), or see the [cpdf-binaries](https://github.com/coherentgraphics/cpdf-binaries) repository.
+Cpdf is a command line tool to merge, split, encrypt, stamp, compress, redact and
+edit PDF files on Windows, Mac and Linux. This repository holds its source code,
+which is also an OCaml library.
 
-Cpdf is a command line tool for processing PDFs:
+**[Download the latest version](https://github.com/coherentgraphics/cpdf-binaries/releases/latest/download/cpdf-binaries-master.zip)** (Windows, Mac, Linux), or see the [cpdf-binaries](https://github.com/coherentgraphics/cpdf-binaries) repository. To build from source, see [BUILDING.md](BUILDING.md).
 
-* Quality split and merge, keeping bookmarks. Extract pages. Split on bookmarks.
-* Encrypt and decrypt (including AES 128 and AES 256)
-* Scale, rotate, crop and flip pages. Scale pages to fit.
-* Impose multiple pages on one, chop pages into pieces, pad documents
-* Add, copy, remove and list bookmarks
+Examples
+--------
+
+Merge two files:
+
+```
+cpdf -merge a.pdf b.pdf -o out.pdf
+```
+
+Extract pages 1 to 3 and page 7:
+
+```
+cpdf in.pdf 1-3,7 -o out.pdf
+```
+
+Add page numbers at the bottom of each page:
+
+```
+cpdf -add-text "Page %Page of %EndPage" -bottom 20 in.pdf -o out.pdf
+```
+
+Compress a file:
+
+```
+cpdf -squeeze in.pdf -o out.pdf
+```
+
+For everything else, see the [online manual](https://coherentpdf.com/cpdfmanual/).
+
+Features
+--------
+
+* Merge and split PDFs, keeping bookmarks intact
+* Split by bookmark, page count or maximum file size
+* Extract, delete, reorder, reverse and duplicate pages
+* Compress files losslessly, or by reducing images
+* Encrypt, decrypt and set permissions, up to AES 256
+* Rotate, scale, crop and flip pages, or scale to fit
+* Stamp watermarks, logos, page and Bates numbers
+* Redact text, images and regions; sanitize documents
+* Convert text, PNG and JPEG files to PDF
+* Convert pages to images; extract images and fonts
+* Edit bookmarks and build tables of contents
+* Read and set metadata, page labels and page boxes
+* Put several pages on one sheet, or chop pages up
 * List, copy, set, flatten or remove annotations
-* Add and remove file attachments to document or page
-* Stamp logos, watermarks, page numbers and multiline text. Transparency.
-* Embed TrueType fonts. Unicode UTF8 text input and output.
-* Redact text, images and regions, and sanitize documents
-* Compress and optimise files
-* Process images, e.g. to reduce resolution. Extract images and fonts.
-* Read and set document information, metadata and page labels
+* Add, list, extract and remove file attachments
+* Repair malformed files, and detect missing fonts
+* Create and verify accessible PDF/UA files
+* Export PDFs to JSON, and import them again
+* Draw text and graphics on new or existing PDFs
 * Thicken hairlines, blacken text, make draft documents
-* Reconstruct malformed files. Detect missing fonts and low resolution images
-* Export and import PDF files in JSON format
-* Build tables of contents, convert text to PDF, make presentations
-* Draw on PDF files with graphics and text
-* Create and process PDF/UA-1 and PDF/UA-2 files
-* Rasterize PDF files
 
-Full documentation: [https://coherentpdf.com/cpdfmanual/](https://coherentpdf.com/cpdfmanual/)
+Copyright Coherent Graphics Ltd 2026.
 
-CPDF is distributed under the AGPL - see LICENSE.md. If you are unable to abide
+CPDF is distributed under the AGPL - see [LICENSE.md](LICENSE.md). If you are unable to abide
 by the terms of the AGPL, you will need a commercial license.
 
 For commercial licenses, email
 [contact@coherentgraphics.co.uk](mailto:contact@coherentgraphics.co.uk) or
 visit [https://www.coherentpdf.com/](https://www.coherentpdf.com/)
-
-See also original copyright and/or license statements in cpdfxmlm.ml*,
-cpdfyojson.ml*, cpdfua.ml, cpdfunicodedata.*, saslprep.*,
-unicode_norm*, postgres_fe.h, and compressor. Copyright Coherent Graphics Ltd 2026.
-
-This code builds two things:
-
-a) The CPDF PDF command line tool for editing PDF files.
-
-b) cpdf as an OCaml library, for which documentation is here:
-
-[https://coherentpdf.com/cpdf/](https://coherentpdf.com/cpdf/)
-
-See [BUILDING.md](BUILDING.md) for instructions.
 
 Keep up to date
 ---------------
@@ -58,20 +78,20 @@ Join the very low volume cpdf-announce mailing list:
 
 https://groups.google.com/g/cpdf-announce/
 
+See [CHANGES.md](CHANGES.md) for what's new in each version.
+
 Documentation
 -------------
 
 The user manual for the command line tools is online at
 [https://coherentpdf.com/cpdfmanual/](https://coherentpdf.com/cpdfmanual/), and
 as [cpdfmanual.pdf](cpdfmanual.pdf) in this folder. The documentation for the cpdf OCaml library is
-built by `dune build @doc` in `_build/default/_doc/_html/` (this requires odoc)
-or can be found online at [https://coherentpdf.com/cpdf](https://coherentpdf.com/cpdf).
+online at [https://coherentpdf.com/cpdf/](https://coherentpdf.com/cpdf/).
 
 Acknowledgments
 ---------------
 
-The files [cpdfxmlm.ml](cpdfxmlm.ml) and [cpdfuuidm.ml](cpdfuudm.ml) were
-written by Daniel Bünzli.
+The file [cpdfxmlm.ml](cpdfxmlm.ml) was written by Daniel Bünzli.
 
 The file [cpdfyojson.ml](cpdfyojson.ml) was written by Martin Jambon and others.
 
@@ -111,11 +131,16 @@ ON AN "AS IS" BASIS, AND THE UNIVERSITY OF CALIFORNIA HAS NO OBLIGATIONS TO
 PROVIDE MAINTENANCE, SUPPORT, UPDATES, ENHANCEMENTS, OR MODIFICATIONS.
 ```
 
-Unicode Data Files are under the Unicode Inc. License agreement.
+Unicode Data Files are under the [Unicode Inc. License
+agreement](cpdfunicodedata.source.ml).
 
 The error descriptions for -verify "PDF/UA-1(matterhorn)" come from the PDF
-Association, and are licensed under the Creative Commons Attribution 4.0
-International license.
+Association, and are licensed under the [Creative Commons Attribution 4.0
+International license](https://creativecommons.org/licenses/by/4.0/).
+
+See also original copyright and/or license statements in `cpdfxmlm.ml*`,
+`cpdfyojson.ml*`, `cpdfua.ml`, `cpdfunicodedata.*`, `saslprep.*`,
+`unicode_norm*`, `postgres_fe.h`, and `compressor`.
 
 PDF/UA support in Cpdf was implemented under NLnet grant 2023-12-031.
 
