@@ -20,7 +20,7 @@
    cpdfembed cpdffont cpdftype cpdfaddtext cpdfpad cpdfocg
    cpdfdraft cpdfspot cpdfpagelabels cpdfcreate cpdfxobject
    cpdfimpose cpdfchop cpdftweak cpdfprinttree cpdfua cpdftexttopdf cpdfannot
-   cpdftoc cpdfjpeg cpdfjpeg2000 cpdfpng cpdfimage cpdfdraw
+   cpdftoc cpdfexif cpdfjpeg cpdfjpeg2000 cpdfpng cpdfimage cpdfdraw
    cpdfcomposition cpdfcontent cpdfsqueeze cpdfshape cpdfcolours
    cpdfdrawcontrol cpdfjs cpdfportfolio cpdfclip cpdfredact cpdfrasterize
    cpdftransparency

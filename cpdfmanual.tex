@@ -3978,7 +3978,7 @@ Option & Effect & Default value\\\hline
 
 \noindent The \texttt{-process-images-force} option will process the image even if the resulting image requires more storage than the original.
 
-We may pick JPEG2000 compression instead of JPEG compression by choosing the option \texttt{-lossless-to-jpeg2000} instead of \texttt{-lossless-to-jpeg} or \texttt{-jpeg2000-to-jpeg2000} instead of \texttt{-jpeg-to-jpeg} or both.
+We may pick JPEG2000 compression instead of JPEG compression by choosing the option \texttt{-lossless-to-jpeg2000} instead of \texttt{-lossless-to-jpeg} or \texttt{-jpeg2000-to-jpeg2000} instead of \texttt{-jpeg-to-jpeg} or both. The \texttt{-lossless-to-jpeg2000} option leaves CMYK images alone.
 
 Instead of compressing lossless images with lossy JPEG or JPEG2000 compression, we can resample losslessly:
 
@@ -4491,18 +4491,18 @@ To ensure that every optional content group appears in the order list:
 
   \vspace{1.5mm}
   \noindent\verb!cpdf [-subformat <subformat>] [-title <string>]!\\
-  \noindent\verb!     [-orient] -jpeg <filename> -o out.pdf!
-
-  \vspace{1.5mm}
-  \noindent\verb!cpdf [-subformat <subformat>] [-title <string>] -png <filename>!\\
-  \noindent\verb!     -o out.pdf!
-
-  \vspace{1.5mm}
-  \noindent\verb!cpdf [-subformat <subformat>] [-title <string>] -jpeg2000 <filename>!\\
-  \noindent\verb!     -o out.pdf!
+  \noindent\verb!     [-orient] [-dpi <n> | -dpi auto] -jpeg <filename> -o out.pdf!
 
   \vspace{1.5mm}
   \noindent\verb!cpdf [-subformat <subformat>] [-title <string>]!\\
+  \noindent\verb!     [-dpi <n> | -dpi auto] -png <filename> -o out.pdf!
+
+  \vspace{1.5mm}
+  \noindent\verb!cpdf [-subformat <subformat>] [-title <string>]!\\
+  \noindent\verb!     [-dpi <n> | -dpi auto] -jpeg2000 <filename> -o out.pdf!
+
+  \vspace{1.5mm}
+  \noindent\verb!cpdf [-subformat <subformat>] [-title <string>] [-dpi <n> | -dpi auto]!\\
   \noindent\verb!     [-jbig2-global <filename>] -jbig2 <filename>!\\
   \noindent\verb!     [-jbig2-global | -jbig2-global-clear]!\\
   \noindent\verb!     [-jbig2 <filename>] ...!\\
@@ -4573,7 +4573,20 @@ Any PNG file may be used:
  \noindent\small\verb?cpdf -jpeg2000 image.jp2 -o out.pdf?
 \end{framed}
 
-\noindent The output file will have one point of width or height for each pixel in the input.
+\noindent The output file will have one point of width or height for each pixel in the input. This is the same as a resolution of 72 dots per inch. To choose another resolution, and so a different page size, add \texttt{-dpi} before the image file on the command line:
+\index{image!resolution}
+
+\begin{framed}
+ \noindent\small\verb?cpdf -dpi 300 -jpeg scan.jpg -o out.pdf?
+\end{framed}
+
+\noindent To use the resolution given in the image file, use \texttt{-dpi auto}:
+
+\begin{framed}
+ \noindent\small\verb?cpdf -dpi auto -jpeg scan.jpg -o out.pdf?
+\end{framed}
+
+\noindent If the file has no resolution, or an unsuitable one, 72 dots per inch is used. The image itself is not altered.
 
 To produce a PDF in PDF/UA-1 or PDF/UA-2 format add, say, \texttt{-subformat "PDF/UA-2" -title "Opus"} to the command line. NB this must appear before the image file on the command line.
 
@@ -4592,7 +4605,9 @@ Cpdf can build multi-pages files from one or more PDF-appropriate JBIG2 fragment
  \noindent\small\verb!     -jbig2 1.jbig2 -jbig2 2.jbig2 -jbig2 3.jbig2 -o out.pdf!
 \end{framed}
 
-\noindent The \texttt{-jbig2-global} option may be used to change the JBIG2Globals stream in use. The \texttt{-jbig2-global-clear} option may be used to cease use of a globals stream and return to lossless mode.
+\noindent The \texttt{-dpi} option may be used as described above.
+
+The \texttt{-jbig2-global} option may be used to change the JBIG2Globals stream in use. The \texttt{-jbig2-global-clear} option may be used to cease use of a globals stream and return to lossless mode.
 
 To produce a PDF in PDF/UA-1 or PDF/UA-2 format add, say, \texttt{-subformat PDF/UA-2 -title "Opus"} to the command line.
 

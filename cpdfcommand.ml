@@ -636,6 +636,7 @@ type args =
    mutable retain_numbering : bool;
    mutable process_struct_trees : bool;
    mutable orient : bool;
+   mutable dpi : Cpdfimage.dpi option;
    mutable remove_duplicate_fonts : bool;
    mutable remove_duplicate_streams : bool;
    mutable raw : bool;
@@ -822,6 +823,7 @@ let args =
    retain_numbering = false;
    process_struct_trees = false;
    orient = false;
+   dpi = None;
    remove_duplicate_fonts = false;
    remove_duplicate_streams = false;
    raw = false;
@@ -1013,6 +1015,7 @@ let reset_arguments () =
   args.retain_numbering <- false;
   args.process_struct_trees <- false;
   args.orient <- false;
+  args.dpi <- None;
   args.remove_duplicate_fonts <- false;
   args.remove_duplicate_streams <- false;
   args.raw <- false;
@@ -1245,10 +1248,10 @@ let setop op () =
   detect_duplicate_op op;
   args.op <- Some op
 
-let set_input_image ?orientation f s =
+let set_input_image ?orientation ~file_resolution f s =
   try
     let fh = open_in_bin s in
-    let pdf = Cpdfimage.image_of_input ?subformat:args.subformat ?title:args.title ?orientation ~process_struct_tree:args.process_struct_trees f (Pdfio.input_of_channel fh) in
+    let pdf = Cpdfimage.image_of_input ?subformat:args.subformat ?title:args.title ?orientation ?dpi:args.dpi ~file_resolution ~process_struct_tree:args.process_struct_trees f (Pdfio.input_of_channel fh) in
       begin try close_in fh with _ -> () end;
       args.original_filename <- s;
       args.create_objstm <- true;
@@ -1258,16 +1261,24 @@ let set_input_image ?orientation f s =
 
 let jbig2_global = ref None
 
-let set_input_png s = set_input_image (fun pdf -> Cpdfimage.obj_of_png_data ~importing:true pdf) s
+let set_dpi s =
+  args.dpi <-
+    match s, float_of_string_opt s with
+    | "auto", _ -> Some Cpdfimage.AutoDPI
+    | _, Some x when x > 0. && x < infinity -> Some (Cpdfimage.DPI x)
+    | _ -> error "-dpi: must be auto or a positive number"
+
+let set_input_png s = set_input_image ~file_resolution:Cpdfpng.png_resolution (fun pdf -> Cpdfimage.obj_of_png_data ~importing:true pdf) s
 
 let set_input_jpeg s =
   let orientation = if args.orient then Some Cpdfjpeg.jpeg_orientation else None in
-    set_input_image ?orientation (fun _ -> Cpdfimage.obj_of_jpeg_data) s
+    set_input_image ?orientation ~file_resolution:Cpdfjpeg.jpeg_resolution (fun _ -> Cpdfimage.obj_of_jpeg_data) s
 
-let set_input_jpeg2000 s = set_input_image (fun _ -> Cpdfimage.obj_of_jpeg2000_data) s
+let set_input_jpeg2000 s = set_input_image ~file_resolution:Cpdfjpeg2000.jpeg2000_resolution (fun _ -> Cpdfimage.obj_of_jpeg2000_data) s
 
 let set_input_jbig2 s =
   set_input_image
+    ~file_resolution:Cpdfimage.jbig2_resolution
     (fun _ -> Cpdfimage.obj_of_jbig2_data ?global:!jbig2_global) s;
   args.remove_duplicate_streams <- true
 let encrypt_to_collect = ref 0
@@ -1402,6 +1413,9 @@ let specs =
    ("-orient",
        Arg.Unit (fun () -> args.orient <- true),
        " Obey Exif orientation in files given to subsequent -jpeg");
+   ("-dpi",
+       Arg.String set_dpi,
+       " Set resolution for subsequent image files, or auto to use that in the file");
    ("-jpeg2000",
        Arg.String set_input_jpeg2000,
        " Load from a JPEG2000 file, converting to PDF");

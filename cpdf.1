@@ -1606,6 +1606,7 @@ Reprocess JPEG images to the given DPI resolution.
 .TP
 \f[B]\-lossless\-to\-jpeg2000\f[R] <n>
 Convert lossless images to JPEG 2000 at the given quality level.
+CMYK images are left alone.
 .TP
 \f[B]\-jpeg2000\-to\-jpeg2000\f[R] <n>
 Reprocess JPEG 2000 images to the given quality level.
@@ -1869,14 +1870,15 @@ Specify PDF/UA\-1 or PDF/UA\-2 to make a conforming file.
 \f[B]\-title\f[R] <string>
 Specify a title when using \f[B]\-subformat\f[R] for a PDF/UA file.
 .PP
-\f[B]cpdf\f[R] [\-orient] \f[B]\-jpeg <filename>\f[R] [\-subformat
-<subformat>] [\-title <string>] \f[B]\-o out.pdf\f[R]
+\f[B]cpdf\f[R] [\-orient] [\-dpi <n> | \-dpi auto] \f[B]\-jpeg
+<filename>\f[R] [\-subformat <subformat>] [\-title <string>] \f[B]\-o
+out.pdf\f[R]
 .PP
-\f[B]cpdf \-png <filename>\f[R] [\-subformat <subformat>] [\-title
-<string>] \f[B]\-o out.pdf\f[R]
+\f[B]cpdf\f[R] [\-dpi <n> | \-dpi auto] \f[B]\-png <filename>\f[R]
+[\-subformat <subformat>] [\-title <string>] \f[B]\-o out.pdf\f[R]
 .PP
-\f[B]cpdf \-jpeg2000 <filename>\f[R] [\-subformat <subformat>] [\-title
-<string>] \f[B]\-o out.pdf\f[R]
+\f[B]cpdf\f[R] [\-dpi <n> | \-dpi auto] \f[B]\-jpeg2000 <filename>\f[R]
+[\-subformat <subformat>] [\-title <string>] \f[B]\-o out.pdf\f[R]
 .PP
 Build a PDF from an image file (JPEG, PNG or JPEG2000).
 .TP
@@ -1884,14 +1886,21 @@ Build a PDF from an image file (JPEG, PNG or JPEG2000).
 Use the Exif orientation of a JPEG to turn it the right way up.
 Must appear before the JPEG file on the command line.
 .TP
+\f[B]\-dpi\f[R] <n> | auto
+Set the resolution of the image in dots per inch, and so the page size,
+or with auto, use the resolution given in the file.
+The default is 72.
+Must appear before the image file on the command line.
+.TP
 \f[B]\-subformat\f[R] <subformat>
 Specify PDF/UA\-1 or PDF/UA\-2 to make a conforming file.
 .TP
 \f[B]\-title\f[R] <string>
 Specify a title when using \f[B]\-subformat\f[R] for a PDF/UA file.
 .PP
-\f[B]cpdf\f[R] [\-jbig2\-global <filename>] \f[B]\-jbig2 <filename>\f[R]
-[\-jbig2\-global | \-jbig2\-global\-clear] [\-jbig2 <filename>] \&...
+\f[B]cpdf\f[R] [\-dpi <n> | \-dpi auto] [\-jbig2\-global <filename>]
+\f[B]\-jbig2 <filename>\f[R] [\-jbig2\-global | \-jbig2\-global\-clear]
+[\-jbig2 <filename>] \&...
 [\-subformat <subformat>] [\-title <string>] \f[B]\-o out.pdf\f[R]
 .PP
 Make a multi\-page PDF from one or more PDF\-appropriate JBIG2 fragments
@@ -1905,6 +1914,11 @@ In lossy mode, jbig2globals segments may be specified:
 .PP
 \f[B]cpdf \-jbig2\-global 0.jbig2globals \-jbig2 1.jbig2 \-jbig2 2.jbig2
 \-jbig2 3.jbig2 \-o out.pdf\f[R]
+.TP
+\f[B]\-dpi\f[R] <n> | auto
+Set the resolution of subsequent images in dots per inch, or with auto,
+use the resolution given in the file.
+The default is 72.
 .TP
 \f[B]\-jbig2\-global\f[R] <filename>
 Change the jbig2global segment in use.

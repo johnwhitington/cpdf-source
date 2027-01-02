@@ -12,6 +12,7 @@
 - List the pages which contain transparency with -check-transparency
 - Remove a spot color with -remove-spot-color
 - Turn JPEGs the right way up, using their Exif orientation, with -orient
+- Set the resolution of images when making PDFs from them, or use the resolution in the file, with -dpi
 
 ### Extended features
 
@@ -61,6 +62,8 @@
 - -extract-images -raw and -extract-single-image -raw write .pnm files again, rather than converting them to .png
 - -add-text -raw accepts text which is not valid UTF8, passing it unaltered to a standard or existing font
 - -add-text, when using a font from the existing file, converts the text to the font's encoding
+- -lossless-resample, -lossless-resample-dpi and redacting part of an image no longer alter the colours of RGB images
+- -lossless-to-jpeg2000 keeps the colour space, including any ICC profile, and leaves CMYK images alone rather than altering their colours
 - More robust reading of JPEG2000, JBIG2, and PNG dimensions, with errors for unsuitable files
 
 ## 2.9.4 (December 2026)

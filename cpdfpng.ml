@@ -215,3 +215,24 @@ let read_png ~importing i =
        idat = if interlacemethod = 1 then deinterlace width height bitdepth colortype idat else idat}
   with
     e -> raise (Pdf.PDFError (Printf.sprintf "read_png: failed on %s" (Printexc.to_string e)))
+
+(* Use the pHYs chunk if it has a unit, or Exif data if not. *)
+let png_resolution bs =
+  let i = input_of_bytes bs in
+  let rec chunks found =
+    match read_chunk i with
+    | exception _ -> found
+    | "IEND", _ -> found
+    | (("pHYs" | "eXIf") as name), data -> chunks ((name, data)::found)
+    | _ -> chunks found
+  in
+    i.seek_in 8;
+    let chunks = chunks [] in
+      match lookup "pHYs" chunks, lookup "eXIf" chunks with
+      | Some data, _ when bytes_size data = 9 && bget data 8 = 1 ->
+          let data = input_of_bytes data in
+          let x = i32toi (read_unsigned_4byte data) in
+          let y = i32toi (read_unsigned_4byte data) in
+            Some (float_of_int x *. 0.0254, float_of_int y *. 0.0254)
+      | _, Some data -> Cpdfexif.resolution data 0 (bytes_size data)
+      | _ -> None

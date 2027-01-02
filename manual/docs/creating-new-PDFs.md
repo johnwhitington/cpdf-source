@@ -21,21 +21,21 @@ cpdf -typeset <text file> [-create-pdf-papersize <size>]
 
 ```
 cpdf [-subformat <subformat>] [-title <string>]
-     [-orient] -jpeg <filename> -o out.pdf
-```
-
-```
-cpdf [-subformat <subformat>] [-title <string>] -png <filename>
-     -o out.pdf
-```
-
-```
-cpdf [-subformat <subformat>] [-title <string>] -jpeg2000 <filename>
-     -o out.pdf
+     [-orient] [-dpi <n> | -dpi auto] -jpeg <filename> -o out.pdf
 ```
 
 ```
 cpdf [-subformat <subformat>] [-title <string>]
+     [-dpi <n> | -dpi auto] -png <filename> -o out.pdf
+```
+
+```
+cpdf [-subformat <subformat>] [-title <string>]
+     [-dpi <n> | -dpi auto] -jpeg2000 <filename> -o out.pdf
+```
+
+```
+cpdf [-subformat <subformat>] [-title <string>] [-dpi <n> | -dpi auto]
      [-jbig2-global <filename>] -jbig2 <filename>
      [-jbig2-global | -jbig2-global-clear]
      [-jbig2 <filename>] ...
@@ -112,7 +112,18 @@ JPEG2000 images may be used similarly, with `-jpeg2000` or alone with a
 `cpdf -jpeg2000 image.jp2 -o out.pdf`
 
 The output file will have one point of width or height for each pixel in
-the input.
+the input. This is the same as a resolution of 72 dots per inch. To choose
+another resolution, and so a different page size, add `-dpi` before the
+image file on the command line:
+
+`cpdf -dpi 300 -jpeg scan.jpg -o out.pdf`
+
+To use the resolution given in the image file, use `-dpi auto`:
+
+`cpdf -dpi auto -jpeg scan.jpg -o out.pdf`
+
+If the file has no resolution, or an unsuitable one, 72 dots per inch is
+used. The image itself is not altered.
 
 To produce a PDF in PDF/UA-1 or PDF/UA-2 format add, say,
 `-subformat "PDF/UA-2" -title "Opus"` to the command line. NB this must
@@ -130,6 +141,8 @@ This produces a PDF of three pages. In lossy mode, a JBIG2Globals stream
 can be added, which contains shared data for several pages:
 
 `cpdf -jbig2-global 0.jbig2globals -jbig2 1.jbig2 -jbig2 2.jbig2 -jbig2 3.jbig2 -o out.pdf`
+
+The `-dpi` option may be used as described above.
 
 The `-jbig2-global` option may be used to change the JBIG2Globals stream
 in use. The `-jbig2-global-clear` option may be used to cease use of a

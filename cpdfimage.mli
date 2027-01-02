@@ -35,9 +35,13 @@ val redact :
   Pdf.t -> objnum:int -> path_to_jbig2dec:string -> path_to_convert:string -> path_to_jbig2enc:string -> color:Cpdfutil.colour -> path:(float * float * float * float) -> bool
 
 (**/**)
-val image_of_input : ?subformat:Cpdfua.subformat -> ?title:string -> ?orientation:(Pdfio.bytes -> int) -> process_struct_tree:bool -> (Pdf.t -> Pdfio.bytes -> Pdf.pdfobject * (int * Pdf.pdfobject) list) -> Pdfio.input -> Pdf.t
+type dpi =
+  | AutoDPI
+  | DPI of float
+val image_of_input : ?subformat:Cpdfua.subformat -> ?title:string -> ?orientation:(Pdfio.bytes -> int) -> ?dpi:dpi -> ?file_resolution:(Pdfio.bytes -> (float * float) option) -> process_struct_tree:bool -> (Pdf.t -> Pdfio.bytes -> Pdf.pdfobject * (int * Pdf.pdfobject) list) -> Pdfio.input -> Pdf.t
 val obj_of_jpeg_data : Pdfio.bytes -> Pdf.pdfobject * (int * Pdf.pdfobject) list
 val obj_of_png_data : importing:bool -> Pdf.t -> Pdfio.bytes -> Pdf.pdfobject * (int * Pdf.pdfobject) list
+val jbig2_resolution : Pdfio.bytes -> (float * float) option
 val obj_of_jbig2_data : ?global:Pdfio.bytes -> Pdfio.bytes -> Pdf.pdfobject * (int * Pdf.pdfobject) list
 val obj_of_jpeg2000_data : Pdfio.bytes -> Pdf.pdfobject * (int * Pdf.pdfobject) list
 val recompress_1bpp_jbig2_lossless :

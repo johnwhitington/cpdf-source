@@ -1892,7 +1892,8 @@ For a full commentary, see cpdfmanual.pdf.</p>
 </dd>
 <dt><strong>-lossless-to-jpeg2000</strong> &lt;n&gt;</dt>
 <dd>
-<p>Convert lossless images to JPEG 2000 at the given quality level.</p>
+<p>Convert lossless images to JPEG 2000 at the given quality level. CMYK
+images are left alone.</p>
 </dd>
 <dt><strong>-jpeg2000-to-jpeg2000</strong> &lt;n&gt;</dt>
 <dd>
@@ -2182,21 +2183,27 @@ out.pdf</strong></p>
 file.</p>
 </dd>
 </dl>
-<p><strong>cpdf</strong> [-orient] <strong>-jpeg
+<p><strong>cpdf</strong> [-orient] [-dpi &lt;n&gt; | -dpi auto]
+<strong>-jpeg &lt;filename&gt;</strong> [-subformat &lt;subformat&gt;]
+[-title &lt;string&gt;] <strong>-o out.pdf</strong></p>
+<p><strong>cpdf</strong> [-dpi &lt;n&gt; | -dpi auto] <strong>-png
 &lt;filename&gt;</strong> [-subformat &lt;subformat&gt;] [-title
 &lt;string&gt;] <strong>-o out.pdf</strong></p>
-<p><strong>cpdf -png &lt;filename&gt;</strong> [-subformat
-&lt;subformat&gt;] [-title &lt;string&gt;] <strong>-o
-out.pdf</strong></p>
-<p><strong>cpdf -jpeg2000 &lt;filename&gt;</strong> [-subformat
-&lt;subformat&gt;] [-title &lt;string&gt;] <strong>-o
-out.pdf</strong></p>
+<p><strong>cpdf</strong> [-dpi &lt;n&gt; | -dpi auto] <strong>-jpeg2000
+&lt;filename&gt;</strong> [-subformat &lt;subformat&gt;] [-title
+&lt;string&gt;] <strong>-o out.pdf</strong></p>
 <p>Build a PDF from an image file (JPEG, PNG or JPEG2000).</p>
 <dl>
 <dt><strong>-orient</strong></dt>
 <dd>
 <p>Use the Exif orientation of a JPEG to turn it the right way up. Must
 appear before the JPEG file on the command line.</p>
+</dd>
+<dt><strong>-dpi</strong> &lt;n&gt; | auto</dt>
+<dd>
+<p>Set the resolution of the image in dots per inch, and so the page
+size, or with auto, use the resolution given in the file. The default is
+72. Must appear before the image file on the command line.</p>
 </dd>
 <dt><strong>-subformat</strong> &lt;subformat&gt;</dt>
 <dd>
@@ -2208,10 +2215,11 @@ appear before the JPEG file on the command line.</p>
 file.</p>
 </dd>
 </dl>
-<p><strong>cpdf</strong> [-jbig2-global &lt;filename&gt;] <strong>-jbig2
-&lt;filename&gt;</strong> [-jbig2-global | -jbig2-global-clear] [-jbig2
-&lt;filename&gt;] … [-subformat &lt;subformat&gt;] [-title
-&lt;string&gt;] <strong>-o out.pdf</strong></p>
+<p><strong>cpdf</strong> [-dpi &lt;n&gt; | -dpi auto] [-jbig2-global
+&lt;filename&gt;] <strong>-jbig2 &lt;filename&gt;</strong>
+[-jbig2-global | -jbig2-global-clear] [-jbig2 &lt;filename&gt;] …
+[-subformat &lt;subformat&gt;] [-title &lt;string&gt;] <strong>-o
+out.pdf</strong></p>
 <p>Make a multi-page PDF from one or more PDF-appropriate JBIG2
 fragments prepared by the jbig2enc program. For example, in lossless
 mode:</p>
@@ -2221,6 +2229,11 @@ out.pdf</strong></p>
 <p><strong>cpdf -jbig2-global 0.jbig2globals -jbig2 1.jbig2 -jbig2
 2.jbig2 -jbig2 3.jbig2 -o out.pdf</strong></p>
 <dl>
+<dt><strong>-dpi</strong> &lt;n&gt; | auto</dt>
+<dd>
+<p>Set the resolution of subsequent images in dots per inch, or with
+auto, use the resolution given in the file. The default is 72.</p>
+</dd>
 <dt><strong>-jbig2-global</strong> &lt;filename&gt;</dt>
 <dd>
 <p>Change the jbig2global segment in use.</p>

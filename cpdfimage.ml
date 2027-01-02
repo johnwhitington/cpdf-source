@@ -1182,12 +1182,13 @@ let obj_of_jpeg2000_data data =
   in
     Pdf.Stream {contents = (Pdf.Dictionary d, Pdf.Got data)}, [] 
 
-(* Return the width and height of a JBIG2 image in the embedded organisation
+(* Return the width, height, and horizontal and vertical resolution in pixels per
+   metre (zero if unknown) of a JBIG2 image in the embedded organisation
    used in PDF, that is to say a list of segments with no file header. We walk
    the segments to find the page information segment, which need not be first.
    If the height there is unknown, we use the last of the end of stripe
    segments. *)
-let jbig2_dimensions data =
+let jbig2_info data =
   let size = bytes_size data in
   let get i = if i >= size then error "JBIG2 dimensions not found: data ends early" else bget data i in
   let get16 i = get i * 256 + get (i + 1) in
@@ -1227,15 +1228,20 @@ let jbig2_dimensions data =
       match read_segment i with
       | 48, start, next ->
           let h = get32 (start + 4) in
-            (get32 start, if h = unknown then height_from_stripes 0 next else h)
+            (get32 start, (if h = unknown then height_from_stripes 0 next else h), get32 (start + 8), get32 (start + 12))
       | _, _, next -> find_page next
   in
     if size >= 8 && get32 0 = 0x974A4232 && get32 4 = 0x0D0A1A0A then
       error "JBIG2 file has a file header, so cannot be used in a PDF. With jbig2enc, use -p."
     else
       match find_page 0 with
-      | (w, h) when w <= 0 || h <= 0 -> error "JBIG2 has zero or unknown width or height"
-      | dimensions -> dimensions
+      | (w, h, _, _) when w <= 0 || h <= 0 -> error "JBIG2 has zero or unknown width or height"
+      | info -> info
+
+let jbig2_resolution data =
+  match jbig2_info data with
+  | _, _, x, y -> Some (float_of_int x *. 0.0254, float_of_int y *. 0.0254)
+  | exception _ -> None
 
 let obj_of_jbig2_data ?global data =
   let d, extra =
@@ -1247,7 +1253,7 @@ let obj_of_jbig2_data ?global data =
       | None ->
           [], []
     in
-    let w, h = jbig2_dimensions data in
+    let w, h, _, _ = jbig2_info data in
       [("/Length", Pdf.Integer (Pdfio.bytes_size data));
        ("/Filter", Pdf.Name "/JBIG2Decode");
        ("/Subtype", Pdf.Name "/Image");
@@ -1275,7 +1281,29 @@ let matrix_of_orientation orientation w h =
   in
     {Pdftransform.a; b; c; d; e; f}
 
-let image_of_input ?subformat ?title ?(orientation = fun _ -> 1) ~process_struct_tree fobj i =
+type dpi =
+  | AutoDPI
+  | DPI of float
+
+(* The page size in points for an image of the given size in pixels. Resolutions
+   in files may be absent or nonsense, so we ignore any which are not usable, or
+   would give a page outside Acrobat's traditional limits. *)
+let page_size_of_image dpi file_resolution data w h =
+  let size (x, y) = (w *. 72. /. x, h *. 72. /. y) in
+  let suitable (w, h) = w >= 3. && h >= 3. && w <= 14400. && h <= 14400. in
+  (* Resolutions stored as a whole number of pixels per metre are not exact. *)
+  let tidy x = let r = Float.round x in if abs_float (x -. r) < 0.013 then r else x in
+    match dpi with
+    | None -> (w, h)
+    | Some (DPI x) ->
+        if suitable (size (x, x)) then size (x, x) else
+          error (Printf.sprintf "-dpi %g would give a page smaller than 3 points or larger than 14400 points" x)
+    | Some AutoDPI ->
+        match file_resolution data with
+        | Some (x, y) when x > 0. && y > 0. && suitable (size (tidy x, tidy y)) -> size (tidy x, tidy y)
+        | _ -> (w, h)
+
+let image_of_input ?subformat ?title ?(orientation = fun _ -> 1) ?dpi ?(file_resolution = fun _ -> None) ~process_struct_tree fobj i =
   let pdf, title =
     match subformat with
     | None -> Pdf.empty (), begin match title with Some x -> x | None -> "" end
@@ -1295,6 +1323,7 @@ let image_of_input ?subformat ?title ?(orientation = fun _ -> 1) ~process_struct
   iter (Pdf.addobj_given_num pdf) extras;
   let w = match Pdf.lookup_direct pdf "/Width" obj with Some x -> Pdf.getnum pdf x | _ -> assert false in
   let h = match Pdf.lookup_direct pdf "/Height" obj with Some x -> Pdf.getnum pdf x | _ -> assert false in
+  let w, h = page_size_of_image dpi file_resolution data w h in
   let orientation = orientation data in
   let w, h = if orientation >= 5 then h, w else w, h in
   let structinfo =
@@ -1607,7 +1636,7 @@ let lossless_resample pdf ~force ~pixel_threshold ~length_threshold ~factor ~int
       (Filename.quote_command path_to_convert
         ((if components = 4 then ["-depth"; "8"; "-size"; string_of_int w ^ "x" ^ string_of_int h] else []) @ [out] @
         (if components = 1 then ["-define"; "png:color-type=0"; "-colorspace"; "Gray"]
-         else if components = 3 then ["-define"; "png:color-type=2"; "-colorspace"; "RGB"]
+         else if components = 3 then ["-define"; "png:color-type=2"; "-colorspace"; "sRGB"]
          else if components = 4 then ["-colorspace"; "CMYK"] else []) @
         [if interpolate && components > -2 then "-resize" else "-sample"; string_of_float factor ^ "%"] @ (if components = 4 then ["-write"] else []) @ [out2] @
         (if components = 4 then ["-format"; "%w %h"; "info:"] else [])))
@@ -1946,6 +1975,13 @@ let preprocess_jbig2_lossy ?jbig2dec ~path_to_jbig2enc ~jbig2_lossy_threshold ~l
 
 let lossless_to_jpeg2000 objnum pdf ~force ~pixel_threshold ~length_threshold ~percentage_threshold ~qlossless2000 ~path_to_convert s dict reference =
   complain_convert path_to_convert;
+  (* ImageMagick would convert CMYK to RGB, changing the colours. *)
+  if suitable_num pdf dict = 4 then
+    begin
+      if !debug_image_processing then msgf "skipping CMYK colorspace\n%!";
+      None
+    end
+  else
   match lossless_out pdf ~invert_cmyk:false ~pixel_threshold ~length_threshold ".jp2" s dict reference with
   | None -> None
   | Some (out, out2, _, -2, _, _) ->
@@ -1956,8 +1992,8 @@ let lossless_to_jpeg2000 objnum pdf ~force ~pixel_threshold ~length_threshold ~p
   | Some (out, out2, size, components, w, h) ->
   let command =
       (Filename.quote_command path_to_convert
-        ((if components = 4 then ["-depth"; "8"; "-size"; string_of_int w ^ "x" ^ string_of_int h] else []) @
-        [out; "-quality"; string_of_float qlossless2000 ^ "%"] @
+        ([out; "-quality"; string_of_float qlossless2000 ^ "%"] @
+        (if components = 3 then ["-type"; "truecolor"] else []) @
         [out2]))
   in
   job command ~temps:[out; out2] (fun retcode ->
@@ -1970,12 +2006,13 @@ let lossless_to_jpeg2000 objnum pdf ~force ~pixel_threshold ~length_threshold ~p
         if newsize < size && perc_ok || force then
           begin
             if !debug_image_processing then msgf "lossless to JPEG2000 %i -> %i (%i%%)\n%!" size newsize (int_of_float (float newsize /. float size *. 100.));
+            (* Keep /ColorSpace, which may have an ICC profile. It overrides the
+               one in the JPEG2000 data. *)
             reference :=
-              (Pdf.remove_dict_entry
-                (Pdf.add_dict_entry
+              (Pdf.add_dict_entry
                 (Pdf.add_dict_entry dict "/Length" (Pdf.Integer newsize))
                  "/Filter"
-                 (Pdf.Name "/JPXDecode")) "/ColorSpace"),
+                 (Pdf.Name "/JPXDecode")),
               Pdf.Got (Pdfio.bytes_of_input_channel result)
           end
         else
@@ -2129,7 +2166,7 @@ let redact_lossless pdf ~path_to_convert (minx, miny, maxx, maxy) ~color s dict 
       (Filename.quote_command path_to_convert
         ((if components = 4 then ["-depth"; "8"; "-size"; string_of_int w ^ "x" ^ string_of_int h] else []) @ [out] @
         (if components = 1 then ["-define"; "png:color-type=0"; "-colorspace"; "Gray"; "-fill"; magick_color_1bpp color]
-         else if components = 3 then ["-define"; "png:color-type=2"; "-colorspace"; "RGB"; "-fill"; magick_color color]
+         else if components = 3 then ["-define"; "png:color-type=2"; "-colorspace"; "sRGB"; "-fill"; magick_color color]
          else if components = 4 then ["-colorspace"; "CMYK"; "-fill"; magick_color color] else []) @
         ["-stroke"; "none"; "-draw"; (Printf.sprintf "rectangle %f,%f %f,%f" minx (float_of_int h -. miny) maxx (float_of_int h -. maxy))] @ 
         (if components = 4 then ["-write"] else []) @ [out2] @

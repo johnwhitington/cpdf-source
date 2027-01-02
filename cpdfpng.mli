@@ -16,3 +16,6 @@ val read_png : importing:bool -> Pdfio.input -> t
 
 (** Write a PNG. *)
 val write_png : t -> Pdfio.output -> unit
+
+(** The horizontal and vertical resolution of a PNG in dots per inch, if given. *)
+val png_resolution : Pdfio.bytes -> (float * float) option

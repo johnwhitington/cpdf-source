@@ -281,7 +281,8 @@ resulting image requires more storage than the original.
 
 We may pick JPEG2000 compression instead of JPEG compression by choosing
 the option `-lossless-to-jpeg2000` instead of `-lossless-to-jpeg` or
-`-jpeg2000-to-jpeg2000` instead of `-jpeg-to-jpeg` or both.
+`-jpeg2000-to-jpeg2000` instead of `-jpeg-to-jpeg` or both. The
+`-lossless-to-jpeg2000` option leaves CMYK images alone.
 
 Instead of compressing lossless images with lossy JPEG or JPEG2000
 compression, we can resample losslessly:

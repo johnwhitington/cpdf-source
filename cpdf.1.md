@@ -1645,7 +1645,8 @@ full commentary, see cpdfmanual.pdf.
 
 **-lossless-to-jpeg2000** \<n>
 
-: Convert lossless images to JPEG 2000 at the given quality level.
+: Convert lossless images to JPEG 2000 at the given quality level. CMYK images
+are left alone.
 
 **-jpeg2000-to-jpeg2000** \<n>
 
@@ -1936,13 +1937,14 @@ Typeset a text file into a PDF.
 
 : Specify a title when using **-subformat** for a PDF/UA file.
 
-**cpdf** \[-orient] **-jpeg \<filename>** \[-subformat \<subformat>]
-\[-title \<string>] **-o out.pdf**
+**cpdf** \[-orient] \[-dpi \<n> | -dpi auto] **-jpeg \<filename>**
+\[-subformat \<subformat>] \[-title \<string>] **-o out.pdf**
 
-**cpdf -png \<filename>** \[-subformat \<subformat>] \[-title \<string>] **-o out.pdf**
+**cpdf** \[-dpi \<n> | -dpi auto] **-png \<filename>**
+\[-subformat \<subformat>] \[-title \<string>] **-o out.pdf**
 
-**cpdf -jpeg2000 \<filename>** \[-subformat \<subformat>] \[-title \<string>] **-o
-out.pdf**
+**cpdf** \[-dpi \<n> | -dpi auto] **-jpeg2000 \<filename>**
+\[-subformat \<subformat>] \[-title \<string>] **-o out.pdf**
 
 Build a PDF from an image file (JPEG, PNG or JPEG2000).
 
@@ -1950,6 +1952,12 @@ Build a PDF from an image file (JPEG, PNG or JPEG2000).
 
 : Use the Exif orientation of a JPEG to turn it the right way up. Must appear
 before the JPEG file on the command line.
+
+**-dpi** \<n> | auto
+
+: Set the resolution of the image in dots per inch, and so the page size, or
+with auto, use the resolution given in the file. The default is 72. Must appear
+before the image file on the command line.
 
 **-subformat** \<subformat>
 
@@ -1959,7 +1967,7 @@ before the JPEG file on the command line.
 
 : Specify a title when using **-subformat** for a PDF/UA file.
 
-**cpdf** \[-jbig2-global \<filename>] **-jbig2 \<filename>** \[-jbig2-global |
+**cpdf** \[-dpi \<n> | -dpi auto] \[-jbig2-global \<filename>] **-jbig2 \<filename>** \[-jbig2-global |
 -jbig2-global-clear] \[-jbig2 \<filename>] ... \[-subformat \<subformat>]
 \[-title \<string>] **-o out.pdf**
 
@@ -1971,6 +1979,11 @@ prepared by the jbig2enc program. For example, in lossless mode:
 In lossy mode, jbig2globals segments may be specified:
 
 **cpdf -jbig2-global 0.jbig2globals -jbig2 1.jbig2 -jbig2 2.jbig2 -jbig2 3.jbig2 -o out.pdf**
+
+**-dpi** \<n> | auto
+
+: Set the resolution of subsequent images in dots per inch, or with auto, use
+the resolution given in the file. The default is 72.
 
 **-jbig2-global** \<filename>
 

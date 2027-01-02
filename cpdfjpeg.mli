@@ -14,3 +14,6 @@ val jpeg_has_adobe_marker : Pdfio.bytes -> bool
 (** The Exif orientation of a JPEG, from 1 to 8. This is 1 (upright) if there is
 none, or it cannot be read. *)
 val jpeg_orientation : Pdfio.bytes -> int
+
+(** The horizontal and vertical resolution of a JPEG in dots per inch, if given. *)
+val jpeg_resolution : Pdfio.bytes -> (float * float) option
