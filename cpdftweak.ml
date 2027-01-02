@@ -159,81 +159,215 @@ let reveal_hidden_text range pdf =
   in
     Cpdfpage.process_pages (Pdfpage.ppstub reveal_hidden_text_page) pdf range
 
-(* Set a minimum line width to avoid dropout *)
+(* Set a minimum line width to avoid dropout, or, if width is negative, a
+   maximum. Lines inside Form XObjects are processed too.
+
+   A Form XObject may be drawn more than once, at different scales, but its
+   content can only be rewritten one way. So a first pass finds every scale
+   each form is drawn at, and its content is rewritten for the worst case: the
+   smallest scale when setting a minimum, the largest when setting a maximum.
+   The promise of the operation then holds wherever the form is drawn.
+
+   A form which strokes before setting a width inherits the width from where
+   it is drawn. So, where needed, we set the width at each place the form is
+   drawn, by wrapping the Do operator as q <w> Do Q. *)
 let thinlines range width pdf =
- let comparison, width = if width < 0. then ( <= ), ~-.width else ( >= ), width in
- let thinpage _ page =
-    let operators =
-      Pdfops.parse_operators pdf page.Pdfpage.resources page.Pdfpage.content
-    in
-      let ctmstack = ref [ref Pdftransform.i_matrix] in
-        let scaleof_ctm () =
-          try
-            match Pdftransform.decompose (!(hd !ctmstack)) with
-              (scale, _, _, _, _, _) ->
-                 scale
-          with
-            Failure _ (*"hd"*) -> 1.
-        in
-          let rec replace_operators prev = function
-            | [] -> rev prev
-            | (Pdfops.Op_w w)::more ->
-              (* Alter width. *)
-              let width' = width /. scaleof_ctm () in
-                let w' =
-                  if comparison w width' then Pdfops.Op_w w else Pdfops.Op_w width'
-                in
-                  replace_operators (w'::prev) more
-            | (Pdfops.Op_cm m)::more ->
-                (* Update CTM *)
-                begin try 
-                  let top = hd !ctmstack in
-                    top := Pdftransform.matrix_compose !top m
-                with
-                  Failure _ (*"hd"*) -> error "Malformed file."
-                end;
-                replace_operators ((Pdfops.Op_cm m)::prev) more
-            | Pdfops.Op_q::more ->
-                (* Push stack *)
-                begin try
-                  ctmstack =| ref (!(hd !ctmstack))
-                with
-                  Failure _ (*"hd"*) -> error "Malformed file"
-                end;
-                replace_operators (Pdfops.Op_q::prev) more
-            | Pdfops.Op_Q::more ->
-                (* Pop stack *)
-                begin try
-                  ctmstack := tl !ctmstack
-                with
-                  Failure _ (*"tl"*) -> error "Malformed file"
-                end;
-                replace_operators (Pdfops.Op_Q::prev) more
-            | (Pdfops.Op_gs gsname)::more ->
-                (* Perhaps insert [Op_w]. *)
-                let opw =
-                  match Pdf.lookup_direct pdf "/ExtGState" page.Pdfpage.resources with
-                  | None -> []
-                  | Some ext_state_dict ->
-                      match Pdf.lookup_direct pdf gsname ext_state_dict with
-                      | None -> []
-                      | Some gdict ->
-                          match Pdf.lookup_direct pdf "/LW" gdict with
-                          | Some s -> (try [Pdfops.Op_w (Pdf.getnum pdf s)] with _ -> [])
-                          | None -> []
-                in
-                  replace_operators (opw @ ((Pdfops.Op_gs gsname)::prev)) more
-            | x::more -> replace_operators (x::prev) more
-          in
-            let operators = replace_operators [] operators in
-              (* 2. Add an initial 'w' if width more than default width *)
-              let operators =
-                if width > 1. || width < 1. then (Pdfops.Op_w width)::operators else operators
-              in
-                let content' = [Pdfops.stream_of_ops operators] in
-                  {page with Pdfpage.content = content'} 
+  let comparison, width, worst =
+    if width < 0. then ( <= ), ~-.width, fmax else ( >= ), width, fmin
   in
-    Cpdfpage.process_pages (Pdfpage.ppstub thinpage) pdf range
+  (* The factor by which line widths are scaled by a matrix. Unaffected by
+     rotation or reflection. *)
+  let scale_of m = sqrt (fabs (m.Pdftransform.a *. m.Pdftransform.d -. m.Pdftransform.b *. m.Pdftransform.c)) in
+  (* The line width to use in place of w, when drawn at the given scale. *)
+  let adjust scale w =
+    if scale = 0. || Float.is_nan scale then w else
+      let width' = width /. scale in
+        if comparison w width' then w else width'
+  in
+  let gs_line_width resources name =
+    match Pdf.lookup_direct pdf "/ExtGState" resources with
+    | None -> None
+    | Some d ->
+        match Pdf.lookup_direct pdf name d with
+        | None -> None
+        | Some g ->
+            match Pdf.lookup_direct pdf "/LW" g with
+            | Some s -> (try Some (Pdf.getnum pdf s) with _ -> None)
+            | None -> None
+  in
+  (* Object number, matrix and resources of a form drawn by name. A form with
+     no resources of its own uses those of the stream which draws it. *)
+  let form_of_name resources name =
+    match Pdf.lookup_direct pdf "/XObject" resources with
+    | None -> None
+    | Some xobjects ->
+        match Pdf.find_indirect name xobjects with
+        | None -> None
+        | Some i ->
+            let xobj = Pdf.lookup_obj pdf i in
+              match Pdf.lookup_direct pdf "/Subtype" xobj with
+              | Some (Pdf.Name "/Form") ->
+                  let resources' =
+                    match Pdf.lookup_direct pdf "/Resources" xobj with
+                    | Some r -> r
+                    | None -> resources
+                  in
+                    Some (i, Pdf.parse_matrix pdf "/Matrix" xobj, resources')
+              | _ -> None
+  in
+  let form_ops i resources = Pdfops.parse_operators pdf resources [Pdf.lookup_obj pdf i] in
+  (* A stack of graphics states, which never pops its last entry, so as to
+     survive unbalanced q/Q. *)
+  let push stack = match !stack with h::_ -> stack := h::!stack | [] -> () in
+  let pop stack = match !stack with _::(_::_ as t) -> stack := t | _ -> () in
+  let set_top stack x = match !stack with _::t -> stack := x::t | [] -> () in
+  let top stack = hd !stack in
+  (* 1. Find the scales each form is drawn at, and the resources to use for it. *)
+  let scales = Hashtbl.create 16 in
+  let form_resources = Hashtbl.create 16 in
+  let seen = Hashtbl.create 16 in
+  let rec collect resources chain ctm ops =
+    let stack = ref [ctm] in
+      iter
+        (function
+         | Pdfops.Op_cm m -> set_top stack (Pdftransform.matrix_compose (top stack) m)
+         | Pdfops.Op_q -> push stack
+         | Pdfops.Op_Q -> pop stack
+         | Pdfops.Op_Do name ->
+             begin match form_of_name resources name with
+             | Some (i, matrix, resources') when not (mem i chain) ->
+                 let m = Pdftransform.matrix_compose (top stack) matrix in
+                 let s = scale_of m in
+                   if not (Hashtbl.mem seen (i, s)) then
+                     begin
+                       Hashtbl.add seen (i, s) ();
+                       Hashtbl.replace scales i (s :: (try Hashtbl.find scales i with Not_found -> []));
+                       if not (Hashtbl.mem form_resources i) then Hashtbl.add form_resources i resources';
+                       collect resources' (i::chain) m (form_ops i resources')
+                     end
+             | _ -> ()
+             end
+         | _ -> ())
+        ops
+  in
+  let page_ops = Hashtbl.create 16 in
+    Cpdfpage.iter_pages
+      (fun pagenum page ->
+         let ops = Pdfops.parse_operators pdf page.Pdfpage.resources page.Pdfpage.content in
+           Hashtbl.add page_ops pagenum ops;
+           collect page.Pdfpage.resources [] Pdftransform.i_matrix ops)
+      pdf
+      range;
+  (* 2. For each form, the worst-case factor, relative to the form's own space,
+     at which a width inherited from where it is drawn is used for stroking,
+     including via forms it draws in turn. None if no inherited width is used. *)
+  let factors = Hashtbl.create 16 in
+  let visiting = Hashtbl.create 16 in
+  let rec inherit_factor i resources =
+    match Hashtbl.find_opt factors i with
+    | Some r -> r
+    | None ->
+        if Hashtbl.mem visiting i then None else
+          begin
+            Hashtbl.add visiting i ();
+            let result = ref None in
+            let add r = result := Some (match !result with None -> r | Some x -> worst x r) in
+            (* Each entry is the CTM and whether the line width has been set. *)
+            let stack = ref [(Pdftransform.i_matrix, false)] in
+              iter
+                (fun op ->
+                   let ctm, set = top stack in
+                     match op with
+                     | Pdfops.Op_cm m -> set_top stack (Pdftransform.matrix_compose ctm m, set)
+                     | Pdfops.Op_q -> push stack
+                     | Pdfops.Op_Q -> pop stack
+                     | Pdfops.Op_w _ -> set_top stack (ctm, true)
+                     | Pdfops.Op_gs name when gs_line_width resources name <> None -> set_top stack (ctm, true)
+                     | Pdfops.Op_S | Pdfops.Op_s | Pdfops.Op_B | Pdfops.Op_B' | Pdfops.Op_b | Pdfops.Op_b' when not set ->
+                         add (scale_of ctm)
+                     | Pdfops.Op_Do name when not set ->
+                         begin match form_of_name resources name with
+                         | Some (j, matrix, resources') ->
+                             begin match inherit_factor j resources' with
+                             | Some r -> add (scale_of (Pdftransform.matrix_compose ctm matrix) *. r)
+                             | None -> ()
+                             end
+                         | None -> ()
+                         end
+                     | _ -> ())
+                (form_ops i resources);
+              Hashtbl.remove visiting i;
+              Hashtbl.replace factors i !result;
+              !result
+          end
+  in
+  (* 3. Rewrite a content stream. [base] is the scale at which its own space is
+     drawn. [lw] is the line width in effect at the start, if known. *)
+  let rewrite ~base ~lw resources ops =
+    let stack = ref [(Pdftransform.i_matrix, lw)] in
+    let out = ref [] in
+    let emit op = out := op :: !out in
+      iter
+        (fun op ->
+           let ctm, lw = top stack in
+             match op with
+             | Pdfops.Op_w w ->
+                 let w' = adjust (base *. scale_of ctm) w in
+                   set_top stack (ctm, Some w');
+                   emit (Pdfops.Op_w w')
+             | Pdfops.Op_cm m ->
+                 set_top stack (Pdftransform.matrix_compose ctm m, lw);
+                 emit op
+             | Pdfops.Op_q -> push stack; emit op
+             | Pdfops.Op_Q -> pop stack; emit op
+             | Pdfops.Op_gs name ->
+                 emit op;
+                 begin match gs_line_width resources name with
+                 | Some w ->
+                     let w' = adjust (base *. scale_of ctm) w in
+                       set_top stack (ctm, Some w');
+                       emit (Pdfops.Op_w w')
+                 | None -> ()
+                 end
+             | Pdfops.Op_Do name ->
+                 begin match form_of_name resources name, lw with
+                 | Some (j, matrix, resources'), Some v ->
+                     begin match inherit_factor j resources' with
+                     | Some r ->
+                         let s = base *. scale_of (Pdftransform.matrix_compose ctm matrix) *. r in
+                           if s = 0. || Float.is_nan s || comparison (v *. s) width then emit op else
+                             iter emit [Pdfops.Op_q; Pdfops.Op_w (width /. s); op; Pdfops.Op_Q]
+                     | None -> emit op
+                     end
+                 | _ -> emit op
+                 end
+             | _ -> emit op)
+        ops;
+      rev !out
+  in
+    (* Rewrite each form once, for the worst-case scale it is drawn at. Its
+       line width at the start is inherited, so unknown. *)
+    Hashtbl.iter
+      (fun i ss ->
+         let resources = Hashtbl.find form_resources i in
+         let ops = rewrite ~base:(fold_left worst (hd ss) (tl ss)) ~lw:None resources (form_ops i resources) in
+           match Pdf.lookup_obj pdf i, Pdfops.stream_of_ops ops with
+           | Pdf.Stream ({contents = (dict, _)} as r), Pdf.Stream {contents = (_, Pdf.Got bytes)} ->
+               (* The new data is uncompressed, so remove any filter, and set the new length. *)
+               let dict = fold_left Pdf.remove_dict_entry dict ["/Filter"; "/DecodeParms"] in
+                 r := (Pdf.add_dict_entry dict "/Length" (Pdf.Integer (Pdfio.bytes_size bytes)), Pdf.Got bytes)
+           | _ -> ())
+      scales;
+    (* Rewrite each page. Its line width starts at the default of 1, so add an
+       initial w if that would not itself pass the test. *)
+    let thinpage pagenum page =
+      let ops = try Hashtbl.find page_ops pagenum with Not_found -> [] in
+      let initial = if comparison 1. width then [] else [Pdfops.Op_w width] in
+      let lw = if initial = [] then 1. else width in
+      let ops = initial @ rewrite ~base:1. ~lw:(Some lw) page.Pdfpage.resources ops in
+        {page with Pdfpage.content = [Pdfops.stream_of_ops ops]}
+    in
+      Cpdfpage.process_pages (Pdfpage.ppstub thinpage) pdf range
 
 (* Parse the new content to make sure syntactically ok, append
  * as required. Rewrite the content *)
