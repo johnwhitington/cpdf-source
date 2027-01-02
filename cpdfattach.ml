@@ -31,9 +31,9 @@ let remove_unsafe_characters s =
          || x = 127)
       codepoints
   in
-    match codepoints with
-    | 46::more -> Pdftext.utf8_of_codepoints codepoints (* Don't produce a dotfile *)
-    | chars -> Pdftext.utf8_of_codepoints codepoints
+    (* Don't produce a dotfile, or the names . or .. *)
+    let rec drop_dots = function 46::more -> drop_dots more | l -> l in
+      Pdftext.utf8_of_codepoints (drop_dots codepoints)
 
 (* Attaching files *)
 let attach_file ?memory keepversion topage pdf relationship description file =
@@ -187,20 +187,22 @@ let list_attached_files pdf =
                           begin match Pdf.lookup_direct pdf "/FS" annot with
                           | Some ((Pdf.Dictionary _) as d) ->
                               (*Pdfe.log (Printf.sprintf "%s\n" (Pdfwrite.string_of_pdf d));*)
+                              (* /Desc and /AFRelationship are in the file
+                                 specification, not the /EF dictionary. *)
+                              let description =
+                                match Pdf.lookup_direct pdf "/Desc" d with
+                                | Some (Pdf.String s) -> Some s
+                                | _ -> None
+                              in
+                              let relationship =
+                                match Pdf.lookup_direct pdf "/AFRelationship" d with
+                                | Some (Pdf.Name n) -> Some n
+                                | _ -> None
+                              in
                               begin match Pdf.lookup_direct pdf "/EF" d with
-                              |  Some ((Pdf.Dictionary _) as d) ->
-                                   begin match Pdf.lookup_direct pdf "/F" d with
+                              |  Some ((Pdf.Dictionary _) as ef) ->
+                                   begin match Pdf.lookup_direct pdf "/F" ef with
                                    | Some stream ->
-                                      let description =
-                                        match Pdf.lookup_direct pdf "/Desc" d with
-                                        | Some (Pdf.String s) -> Some s
-                                        | _ -> None
-                                      in
-                                      let relationship =
-                                        match Pdf.lookup_direct pdf "/AFRelationship" d with
-                                        | Some (Pdf.Name n) -> Some n
-                                        | _ -> None
-                                      in
                                        Some
                                         {name = Pdftext.utf8_of_pdfdocstring s;
                                          pagenumber = pagenumber;
@@ -222,8 +224,8 @@ let list_attached_files pdf =
                                   Some
                                     {name = Pdftext.utf8_of_pdfdocstring s;
                                      pagenumber = pagenumber;
-                                     relationship = None;
-                                     description = None;
+                                     relationship;
+                                     description;
                                      data = (fun () -> raise (Pdf.PDFError "no attachment data"))}
                               end
                           | _ -> None
@@ -288,7 +290,11 @@ let dump_attachment out pdf (_, embeddedfile) =
         | _ -> error "Bad embedded file stream"
         end
       in
-        let s = remove_unsafe_characters (Pdftext.utf8_of_pdfdocstring s) in
+        let s =
+          match remove_unsafe_characters (Pdftext.utf8_of_pdfdocstring s) with
+          | "" -> "attachment"
+          | s -> s
+        in
         let filename = if out = "" then s else out ^ Filename.dir_sep ^ s in
         begin try
           let fh = open_out_bin filename in
