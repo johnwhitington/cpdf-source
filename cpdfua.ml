@@ -1233,8 +1233,6 @@ let matterhorn_28_005 _ _ pdf =
     if bad <> [] then merror_str (String.concat ", " (setify bad))
 
 (* An annotation with subtype undefined in ISO 32000 does not meet 7.18.1. *)
-(* We check the name directly rather than using Pdfannot, which reads a Popup
-   with no /Parent as Unknown, and does not know /Redact. *)
 let iso32000_1_annotation_subtypes =
   ["/Text"; "/Link"; "/FreeText"; "/Line"; "/Square"; "/Circle"; "/Polygon";
    "/PolyLine"; "/Highlight"; "/Underline"; "/Squiggly"; "/StrikeOut";

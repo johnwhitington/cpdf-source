@@ -33,13 +33,14 @@ let rec subtype_of_string = function
       match explode s with
       | '/'::'P'::'o'::'p'::'u'::'p'::':'::r ->
           Pdfannot.Popup
-            {subtype = subtype_of_string (implode r);
-             annot_contents = None;
-             subject = None;
-             rectangle = (0., 0., 0., 0.);
-             border = None;
-             colour = None;
-             annotrest = Pdf.Dictionary []}
+            (Some
+              {subtype = subtype_of_string (implode r);
+               annot_contents = None;
+               subject = None;
+               rectangle = (0., 0., 0., 0.);
+               border = None;
+               colour = None;
+               annotrest = Pdf.Dictionary []})
       | _ -> Pdfannot.Unknown s
 
 (* List annotations, simple old style. *)
