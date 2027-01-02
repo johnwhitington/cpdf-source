@@ -91,3 +91,24 @@ type justification =
   | LeftJustify
   | CentreJustify
   | RightJustify
+
+(* The encryption of a document is keyed in part on its /ID, so both are
+copied, for -recrypt to re-encrypt [pdf] as [from] was encrypted. *)
+let copy_encryption ~from pdf =
+  pdf.Pdf.saved_encryption <- from.Pdf.saved_encryption;
+  match Pdf.lookup_direct from "/ID" from.Pdf.trailerdict with
+  | Some id -> pdf.Pdf.trailerdict <- Pdf.add_dict_entry pdf.Pdf.trailerdict "/ID" id
+  | None -> ()
+
+(* A box of a page, with the defaults of the PDF standard: a missing /CropBox is
+the /MediaBox, and a missing /BleedBox, /TrimBox or /ArtBox is the /CropBox (and
+so perhaps the /MediaBox). None for any other box which is missing. *)
+let rec effective_box pdf page name =
+  if name = "/MediaBox" then Some page.Pdfpage.mediabox else
+    match Pdf.lookup_direct pdf name page.Pdfpage.rest with
+    | Some b -> Some b
+    | None ->
+        match name with
+        | "/CropBox" -> Some page.Pdfpage.mediabox
+        | "/BleedBox" | "/TrimBox" | "/ArtBox" -> effective_box pdf page "/CropBox"
+        | _ -> None

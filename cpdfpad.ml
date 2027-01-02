@@ -68,7 +68,11 @@ let pad_with_pdf (range : int list) (pdf : Pdf.t) (isbefore : bool) (padfile : P
         (combine (indx original_pages) original_pages)
     in
       (* FIXME Provide ~changes here? *)
-      Pdfpage.change_pages false merged (flatten newpages)
+      let padded = Pdfpage.change_pages false merged (flatten newpages) in
+        (* The result is [pdf], padded, so it keeps its encryption for
+        -recrypt. Merging has lost it. *)
+        Cpdfutil.copy_encryption ~from:pdf padded;
+        padded
 
 (* NB. Range must be sorted. *)
 let pad padwith range pdf isbefore =

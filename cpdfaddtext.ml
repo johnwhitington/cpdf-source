@@ -457,7 +457,7 @@ let addtext
                 if relative_to_box = "/Absolute" then
                   (0., 0., 0., 0.)
                 else if relative_to_box <> "/MediaBox" then
-                  match Pdf.lookup_direct pdf relative_to_box page.Pdfpage.rest with
+                  match Cpdfutil.effective_box pdf page relative_to_box with
                   | Some pdfobject -> Pdf.parse_rectangle pdf (Pdf.direct pdf pdfobject)
                   | None -> Pdf.parse_rectangle pdf page.Pdfpage.mediabox
                 else
@@ -886,7 +886,7 @@ let addrectangle
     let mediabox =
       if relative_to_box = "/Absolute" then (0., 0., 100., 100.) else
       if relative_to_box <> "/MediaBox" then
-        match Pdf.lookup_direct pdf relative_to_box page.Pdfpage.rest with
+        match Cpdfutil.effective_box pdf page relative_to_box with
         | Some pdfobject -> Pdf.parse_rectangle pdf (Pdf.direct pdf pdfobject)
         | None -> Pdf.parse_rectangle pdf page.Pdfpage.mediabox
       else

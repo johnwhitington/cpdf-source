@@ -20,6 +20,8 @@
 - -open-at-page-custom allows any single-page specification, including page labels e.g "[[iii] /Fit]"
 - -to-page and -extract-font allow any single-page specification, and -extract-font allows font names with commas
 - Page labels may be used in place of page numbers in bookmark files, both text and JSON
+- Missing crop, bleed, trim and art boxes take their default values from the PDF standard, e.g for -hard-box and -frombox (incompatible change)
+- Pages with no page label may be referred to by page number where a label is expected, e.g [3]
 - -page-info and -page-info-json show the user units of each page
 - -set-metadata-date creates the field, or the XMP metadata, if absent
 - Any PNG may be used with -png and -draw-png, including palette, interlaced, 16 bit alpha and single transparent colour
@@ -31,9 +33,15 @@
 - Text in the standard 14 fonts, and in TrueType fonts loaded with -load-ttf, is now kerned
 - Text output, including in JSON, is always UTF8, so -utf8 is no longer needed (incompatible change)
 - -stripped is ignored, as is -raw except with -add-text, -extract-images and -extract-single-image, with a warning
+- Merging with -recrypt allows the encrypted input to be anywhere on the command line, but allows only one (incompatible change)
 
 ### Fixes
 
+- Merging with -recrypt no longer fails or writes an unencrypted file
+- -pad-with works with -recrypt
+- -extract-single-image gives a clear error if the object is not an image
+- Secondary files, e.g for -stamp-on, are decrypted if their user password is blank, otherwise a clear error is given
+- -combine-pages works with an encrypted "under" file, and with -recrypt
 - -no-warn-rotate now silences the rotation warning
 - -also-set-xmp sets dc:creator from -set-author and dc:description from -set-subject (incompatible change)
 - -also-set-xmp sets XMP fields given as attributes, and writes dc:title and similar as arrays, as XMP requires

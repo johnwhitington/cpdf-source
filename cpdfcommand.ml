@@ -1165,8 +1165,7 @@ let banlist_of_args () =
 present, the user password. If the user password is used, the operation to be
 performed is checked to see if it's allowable under the permissions regime. *)
 let banned banlist = function
-  (* Combine pages is not allowed because we would not know which file to get the -recrypt from *)
-  | Decrypt | Encrypt | CombinePages _ -> true
+  | Decrypt | Encrypt -> true
   | AddBookmarks _ | PadBefore | PadAfter | PadEvery _ | PadMultiple _ | PadMultipleBefore _
   | Merge | Split | SplitOnBookmarks _ | SplitMax _ | Spray | RotateContents _ | Rotate _
   | Rotateby _ | Upright | VFlip | HFlip | Impose _ | Chop _ | ChopHV _ | Redact | RedactShape _
@@ -1176,7 +1175,7 @@ let banned banlist = function
     Draft | Shift | ShiftBoxes | Scale | ScaleToFit|Stretch|CenterToFit|RemoveAttachedFiles|
     RemoveAnnotations|RemoveFonts|Crop|RemoveCrop|Trim|RemoveTrim|Bleed|RemoveBleed|Art|RemoveArt|
     CopyBox|MediaBox|HardBox _|UserUnits _|SetTrapped|SetUntrapped|Presentation|
-    BlackText|BlackLines|BlackFills|CopyFont _|StampOn _|StampUnder _|StampAsXObject _|
+    BlackText|BlackLines|BlackFills|CopyFont _|StampOn _|StampUnder _|StampAsXObject _|CombinePages _|
     AddText _|ScaleContents _|AttachFile _| ThinLines _ | RemoveClipping | JoinContentStreams | RemoveAllText | RemoveSpotColour _
   | Prepend _ | Postpend _ | Draw | ProcessImages ->
       mem Pdfcrypt.NoEdit banlist
@@ -1202,13 +1201,6 @@ let decrypt_if_necessary (_, _, user_pw, owner_pw, was_dec_with_owner, _) op pdf
   if not (Pdfcrypt.is_encrypted pdf) then pdf else
     let user_pw = Cpdfsaslprep.prepare_for_pdf pdf user_pw
     and owner_pw = Cpdfsaslprep.prepare_for_pdf pdf owner_pw in
-    match op with Some (CombinePages _) ->
-      (* This is a hack because we don't have support for recryption on combine
-       * pages. This is prevented by permissions above, but in the case that the
-       * owner password is blank (e.g christmas_tree_lights.pdf), we would end
-       * up here. *)
-      soft_error "Combine pages: both files must be unencrypted for this operation, or add -decrypt-force to decrypt them automatically"
-    | _ -> 
       match Pdfcrypt.decrypt_pdf_owner owner_pw pdf with
       | Some pdf ->
           args.was_decrypted_with_owner <- true;
@@ -1231,6 +1223,25 @@ let decrypt_if_necessary (_, _, user_pw, owner_pw, was_dec_with_owner, _) op pdf
         | _ ->
            if args.debugcrypt then Printf.printf "Failed to decrypt with user password: raising soft_error";
            soft_error "Failed to decrypt file: wrong password?"
+
+(* Read a secondary file, such as a stamp, a padding file or the "over" file of
+-combine-pages, decrypting it if encrypted. There is nowhere to give a password
+for such a file (except, for some operations, the main input's passwords, which
+are tried), so the blank user password is tried too. Otherwise, its encrypted
+streams would be used as if they were not. *)
+let read_secondary_pdf ?(user_pw = "") ?(owner_pw = "") filename =
+  let pdf = pdfread_pdf_of_file (optstring user_pw) (optstring owner_pw) filename in
+    if not (Pdfcrypt.is_encrypted pdf) then pdf else
+      let decrypted =
+        List.find_map
+          (fun f -> try f () with _ -> None)
+          [(fun () -> Pdfcrypt.decrypt_pdf_owner (Cpdfsaslprep.prepare_for_pdf pdf owner_pw) pdf);
+           (fun () -> fst (Pdfcrypt.decrypt_pdf (Cpdfsaslprep.prepare_for_pdf pdf user_pw) pdf));
+           (fun () -> fst (Pdfcrypt.decrypt_pdf "" pdf))]
+      in
+        match decrypted with
+        | Some pdf -> pdf
+        | None -> soft_error (Printf.sprintf "%s is encrypted with a user password. Decrypt it first." filename)
 
 (* Output Page Count *)
 let output_page_count pdf =
@@ -3447,6 +3458,10 @@ let write_output_channel ?(binary = true) outname write =
        let ch = if binary then open_out_bin filename else open_out filename in
          try write ch; close_out ch with e -> close_out_noerr ch; raise e)
 
+(* The input whose passwords -recrypt uses, if not the first. Set when merging,
+to the one encrypted input. *)
+let recrypt_input = ref None
+
 let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outname =
   if args.producer <> None then set_producer (unopt args.producer) pdf;
   if args.creator <> None then set_creator (unopt args.creator) pdf;
@@ -3494,7 +3509,11 @@ let really_write_pdf ?(encryption = None) ?(is_decompress=false) mk_id pdf outna
         begin
           if args.debugcrypt then
             Printf.printf "Recrypting in really_write_pdf\n";
-          match args.inputs with
+          match
+            match !recrypt_input with
+            | Some input -> [input]
+            | None -> args.inputs
+          with
             [] -> raise (Pdf.PDFError "no input in recryption")
           | (_, _, user_pw, owner_pw, _, _)::_ ->
               let best_password =
@@ -4082,6 +4101,17 @@ let rec go () =
                     then
                       soft_error "Merge requires the owner password for all encrypted files, or -decrypt-force."
                     else
+                      (* -recrypt re-encrypts the output as the one encrypted
+                      input was encrypted. If more than one is encrypted, which
+                      to use would be ambiguous. Whether any input was
+                      encrypted is found here, since args.was_encrypted
+                      describes only the file read last. *)
+                      let encrypted =
+                        keep (fun (_, pdf) -> pdf.Pdf.saved_encryption <> None) (combine inputs pdfs)
+                      in
+                      args.was_encrypted <- encrypted <> [];
+                      if args.recrypt && length encrypted > 1 then
+                        soft_error "Cannot use -recrypt when merging more than one encrypted file.";
                       let pdfs =
                         if args.merge_add_bookmarks then
                           map2
@@ -4104,6 +4134,12 @@ let rec go () =
                             ~add_toplevel_document:(args.subformat = Some Cpdfua.PDFUA2) names pdfs rangenums
                         in
                           if args.remove_duplicate_streams then Pdfmerge.remove_duplicate_fonts outpdf; (* JBIG2 Globals *)
+                          begin match encrypted with
+                          | [(input, pdf)] when args.recrypt ->
+                              Cpdfutil.copy_encryption ~from:pdf outpdf;
+                              recrypt_input := Some input
+                          | _ -> ()
+                          end;
                           write_pdf false outpdf
                   end
       | _ ->
@@ -4121,7 +4157,7 @@ let rec go () =
       begin match args.inputs, args.out with
       | (_, pagespec, u, o, _, _)::_, _ ->
           let pdf = get_single_pdf (Some (CopyFont fromfile)) false
-          and frompdf = pdfread_pdf_of_file (optstring u) (optstring o) fromfile in
+          and frompdf = read_secondary_pdf ~user_pw:u ~owner_pw:o fromfile in
             let range = parse_pagespec pdf pagespec in
               let copyfontname =
                 match args.copyfontname with
@@ -4711,7 +4747,7 @@ let rec go () =
           let range = parse_pagespec input_pdf (get_pagespec ()) in
             Cpdfannot.copy_annotations
               range
-              (pdfread_pdf_of_file (optstring u) (optstring o) getfrom)
+              (read_secondary_pdf ~user_pw:u ~owner_pw:o getfrom)
               input_pdf;
             write_pdf false input_pdf
       | _ -> error "copy-annotations: No input file specified"
@@ -4844,7 +4880,7 @@ let rec go () =
           let padwith =
             match args.padwith with
               None -> None
-            | Some filename -> Some (pdfread_pdf_of_file None None filename)
+            | Some filename -> Some (read_secondary_pdf filename)
           in
             write_pdf false (Cpdfpad.padbefore ?padwith range pdf)
   | PadAfter ->
@@ -4853,7 +4889,7 @@ let rec go () =
           let padwith =
             match args.padwith with
               None -> None
-            | Some filename -> Some (pdfread_pdf_of_file None None filename)
+            | Some filename -> Some (read_secondary_pdf filename)
           in
             write_pdf false (Cpdfpad.padafter ?padwith range pdf)
   | PadEvery n ->
@@ -4866,7 +4902,7 @@ let rec go () =
           let padwith =
             match args.padwith with
               None -> None
-            | Some filename -> Some (pdfread_pdf_of_file None None filename)
+            | Some filename -> Some (read_secondary_pdf filename)
           in
             write_pdf false (Cpdfpad.padafter ?padwith range pdf)
   | PadMultiple n ->
@@ -4937,7 +4973,7 @@ let rec go () =
       let overpdf =
         match over with
         | "stamp_use_stdin" -> pdf_of_stdin "" ""
-        | x -> pdfread_pdf_of_file None None x
+        | x -> read_secondary_pdf x
       in
         let pdf = get_single_pdf args.op false in
           let range = parse_pagespec pdf (get_pagespec ()) in
@@ -4955,7 +4991,7 @@ let rec go () =
       let underpdf =
         match under with
         | "stamp_use_stdin" -> pdf_of_stdin "" ""
-        | x -> pdfread_pdf_of_file None None x
+        | x -> read_secondary_pdf x
       in
         let pdf = get_single_pdf args.op false in
           let range = parse_pagespec pdf (get_pagespec ()) in
@@ -4971,16 +5007,22 @@ let rec go () =
               write_pdf false pdf
   | CombinePages over ->
       let underpdf = get_single_pdf args.op false in
-      let overpdf = pdfread_pdf_of_file None None over in
+      let overpdf = read_secondary_pdf over in
         warn_prerotate (parse_pagespec underpdf "all") underpdf;
         warn_prerotate (parse_pagespec overpdf "all") overpdf;
-        write_pdf false
-          (Cpdfpage.combine_pages
-             ~process_struct_tree:args.process_struct_trees
-             args.fast
-               (prerotate (parse_pagespec underpdf "all") underpdf)
-               (prerotate (parse_pagespec overpdf "all") overpdf)
-               args.scale_stamp_to_fit args.underneath)
+        let combined =
+          Cpdfpage.combine_pages
+            ~process_struct_tree:args.process_struct_trees
+            args.fast
+              (prerotate (parse_pagespec underpdf "all") underpdf)
+              (prerotate (parse_pagespec overpdf "all") overpdf)
+              args.scale_stamp_to_fit args.underneath
+        in
+          (* Only the under file is read with passwords, so it is the only one
+          which may be encrypted. For -recrypt, the result is encrypted as it
+          was. Combining has lost its encryption. *)
+          Cpdfutil.copy_encryption ~from:underpdf combined;
+          write_pdf false combined
   | Encrypt ->
       let pdf = get_single_pdf args.op false in
         let pdf = Cpdfsqueeze.recompress_pdf pdf
@@ -5231,7 +5273,7 @@ let rec go () =
       let stamp_pdf =
         match stamp with
         | "stamp_use_stdin" -> pdf_of_stdin "" ""
-        | x -> pdfread_pdf_of_file None None x
+        | x -> read_secondary_pdf x
       in
         let pdf = get_single_pdf args.op false in
         let range = parse_pagespec pdf (get_pagespec ()) in

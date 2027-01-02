@@ -251,15 +251,12 @@ let hard_box pdf range boxname mediabox_if_missing fast =
   process_pages
     (Pdfpage.ppstub (fun pagenum page ->
        let minx, miny, maxx, maxy =
-         if boxname = "/MediaBox" then
-           Pdf.parse_rectangle pdf page.Pdfpage.mediabox
-         else
-           match Pdf.lookup_direct pdf boxname page.Pdfpage.rest with
-           | Some a -> Pdf.parse_rectangle pdf a
-           | _ ->
-               if mediabox_if_missing
-                 then Pdf.parse_rectangle pdf page.Pdfpage.mediabox
-                 else error (Printf.sprintf "hard_box: box %s not found" boxname)
+         match Cpdfutil.effective_box pdf page boxname with
+         | Some a -> Pdf.parse_rectangle pdf a
+         | None ->
+             if mediabox_if_missing
+               then Pdf.parse_rectangle pdf page.Pdfpage.mediabox
+               else error (Printf.sprintf "hard_box: box %s not found" boxname)
        in
          let ops = [Pdfops.Op_re {Pdfops.rx = minx; ry = miny; rw = maxx -. minx; rh = maxy -. miny}; Pdfops.Op_W; Pdfops.Op_n] in
            Pdfpage.prepend_operators pdf ops ~fast page))
@@ -1085,8 +1082,9 @@ let trim_marks_page fast pdf n page =
 let trim_marks ?(fast=false) pdf range =
   process_pages (Pdfpage.ppstub (trim_marks_page fast pdf)) pdf range
 
-(* copy the contents of the box f to the box t. If mediabox_if_missing is set,
-the contents of the mediabox will be used if the from fox is not available. If
+(* copy the contents of the box f to the box t. A missing standard box has its
+default (see Cpdfutil.effective_box). If another box is missing and
+mediabox_if_missing is set, the contents of the mediabox will be used. If
 mediabox_is_missing is false, the page is unaltered. *)
 let copy_box f t mediabox_if_missing pdf range =
   process_pages
@@ -1095,7 +1093,7 @@ let copy_box f t mediabox_if_missing pdf range =
          {page with Pdfpage.rest =
             (Pdf.add_dict_entry page.Pdfpage.rest t (page.Pdfpage.mediabox))}
        else
-         match Pdf.lookup_direct pdf f page.Pdfpage.rest with
+         match Cpdfutil.effective_box pdf page f with
          | Some pdfobject ->
              if t = "/MediaBox"
                then {page with

@@ -102,7 +102,10 @@ pages. Here are the rules for building input ranges:
 - A number represents a page number
 
 - A page label may be used in place of a number e.g `[iii]` represents
-  the first page found which is labelled `iii`.
+  the first page found which is labelled `iii`. A page which has no label
+  is treated as if labelled with its page number, so `[3]` is page 3 of a
+  file with no page labels. (The PDF standard does not define such a
+  default: strictly, page labels and page numbers are different things.)
 
 - A tilde (`~`) defines a page number counting from the end of the
   document rather than the beginning. Page `~1` is the last page, `~2`
@@ -192,6 +195,10 @@ is required if only the user password was supplied, but allowed in any
 case, add the `-recrypt` option:
 
 `cpdf in.pdf user=charles reverse -recrypt -o out.pdf`
+
+When several files are merged, `-recrypt` uses the encryption of the one
+encrypted input file (see [Merging encrypted
+files](merging-and-splitting.md#merging-encrypted-files)).
 
 The password required (owner or user) depends upon the operation being
 performed. Separate facilities are provided to decrypt and encrypt files

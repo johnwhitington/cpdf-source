@@ -589,6 +589,12 @@ let extract_images ~merge_masks ~inline ?(raw=false) ?path_to_p2p ?path_to_im de
           if !Cpdfutil.progress then deferred_eprint "\n")
 
 let extract_single_image ~merge_masks ?(raw=false) ?path_to_p2p ?path_to_im pdf objnum stem =
+  (* Check the object is an image, since otherwise the error is obscure, such as
+  "Malformed /Image width" for a stream which is not an image. *)
+  begin match Pdf.direct pdf (Pdf.Indirect objnum) with
+  | Pdf.Stream {contents = (d, _)} when Pdf.lookup_direct pdf "/Subtype" d = Some (Pdf.Name "/Image") -> ()
+  | _ -> error (Printf.sprintf "-extract-single-image: object %i is not an image" objnum)
+  end;
   let name = ref [] in
   let maskname = ref [] in
   extract_images_inner ~readname:name ~name:stem ~raw ?path_to_p2p ?path_to_im (ref 0) pdf (Pdf.Dictionary []) stem 0 [Pdf.Indirect objnum];

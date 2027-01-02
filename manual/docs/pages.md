@@ -320,9 +320,11 @@ operations are available for the bleed, art, and trim boxes (`-artbox`,
 > Copy the contents of one box to another.
 
 This operation copies the contents of one box (Media box, Crop box, Trim
-box etc.) to another. If `-mediabox-if-missing` is added, the media box
-will be substituted when the 'from' box is not set for a given page. For
-example
+box etc.) to another. A box which is not set for a given page has its
+default value, as the PDF standard defines: the Crop box defaults to the
+Media box, and the Bleed, Trim and Art boxes to the Crop box. (The
+`-mediabox-if-missing` option, which substituted the media box for a
+missing box, therefore now has no effect for these boxes.) For example
 
 `cpdf -frombox /TrimBox -tobox /CropBox in.pdf -o out.pdf`
 
@@ -336,8 +338,8 @@ rectangle) may be created with the `-hard-box` operation:
 `cpdf -hard-box /TrimBox in.pdf -o out.pdf`
 
 This means the resultant file may be used as a stamp without contents
-outside the given box reappearing. The `-mediabox-if-missing` option may
-also be used here.
+outside the given box reappearing. A box which is not set has its default
+value, as described above.
 
 ## User Units
 

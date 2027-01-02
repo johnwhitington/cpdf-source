@@ -126,6 +126,10 @@ To reverse the order of combination (to have "over" under "under") add
 `-underneath`. To scale the "over" file to fit, add
 `-scale-stamp-to-fit`.
 
+A password may be given for the "under" file, and `-recrypt` re-encrypts
+the output as the "under" file was encrypted. The "over" file must not be
+encrypted.
+
 ## Stamp Text, Dates and Times.
 
 The `-add-text` operation allows text, dates and times to be stamped

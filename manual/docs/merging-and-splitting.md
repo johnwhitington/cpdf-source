@@ -84,6 +84,23 @@ more PDF/UA files, we can add `-subformat PDF/UA-2` to tell Cpdf to add
 a top-level Document structure tree element, to conform to the PDF/UA-2
 standard.
 
+### Merging encrypted files
+
+Merging requires the owner password for each encrypted input file (or
+`-decrypt-force`). The output is not encrypted, unless `-recrypt` is given,
+in which case it is re-encrypted with the encryption and passwords of the
+one encrypted input file, whichever position it has on the command line:
+
+`cpdf -merge a.pdf b.pdf owner=fred -recrypt -o out.pdf`
+
+Merge `a.pdf` (not encrypted) and `b.pdf` (encrypted), re-encrypting the
+output as `b.pdf` was encrypted.
+
+It is an error to give `-recrypt` when more than one of the input files is
+encrypted, since it would be ambiguous which encryption to use. In that
+case, encrypt the output explicitly instead (see [Encryption and
+Decryption](encryption-and-decryption.md)).
+
 ## PDF Portfolios
 
 A PDF portfolio is a special kind of PDF with contains other documents

@@ -101,11 +101,14 @@ let duplicate_range n r =
   flatten (map (fun x -> many x n) r)
 
 (* Look up page labels, giving the first page with each. The table is built only
-when first needed, so partially apply this if looking up many labels. *)
+when first needed, so partially apply this if looking up many labels. A page
+with no label is treated as if labelled with its page number (in arabic numerals),
+so that labels may be used with any file. The PDF standard has no such default:
+page labels and page numbers are distinct. *)
 let page_of_label pdf =
   let table =
     lazy
-      (let labs = Pdfpagelabels.read pdf in
+      (let labs = Pdfpagelabels.complete (Pdfpagelabels.read pdf) in
        let labels = Hashtbl.create 100 in
          iter
            (fun pnum ->

@@ -19,7 +19,7 @@ let points_of_papersize p =
     w, h
 
 let box name pdf page =
-  match Pdf.lookup_direct pdf name page.Pdfpage.rest with
+  match Cpdfutil.effective_box pdf page name with
   | Some pdfobject -> Pdf.direct pdf pdfobject
   | None -> page.Pdfpage.mediabox
 

@@ -48,3 +48,14 @@ type justification =
   | LeftJustify
   | CentreJustify
   | RightJustify
+
+(** [copy_encryption ~from pdf] gives [pdf] the saved encryption and /ID of
+[from], so that [-recrypt] re-encrypts [pdf] as [from] was encrypted. For a
+document made from [from], for example by merging. *)
+val copy_encryption : from:Pdf.t -> Pdf.t -> unit
+
+(** [effective_box pdf page name] is the box [name] (e.g "/TrimBox") of the
+page, with the defaults of the PDF standard: a missing /CropBox is the
+/MediaBox, and a missing /BleedBox, /TrimBox or /ArtBox is the /CropBox. [None]
+if the box is missing and is not one of these. *)
+val effective_box : Pdf.t -> Pdfpage.t -> string -> Pdf.pdfobject option

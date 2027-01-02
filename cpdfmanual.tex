@@ -632,7 +632,7 @@ at least five pages.
   Here are the rules for building input ranges:
   \begin{itemize}
     \item A number represents a page number
-    \item A page label may be used in place of a number e.g \texttt{[iii]} represents the first page found which is labelled \texttt{iii}.
+    \item A page label may be used in place of a number e.g \texttt{[iii]} represents the first page found which is labelled \texttt{iii}. A page which has no label is treated as if labelled with its page number, so \texttt{[3]} is page 3 of a file with no page labels. (The PDF standard does not define such a default: strictly, page labels and page numbers are different things.)
     \item A tilde (\texttt{\~{}}) defines a page number counting from the end of the document rather than the beginning. Page \texttt{\~{}1} is the last page, \texttt{\~{}2} the penultimate page etc.
     \item A dash (\texttt{-}) defines ranges, e.g. \texttt{1-5} or \texttt{6-3}.
     \item A comma (\texttt{,}) allows one to specify several ranges, e.g. \texttt{1-2,4-5}.
@@ -715,6 +715,8 @@ example:
 \begin{framed}
 \noindent\small\verb!cpdf in.pdf user=charles reverse -recrypt -o out.pdf!
 \end{framed}
+
+\noindent When several files are merged, \texttt{-recrypt} uses the encryption of the one encrypted input file (see Section \ref{mergingencrypted}).
 
 \noindent The password required (owner or user) depends upon the operation
 being performed. Separate facilities are provided to decrypt and encrypt files
@@ -1183,6 +1185,20 @@ of the inputs only appear once in the output.
 The \texttt{-merge-add-bookmarks} option adds a top-level bookmark for each file, using the filename. Any existing bookmarks are retained. The \texttt{-merge\--add\--bookmarks\--use\--titles}, when used in conjunction with \texttt{-merge-add-bookmarks}, will use the title from each PDF's metadata instead of the filename.
 
 The \texttt{-process-struct-trees} option will merge structure trees (the data which forms the logical structure of the PDF). In its absence, the structure tree from the first PDF only is preserved. When merging two or more PDF/UA files, we can add \texttt{-subformat PDF/UA-2} to tell Cpdf to add a top-level Document structure tree element, to conform to the PDF/UA-2 standard.
+
+\subsection{Merging encrypted files}
+\label{mergingencrypted}
+\index{encryption!merging}
+Merging requires the owner password for each encrypted input file (or \texttt{-decrypt-force}). The output is not encrypted, unless \texttt{-recrypt} is given, in which case it is re-encrypted with the encryption and passwords of the one encrypted input file, whichever position it has on the command line:
+
+  \begin{framed}\small
+    \noindent\verb!cpdf -merge a.pdf b.pdf owner=fred -recrypt -o out.pdf!
+
+    \vspace{2.5mm}
+    \noindent Merge \texttt{a.pdf} (not encrypted) and \texttt{b.pdf} (encrypted), re-encrypting the output as \texttt{b.pdf} was encrypted.
+  \end{framed}
+
+\noindent It is an error to give \texttt{-recrypt} when more than one of the input files is encrypted, since it would be ambiguous which encryption to use. In that case, encrypt the output explicitly instead (see Chapter \ref{crypt}).
 
 \section{PDF Portfolios}
 
@@ -1666,7 +1682,7 @@ existing crop box, use \texttt{-remove-cropbox}.
 
   \end{framed}
 
-  \noindent This operation copies the contents of one box (Media box, Crop box, Trim box etc.) to another. If \texttt{-mediabox-if-missing} is added, the media box will be substituted when the 'from' box is not set for a given page. For example
+  \noindent This operation copies the contents of one box (Media box, Crop box, Trim box etc.) to another. A box which is not set for a given page has its default value, as the PDF standard defines: the Crop box defaults to the Media box, and the Bleed, Trim and Art boxes to the Crop box. (The \texttt{-mediabox-if-missing} option, which substituted the media box for a missing box, therefore now has no effect for these boxes.) For example
 
   \begin{framed}
     \noindent\small\verb!cpdf -frombox /TrimBox -tobox /CropBox in.pdf -o out.pdf!
@@ -1680,7 +1696,7 @@ A hard box (one which clips its contents by inserting a clipping rectangle) may 
     \noindent\small\verb!cpdf -hard-box /TrimBox in.pdf -o out.pdf!
   \end{framed}
 
-\noindent This means the resultant file may be used as a stamp without contents outside the given box reappearing. The \texttt{-mediabox-if-missing} option may also be used here.
+\noindent This means the resultant file may be used as a stamp without contents outside the given box reappearing. A box which is not set has its default value, as described above.
 
 \section{User Units}
 \index{user units}
@@ -2341,6 +2357,8 @@ file. For best results, remove any rotation differences in the two files using
 To maintain Tagged PDF, for example with PDF/UA, add \texttt{-process-struct-trees}. The ``under'' file will keep its structure; the ``over`` file will be marked as an artifact.
 
 To reverse the order of combination (to have ``over'' under ``under'') add \texttt{-underneath}. To scale the ``over'' file to fit, add \texttt{-scale-stamp-to-fit}.
+
+A password may be given for the ``under'' file, and \texttt{-recrypt} re-encrypts the output as the ``under'' file was encrypted. The ``over'' file must not be encrypted.
 
   \section{Stamp Text, Dates and Times.}
 \index{date}
