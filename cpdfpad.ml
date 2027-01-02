@@ -31,6 +31,24 @@ let insert_after_many_changes isbefore padsize offset range pagenums =
   in
     insert_after_many_changes offset pagenums
 
+(* A blank page with the size, rotation and boxes of the given page. Nothing
+else is copied: entries such as /StructParents, /AA or /B belong to the
+original page alone. *)
+let blank_of_page p =
+  let boxes =
+    match p.Pdfpage.rest with
+    | Pdf.Dictionary d ->
+        keep
+          (fun (k, _) -> mem k ["/CropBox"; "/BleedBox"; "/TrimBox"; "/ArtBox"; "/UserUnit"])
+          d
+    | _ -> []
+  in
+    {Pdfpage.content = [];
+     Pdfpage.mediabox = p.Pdfpage.mediabox;
+     Pdfpage.resources = Pdf.Dictionary [];
+     Pdfpage.rotate = p.Pdfpage.rotate;
+     Pdfpage.rest = Pdf.Dictionary boxes}
+
 let pad_with_pdf (range : int list) (pdf : Pdf.t) (isbefore : bool) (padfile : Pdf.t) =
   let range = hashset_of_list range in
   let merged =
@@ -60,14 +78,7 @@ let pad padwith range pdf isbefore =
       let i = if isbefore then 1 else 0 in
       let pages = Pdfpage.pages_of_pagetree pdf in
         let blankpages =
-          map
-            (fun p ->
-               {Pdfpage.content = [];
-                Pdfpage.mediabox = p.Pdfpage.mediabox;
-                Pdfpage.resources = Pdf.Dictionary [];
-                Pdfpage.rotate = p.Pdfpage.rotate;
-                Pdfpage.rest = Pdf.remove_dict_entry p.Pdfpage.rest "/Annots"})
-            (select_many (map (fun n -> n + i) range) pages)
+          map blank_of_page (select_many (map (fun n -> n + i) range) pages)
         in
           let pages' = insert_after_many pages (combine range blankpages) in
           let changes =
@@ -91,21 +102,20 @@ let padbefore ?padwith range pdf =
     pad padwith (map pred (sort compare range)) pdf true
 
 let padmultiple n pdf =
+  if n = 0 then raise (Pdf.PDFError "padmultiple: multiple must not be zero");
   let neg, n = n < 0, if n < 0 then -n else n in
   let pages = Pdfpage.pages_of_pagetree pdf in
     let len = length pages in
       let pages_to_add = if len / n * n = len then 0 else n - (len mod n) in
         if pages_to_add > 0 then
-          let blankpages =
-            many
-              {Pdfpage.content = [];
-               Pdfpage.mediabox = (select len pages).Pdfpage.mediabox;
-               Pdfpage.resources = Pdf.Dictionary [];
-               Pdfpage.rotate = (select len pages).Pdfpage.rotate;
-               Pdfpage.rest = Pdf.Dictionary []}
-              pages_to_add
-          in
-            let changes = map (fun x -> (x, x)) (ilist 1 (length pages)) in
+          (* Blank pages take their size, rotation and boxes from the page
+             they sit next to: the first page if padding before, the last if
+             after. *)
+          let model = if neg then hd pages else select len pages in
+          let blankpages = many (blank_of_page model) pages_to_add in
+            (* If padding at the beginning, every original page moves along. *)
+            let offset = if neg then pages_to_add else 0 in
+            let changes = map (fun x -> (x, x + offset)) (ilist 1 (length pages)) in
               Pdfpage.change_pages ~changes true pdf (if neg then blankpages @ pages else pages @ blankpages)
         else
           pdf
