@@ -635,6 +635,7 @@ type args =
    mutable encrypt_metadata : bool;
    mutable retain_numbering : bool;
    mutable process_struct_trees : bool;
+   mutable orient : bool;
    mutable remove_duplicate_fonts : bool;
    mutable remove_duplicate_streams : bool;
    mutable raw : bool;
@@ -820,6 +821,7 @@ let args =
    encrypt_metadata = true;
    retain_numbering = false;
    process_struct_trees = false;
+   orient = false;
    remove_duplicate_fonts = false;
    remove_duplicate_streams = false;
    raw = false;
@@ -1010,6 +1012,7 @@ let reset_arguments () =
   args.encrypt_metadata <- true;
   args.retain_numbering <- false;
   args.process_struct_trees <- false;
+  args.orient <- false;
   args.remove_duplicate_fonts <- false;
   args.remove_duplicate_streams <- false;
   args.raw <- false;
@@ -1242,10 +1245,10 @@ let setop op () =
   detect_duplicate_op op;
   args.op <- Some op
 
-let set_input_image f s =
+let set_input_image ?orientation f s =
   try
     let fh = open_in_bin s in
-    let pdf = Cpdfimage.image_of_input ?subformat:args.subformat ?title:args.title ~process_struct_tree:args.process_struct_trees f (Pdfio.input_of_channel fh) in
+    let pdf = Cpdfimage.image_of_input ?subformat:args.subformat ?title:args.title ?orientation ~process_struct_tree:args.process_struct_trees f (Pdfio.input_of_channel fh) in
       begin try close_in fh with _ -> () end;
       args.original_filename <- s;
       args.create_objstm <- true;
@@ -1257,7 +1260,9 @@ let jbig2_global = ref None
 
 let set_input_png s = set_input_image (fun pdf -> Cpdfimage.obj_of_png_data ~importing:true pdf) s
 
-let set_input_jpeg s = set_input_image (fun _ -> Cpdfimage.obj_of_jpeg_data) s
+let set_input_jpeg s =
+  let orientation = if args.orient then Some Cpdfjpeg.jpeg_orientation else None in
+    set_input_image ?orientation (fun _ -> Cpdfimage.obj_of_jpeg_data) s
 
 let set_input_jpeg2000 s = set_input_image (fun _ -> Cpdfimage.obj_of_jpeg2000_data) s
 
@@ -1394,6 +1399,9 @@ let specs =
    ("-jpeg",
        Arg.String set_input_jpeg,
        " Load from a JPEG file, converting to PDF");
+   ("-orient",
+       Arg.Unit (fun () -> args.orient <- true),
+       " Obey Exif orientation in files given to subsequent -jpeg");
    ("-jpeg2000",
        Arg.String set_input_jpeg2000,
        " Load from a JPEG2000 file, converting to PDF");

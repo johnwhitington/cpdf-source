@@ -11,6 +11,7 @@
 - Set the user units of pages with -user-units
 - List the pages which contain transparency with -check-transparency
 - Remove a spot color with -remove-spot-color
+- Turn JPEGs the right way up, using their Exif orientation, with -orient
 
 ### Extended features
 

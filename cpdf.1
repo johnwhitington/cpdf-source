@@ -1869,8 +1869,8 @@ Specify PDF/UA\-1 or PDF/UA\-2 to make a conforming file.
 \f[B]\-title\f[R] <string>
 Specify a title when using \f[B]\-subformat\f[R] for a PDF/UA file.
 .PP
-\f[B]cpdf \-jpeg <filename>\f[R] [\-subformat <subformat>] [\-title
-<string>] \f[B]\-o out.pdf\f[R]
+\f[B]cpdf\f[R] [\-orient] \f[B]\-jpeg <filename>\f[R] [\-subformat
+<subformat>] [\-title <string>] \f[B]\-o out.pdf\f[R]
 .PP
 \f[B]cpdf \-png <filename>\f[R] [\-subformat <subformat>] [\-title
 <string>] \f[B]\-o out.pdf\f[R]
@@ -1879,6 +1879,10 @@ Specify a title when using \f[B]\-subformat\f[R] for a PDF/UA file.
 <string>] \f[B]\-o out.pdf\f[R]
 .PP
 Build a PDF from an image file (JPEG, PNG or JPEG2000).
+.TP
+\f[B]\-orient\f[R]
+Use the Exif orientation of a JPEG to turn it the right way up.
+Must appear before the JPEG file on the command line.
 .TP
 \f[B]\-subformat\f[R] <subformat>
 Specify PDF/UA\-1 or PDF/UA\-2 to make a conforming file.

@@ -20,8 +20,8 @@ cpdf -typeset <text file> [-create-pdf-papersize <size>]
 ```
 
 ```
-cpdf [-subformat <subformat>] [-title <string>] -jpeg <filename>
-     -o out.pdf
+cpdf [-subformat <subformat>] [-title <string>]
+     [-orient] -jpeg <filename> -o out.pdf
 ```
 
 ```
@@ -98,6 +98,13 @@ extension. Almost any JPEG file, whether greyscale, RGB or CMYK, may be
 used with `-jpeg` or again, with a `-jpg` or `-jpeg` extension:
 
 `cpdf -jpeg image.jpg -o out.pdf`
+
+JPEG files from cameras and phones are often stored sideways or upside
+down, together with an Exif orientation saying how to display them. By
+default, this is ignored. To obey it, so that the image is the right way
+up, add `-orient` before the JPEG file on the command line:
+
+`cpdf -orient -jpeg photo.jpg -o out.pdf`
 
 JPEG2000 images may be used similarly, with `-jpeg2000` or alone with a
 `jp2`, `jpx` or `jpf` extension:

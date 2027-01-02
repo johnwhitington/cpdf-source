@@ -1259,7 +1259,23 @@ let obj_of_jbig2_data ?global data =
   in
     Pdf.Stream {contents = (Pdf.Dictionary d, Pdf.Got data)}, extra
 
-let image_of_input ?subformat ?title ~process_struct_tree fobj i =
+(* The matrix to draw an image upright on a page of the given size, given its
+   Exif orientation. Orientations 5 to 8 exchange width and height. *)
+let matrix_of_orientation orientation w h =
+  let a, b, c, d, e, f =
+    match orientation with
+    | 2 -> -.w, 0., 0., h, w, 0. (* Mirrored left to right *)
+    | 3 -> -.w, 0., 0., -.h, w, h (* Upside down *)
+    | 4 -> w, 0., 0., -.h, 0., h (* Mirrored top to bottom *)
+    | 5 -> 0., -.h, -.w, 0., w, h (* Mirrored in the top-left to bottom-right diagonal *)
+    | 6 -> 0., -.h, w, 0., 0., h (* Needs turning clockwise *)
+    | 7 -> 0., h, w, 0., 0., 0. (* Mirrored in the other diagonal *)
+    | 8 -> 0., h, -.w, 0., w, 0. (* Needs turning anticlockwise *)
+    | _ -> w, 0., 0., h, 0., 0.
+  in
+    {Pdftransform.a; b; c; d; e; f}
+
+let image_of_input ?subformat ?title ?(orientation = fun _ -> 1) ~process_struct_tree fobj i =
   let pdf, title =
     match subformat with
     | None -> Pdf.empty (), begin match title with Some x -> x | None -> "" end
@@ -1279,6 +1295,8 @@ let image_of_input ?subformat ?title ~process_struct_tree fobj i =
   iter (Pdf.addobj_given_num pdf) extras;
   let w = match Pdf.lookup_direct pdf "/Width" obj with Some x -> Pdf.getnum pdf x | _ -> assert false in
   let h = match Pdf.lookup_direct pdf "/Height" obj with Some x -> Pdf.getnum pdf x | _ -> assert false in
+  let orientation = orientation data in
+  let w, h = if orientation >= 5 then h, w else w, h in
   let structinfo =
     match process_struct_tree, subformat with
     | _, (Some Cpdfua.PDFUA1 | Some Cpdfua.PDFUA2) | true, _ -> true
@@ -1310,8 +1328,7 @@ let image_of_input ?subformat ?title ~process_struct_tree fobj i =
       end;
   let ops =
       (if structinfo then [Pdfops.Op_BDC ("/Figure", Pdf.Dictionary [("/MCID", Pdf.Integer 0)])] else [])
-    @ [Pdfops.Op_cm (Pdftransform.matrix_of_transform [Pdftransform.Translate (0., 0.);
-                                                         Pdftransform.Scale ((0., 0.), w, h)]);
+    @ [Pdfops.Op_cm (matrix_of_orientation orientation w h);
        Pdfops.Op_Do "/I0"]
     @ (if structinfo then [Pdfops.Op_EMC] else [])
   in

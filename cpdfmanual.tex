@@ -4490,8 +4490,8 @@ To ensure that every optional content group appears in the order list:
   \noindent\verb!     [-subformat <subformat>] [-title <string>] -o out.pdf!
 
   \vspace{1.5mm}
-  \noindent\verb!cpdf [-subformat <subformat>] [-title <string>] -jpeg <filename>!\\
-  \noindent\verb!     -o out.pdf!
+  \noindent\verb!cpdf [-subformat <subformat>] [-title <string>]!\\
+  \noindent\verb!     [-orient] -jpeg <filename> -o out.pdf!
 
   \vspace{1.5mm}
   \noindent\verb!cpdf [-subformat <subformat>] [-title <string>] -png <filename>!\\
@@ -4558,6 +4558,13 @@ Any PNG file may be used:
 
 \begin{framed}
  \noindent\small\verb?cpdf -jpeg image.jpg -o out.pdf?
+\end{framed}
+
+\noindent JPEG files from cameras and phones are often stored sideways or upside down, together with an Exif orientation saying how to display them. By default, this is ignored. To obey it, so that the image is the right way up, add \texttt{-orient} before the JPEG file on the command line:
+\index{Exif orientation}
+
+\begin{framed}
+ \noindent\small\verb?cpdf -orient -jpeg photo.jpg -o out.pdf?
 \end{framed}
 
 \noindent JPEG2000 images may be used similarly, with \texttt{-jpeg2000} or alone with a \texttt{jp2}, \texttt{jpx} or \texttt{jpf} extension:

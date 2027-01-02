@@ -1936,8 +1936,8 @@ Typeset a text file into a PDF.
 
 : Specify a title when using **-subformat** for a PDF/UA file.
 
-**cpdf  -jpeg \<filename>** \[-subformat \<subformat>] \[-title \<string>] **-o
-out.pdf**
+**cpdf** \[-orient] **-jpeg \<filename>** \[-subformat \<subformat>]
+\[-title \<string>] **-o out.pdf**
 
 **cpdf -png \<filename>** \[-subformat \<subformat>] \[-title \<string>] **-o out.pdf**
 
@@ -1945,6 +1945,11 @@ out.pdf**
 out.pdf**
 
 Build a PDF from an image file (JPEG, PNG or JPEG2000).
+
+**-orient**
+
+: Use the Exif orientation of a JPEG to turn it the right way up. Must appear
+before the JPEG file on the command line.
 
 **-subformat** \<subformat>
 
