@@ -9,6 +9,7 @@ extra_css:
   - css/synopsis.css
 extra_javascript:
   - js/synopsis.js
+  - js/search-options.js
 theme:
   name: readthedocs
   custom_dir: overrides
