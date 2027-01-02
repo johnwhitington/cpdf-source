@@ -1373,10 +1373,13 @@ The \texttt{-process-struct-trees} option used in conjunction with any splitting
   \small\noindent\verb!cpdf -vflip [-fast] in.pdf [<range>] -o out.pdf!
 
   \vspace{1.5mm}
-  \small\noindent\verb!cpdf -[media|crop|art|trim|bleed]box <boxspec> in.pdf [<range>] -o out.pdf!
+  \small\noindent\verb!cpdf (-mediabox | -cropbox | -artbox | -trimbox | -bleedbox)!\\
+  \small\noindent\verb!     <boxspec> in.pdf [<range>] -o out.pdf!
 
   \vspace{1.5mm}
-  \small\noindent\verb!cpdf -remove-[crop|art|trim|bleed]box in.pdf [<range>] -o out.pdf!
+  \small\noindent\verb!cpdf (-remove-cropbox | -remove-artbox |!\\
+  \small\noindent\verb!      -remove-trimbox | -remove-bleedbox)!\\
+  \small\noindent\verb!     in.pdf [<range>] -o out.pdf!
 
   \vspace{1.5mm}
   \small\noindent\verb!cpdf -frombox <boxname> -tobox <boxname> [-mediabox-if-missing]! \\
@@ -1465,7 +1468,7 @@ Y factors given. This scales both the page contents, and the page size itself. I
   \noindent Scale a file's pages to fit 297mm width, maintaining proportion.
   \end{framed}
 
-\noindent To automatically rotate pages to maximise use of area on the output size, add the option \texttt{-scale-to-fit-rotate-[anti]clockwise}.
+\noindent To automatically rotate pages to maximise use of area on the output size, add the option \texttt{-scale-to-fit-rotate-clockwise} or \texttt{-scale-to-fit-rotate-anticlockwise}.
 
 The \texttt{-stretch} operation scales the contents to the given size without regard to aspect ratio:
 
@@ -1928,7 +1931,9 @@ We have discussed only methods of compression which do not remove content or met
 \noindent For each operation, the command looks like this:
 
   \begin{framed}
-    \noindent\small\verb!cpdf -remove-* in.pdf -o out.pdf!
+    \noindent\small\verb!cpdf (-remove-article-threads | -remove-page-piece |!\\
+    \noindent\small\verb!      -remove-web-capture | -remove-procsets | -remove-output-intents)!\\
+    \noindent\small\verb!     in.pdf -o out.pdf!
   \end{framed}
 
 \noindent Throughout this manual a number of other functions are described which could be characterised as lossy compression, depending upon the circumstance. We list and briefly describe each here for convenience:
@@ -1944,7 +1949,7 @@ We have discussed only methods of compression which do not remove content or met
 \item[\normalfont\texttt{-draft}] Chapter \ref{chap:misc}. Remove images from a PDF.
 \end{description}
 
-\noindent To find out what is in a PDF, use \texttt{-composition[-json]} from Chapter 11.
+\noindent To find out what is in a PDF, use \texttt{-composition} or \texttt{-composition-json} from Chapter 11.
 
 \clearpage\pagestyle{empty}
 \chapter{Bookmarks}\label{chap:6}\pagestyle{fancy}
@@ -2236,15 +2241,17 @@ the file using a different page range each time.
 \index{watermarks}
   \begin{framed}
   \noindent\small\verb!cpdf -stamp-on source.pdf!\\
-  \noindent\small\verb!     [-scale-stamp-to-fit] [<positioning command>]!
-  \noindent\small\verb!     [-relative-to-[crop|trim|art|bleed]box] !\\
+  \noindent\small\verb!     [-scale-stamp-to-fit] [<positioning command>]!\\
+  \noindent\small\verb!     [-relative-to-cropbox | -relative-to-trimbox |!\\
+  \noindent\small\verb!      -relative-to-artbox | -relative-to-bleedbox]!\\
   \noindent\small\verb!     [-prerotate] [-no-warn-rotate] [-process-struct-trees]!\\
   \noindent\small\verb!     in.pdf [<range>] [-fast] -o out.pdf!
   
   \vspace{1.5mm}
   \noindent\small\verb!cpdf -stamp-under source.pdf!\\
   \noindent\small\verb!     [-scale-stamp-to-fit] [<positioning command>]!\\
-  \noindent\small\verb!     [-relative-to-[crop|trim|art|bleed]box]!\\
+  \noindent\small\verb!     [-relative-to-cropbox | -relative-to-trimbox |!\\
+  \noindent\small\verb!      -relative-to-artbox | -relative-to-bleedbox]!\\
   \noindent\small\verb!     [-prerotate] [-no-warn-rotate] [-process-struct-trees]!\\
   \noindent\small\verb!     in.pdf [<range>] [-fast] -o out.pdf!
 
@@ -2260,7 +2267,9 @@ cpdf ([-add-text <text-format> | -add-rectangle <size>])
       [-load-ttf <name>=<file>]   [-embed-std14 <directory>]
       [-color <color>]            [-line-spacing <n>]
       [-outline]                  [-linewidth <n>]
-      [-underneath]               [-relative-to-[crop|trim|art|bleed]box]
+      [-underneath]
+      [-relative-to-cropbox | -relative-to-trimbox |
+       -relative-to-artbox | -relative-to-bleedbox]
       [-prerotate]                [-no-warn-rotate]
       [-bates <n>]                [-bates-at-range <n>]
       [-bates-pad-to <n>]         [-opacity <n>]
@@ -2311,7 +2320,7 @@ writing to \texttt{out.pdf}. A watermark should go underneath each page:
 
 The \texttt{-scale-stamp-to-fit} option can be added to scale the stamp to fit the page before applying it. The use of positioning commands together with \texttt{-scale-stamp-to-fit} is not recommended.
 
-The \texttt{-relative-to-[crop|trim|art|bleed]box} option takes the positioning command to be relative to the given box of each page rather than the media box.
+The \texttt{-relative-to-cropbox}, \texttt{-relative-to-trimbox}, \texttt{-relative-to-artbox} and \texttt{-relative-to-bleedbox} options take the positioning command to be relative to the given box of each page rather than the media box.
 
 No attempt is made to take account of page rotation when stamping, so a warning is given if any page in the range, or the stamp, has a non-zero viewing rotation. Add \texttt{-prerotate} to remove the rotation first, or \texttt{-no-warn-rotate} to silence the warning.
 
@@ -2481,7 +2490,7 @@ pre-processing the document with \texttt{-upright} (see chapter 3).
    
 NB: The use of \texttt{-midline} with \texttt{-diagonal} and \texttt{-reverse-diagonal} is typical for proper placement.
 
-The \texttt{-relative-to-[crop|trim|art|bleed]box} modifier can be added to the command line to
+The \texttt{-relative-to-cropbox}, \texttt{-relative-to-trimbox}, \texttt{-relative-to-artbox} and \texttt{-relative-to-bleedbox} modifiers can be added to the command line to
 make these measurements relative to the given box instead of the media box. The \texttt{-midline} option may be added to specify that the positioning
 commands above are to be considered relative to the midline of the text, rather
 than its baseline. Similarly, the \texttt{-topline} option may be used to specify that the position is taken relative to the top of the text.
@@ -3023,10 +3032,10 @@ given page range, flattening their appearances onto the page as ordinary graphic
 \index{metadata}
   \begin{framed}
 
-    \small\noindent\verb!cpdf -info[-json] [-in | -cm | -mm] in.pdf!
+    \small\noindent\verb!cpdf (-info | -info-json) [-in | -cm | -mm] in.pdf!
 
     \vspace{1.5mm}
-    \small\noindent\verb!cpdf -page-info[-json] [-in | -cm | -mm] in.pdf [<range>]!
+    \small\noindent\verb!cpdf (-page-info | -page-info-json) [-in | -cm | -mm] in.pdf [<range>]!
 
     \vspace{1.5mm}
     \small\noindent\verb!cpdf -pages in.pdf!
@@ -3082,10 +3091,10 @@ given page range, flattening their appearances onto the page as ordinary graphic
 
     \vspace{1.5mm}
     \small\noindent\verb!cpdf -remove-page-labels in.pdf -o out.pdf!\\
-    \small\noindent\verb!cpdf -print-page-labels[-json] in.pdf!
+    \small\noindent\verb!cpdf (-print-page-labels | -print-page-labels-json) in.pdf!
 
     \vspace{1.5mm}
-    \small\noindent\verb!cpdf -composition[-json] in.pdf!
+    \small\noindent\verb!cpdf (-composition | -composition-json) in.pdf!
   \end{framed}
  
 \section{Reading Document Information}
@@ -3722,13 +3731,15 @@ The \texttt{-dump-attachments} operation, when given a PDF file and a directory 
 \chapter{Images}\label{chap:13}\pagestyle{fancy}
 \begin{framed}
 
-\noindent\small\verb!cpdf -list-images[-json] [-inline] in.pdf [<range>]!
+\noindent\small\verb!cpdf (-list-images | -list-images-json) [-inline] in.pdf [<range>]!
 
 \vspace{1.5mm}
-\noindent\small\verb!cpdf -image-resolution[-json] <n> [-inline] in.pdf [<range>]!
+\noindent\small\verb!cpdf (-image-resolution | -image-resolution-json)!\\
+\noindent\small\verb!     <n> [-inline] in.pdf [<range>]!
 
 \vspace{1.5mm}
-\noindent\small\verb!cpdf -list-images-used[-json] [-inline] in.pdf [<range>]!
+\noindent\small\verb!cpdf (-list-images-used | -list-images-used-json)!\\
+\noindent\small\verb!     [-inline] in.pdf [<range>]!
 
 \vspace{1.5mm}
 \noindent\small\verb!cpdf -extract-images in.pdf [<range>] [-im <path>] [-p2p <path>]!
@@ -3742,7 +3753,8 @@ The \texttt{-dump-attachments} operation, when given a PDF file and a directory 
 \noindent\small\verb!cpdf -process-images [-process-images-info] in.pdf [<range>]!\\
 \noindent\small\verb!     [-process-images-force]!\\
 \noindent\small\verb!     [-im <path>] [-jbig2enc <path>] [-jbig2dec <path>]!\\
-\noindent\small\verb!     [-lossless-resample[-dpi] <n> | -lossless-to-jpeg <n>]!\\
+\noindent\small\verb!     [-lossless-resample <n> | -lossless-resample-dpi <n> |!\\
+\noindent\small\verb!      -lossless-to-jpeg <n>]!\\
 \noindent\small\verb!     [-jpeg-to-jpeg <n>] [-jpeg-to-jpeg-scale <n>]!\\
 \noindent\small\verb!     [-lossless-to-jpeg2000 <n>] [-jpeg2000-to-jpeg2000 <n>]!\\
 \noindent\small\verb!     [-jpeg-to-jpeg-dpi <n>] [-1bpp-method <method>]!\\
@@ -3754,19 +3766,21 @@ The \texttt{-dump-attachments} operation, when given a PDF file and a directory 
 \vspace{1.5mm}
 
 \noindent\small\verb!cpdf -rasterize in.pdf [<range>] -o out.pdf!\\
-\noindent\small\verb!     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]!\\
+\noindent\small\verb!     [-rasterize-gray | -rasterize-1bpp |!\\
+\noindent\small\verb!      -rasterize-jpeg | -rasterize-jpeg-gray | -rasterize-alpha]!\\
 \noindent\small\verb!     [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]!\\
 \noindent\small\verb!     [-rasterize-no-antialias | -rasterize-downsample]!\\
-\noindent\small\verb!     [-rasterize-annots] [-rasterize-alpha]!\\
+\noindent\small\verb!     [-rasterize-annots]!\\
 \noindent\small\verb!     [-rasterize-remake]!
 
 \vspace{1.5mm}
 
 \noindent\small\verb!cpdf -output-image in.pdf [<range>] -o <format>!\\
-\noindent\small\verb!     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]!\\
+\noindent\small\verb!     [-rasterize-gray | -rasterize-1bpp |!\\
+\noindent\small\verb!      -rasterize-jpeg | -rasterize-jpeg-gray | -rasterize-alpha]!\\
 \noindent\small\verb!     [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]!\\
 \noindent\small\verb!     [-rasterize-no-antialias | -rasterize-downsample]!\\
-\noindent\small\verb!     [-rasterize-annots] [-rasterize-alpha]!\\
+\noindent\small\verb!     [-rasterize-annots]!\\
 \noindent\small\verb!     [-tobox <BoxName>]!
 
 \end{framed}
@@ -3898,7 +3912,7 @@ The output specifier, e.g \verb!-o output/%%%! gives the number format for numbe
 
 Some images can have soft masks, which are a mechanism for adding transparency to images in a PDF. Such masks will be extracted with a \texttt{-mask} suffix. Adding \texttt{-merge-masks} to the command line will post-process by merging each soft mask and its image to produce an output PNG with an alpha channel, named by concatenating the two existing file names and adding the suffix \texttt{-combined}.
 
-To extract a single image, we can use the object number printed when we use either \texttt{-list-images[-json]} or \texttt{-list-images-used[-json]}. For example:
+To extract a single image, we can use the object number printed when we use \texttt{-list-images}, \texttt{-list-images-json}, \texttt{-list-images-used} or \texttt{-list-images-used-json}. For example:
 
   \begin{framed}
   \noindent\small\verb@cpdf -extract-single-image 14 in.pdf -im magick -o output@
@@ -4075,7 +4089,7 @@ Option & Effect\\\hline
 \chapter{Fonts}\pagestyle{fancy}\label{chap:14}
  {\small \begin{framed}
 
-  \small\noindent\verb!cpdf -list-fonts[-json] in.pdf!
+  \small\noindent\verb!cpdf (-list-fonts | -list-fonts-json) in.pdf!
 
   \vspace{1.5mm}
   \noindent\verb!cpdf -print-font-table <font name> -print-font-table-page <n> in.pdf!
@@ -4974,7 +4988,7 @@ In our examples, we have sometimes had to write the same operations multiple tim
    \noindent\verb!-image <name>! Draw an image which has already been loaded
   \end{framed}}
 
-We can include a PNG, JPEG or JPEG2000 (of the kinds listed in Chapter \ref{chap:17}) by using \texttt{-draw-jpeg[2000]} or \texttt{-draw-png} to load it and assign it a name. We can then use \texttt{-image} to use it at any point:
+We can include a PNG, JPEG or JPEG2000 (of the kinds listed in Chapter \ref{chap:17}) by using \texttt{-draw-jpeg}, \texttt{-draw-jpeg2000} or \texttt{-draw-png} to load it and assign it a name. We can then use \texttt{-image} to use it at any point:
 
 \begin{framed}
  \noindent\small\verb?cpdf -create-pdf AND -draw -draw-png A=sheet.png?\\
@@ -5364,7 +5378,8 @@ To build a fresh PDF/UA or PDF/UA-2 file for use with \texttt{-draw} use \texttt
   \noindent\verb!cpdf -remove-mark ["PDF/UA-1" | "PDF/UA-2"] in.pdf -o out.pdf!
 
   \vspace{1.5mm}
-  \noindent\verb!cpdf -create-pdf-ua-<1|2> <title> [-create-pdf-pages <n>]!\\
+  \noindent\verb!cpdf (-create-pdf-ua-1 | -create-pdf-ua-2) <title>!\\
+  \noindent\verb!      [-create-pdf-pages <n>]!\\
   \noindent\verb!      [-create-pdf-papersize <paper size>] -o out.pdf!
 
   \end{framed}}
@@ -6178,7 +6193,9 @@ cpdf in.pdf -remove-files AND -remove-page-comments AND\\
 
 \medskip
 
-\noindent Alternatively, sanitization may be performed during redaction by adding \texttt{-redact-sanitize} to the command line when using \texttt{-redact}, \texttt{-redact-shape} or \texttt{-redact-apply[-type]}.
+\begin{sloppypar}
+\noindent Alternatively, sanitization may be performed during redaction by adding \texttt{-redact-sanitize} to the command line when using \texttt{-redact}, \texttt{-redact-shape}, \texttt{-redact-apply} or \texttt{-redact-apply-type}.
+\end{sloppypar}
 
 \section{Redaction pre-sets}
 
@@ -6294,14 +6311,14 @@ There are several ways to check that redaction has proceeded as we would have wi
   \noindent\verb!cpdf -remove-thumbnails in.pdf -o out.pdf!
 
   \vspace{1.5mm}
-  \noindent\verb!cpdf -obj[-json] <object specification> in.pdf!
+  \noindent\verb!cpdf (-obj | -obj-json) <object specification> in.pdf!
 
   \vspace{1.5mm}
   \noindent\verb!cpdf -replace-obj <object specification>=<object> in.pdf -o out.pdf!\\
   \noindent\verb!cpdf -remove-obj <object number> in.pdf -o out.pdf!
 
   \vspace{1.5mm}
-  \noindent\verb!cpdf -extract-stream[-decompress] <object specification>!\\
+  \noindent\verb!cpdf (-extract-stream | -extract-stream-decompress) <object specification>!\\
   \noindent\verb!     in.pdf [-o out.dat | -stdout]!
 
   \vspace{1.5mm}
@@ -6343,7 +6360,7 @@ objects or clipped in the original). For example:
     \noindent\small\verb!cpdf -draft -boxes -draft-remove-only "/Im1" in.pdf 7 -o out.pdf!
   \end{framed}
 
-\noindent Note that this is only appropriate if the image is not used by pages outside the range. Check this by cross-referencing object numbers in the output of \texttt{-list-images[-used]}. To remove text instead of images, use the \texttt{-remove-all-text} operation:
+\noindent Note that this is only appropriate if the image is not used by pages outside the range. Check this by cross-referencing object numbers in the output of \texttt{-list-images} or \texttt{-list-images-used}. To remove text instead of images, use the \texttt{-remove-all-text} operation:
 
   \begin{framed}
     \noindent\small\verb!cpdf -remove-all-text in.pdf -o out.pdf!

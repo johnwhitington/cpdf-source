@@ -64,11 +64,14 @@ cpdf -vflip [-fast] in.pdf [<range>] -o out.pdf
 ```
 
 ```
-cpdf -[media|crop|art|trim|bleed]box <boxspec> in.pdf [<range>] -o out.pdf
+cpdf (-mediabox | -cropbox | -artbox | -trimbox | -bleedbox)
+     <boxspec> in.pdf [<range>] -o out.pdf
 ```
 
 ```
-cpdf -remove-[crop|art|trim|bleed]box in.pdf [<range>] -o out.pdf
+cpdf (-remove-cropbox | -remove-artbox |
+      -remove-trimbox | -remove-bleedbox)
+     in.pdf [<range>] -o out.pdf
 ```
 
 ```
@@ -155,7 +158,7 @@ To automatically calculate one or other dimension, use an asterisk:
 > Scale a file's pages to fit 297mm width, maintaining proportion.
 
 To automatically rotate pages to maximise use of area on the output
-size, add the option `-scale-to-fit-rotate-[anti]clockwise`.
+size, add the option `-scale-to-fit-rotate-clockwise` or `-scale-to-fit-rotate-anticlockwise`.
 
 The `-stretch` operation scales the contents to the given size without
 regard to aspect ratio:

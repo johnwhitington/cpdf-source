@@ -84,7 +84,7 @@ cpdf -remove-thumbnails in.pdf -o out.pdf
 ```
 
 ```
-cpdf -obj[-json] <object specification> in.pdf
+cpdf (-obj | -obj-json) <object specification> in.pdf
 ```
 
 ```
@@ -93,7 +93,7 @@ cpdf -remove-obj <object number> in.pdf -o out.pdf
 ```
 
 ```
-cpdf -extract-stream[-decompress] <object specification>
+cpdf (-extract-stream | -extract-stream-decompress) <object specification>
      in.pdf [-o out.dat | -stdout]
 ```
 
@@ -142,7 +142,7 @@ the image obtained by a call to `-list-images-used` as described in
 
 Note that this is only appropriate if the image is not used by pages
 outside the range. Check this by cross-referencing object numbers in the
-output of `-list-images[-used]`. To remove text instead of images, use
+output of `-list-images` or `-list-images-used`. To remove text instead of images, use
 the `-remove-all-text` operation:
 
 `cpdf -remove-all-text in.pdf -o out.pdf`

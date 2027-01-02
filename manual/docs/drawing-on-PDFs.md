@@ -332,7 +332,7 @@ XObjects may be nested.
 We can include a PNG, JPEG or JPEG2000 (of the kinds listed in [Make a PDF
 from a PNG, JPEG or JPEG2000
 image](creating-new-PDFs.md#make-a-pdf-from-a-png-jpeg-or-jpeg2000-image)) by
-using `-draw-jpeg[2000]` or `-draw-png` to load it and assign it a name. We can then use `-image` to use it at any point:
+using `-draw-jpeg`, `-draw-jpeg2000` or `-draw-png` to load it and assign it a name. We can then use `-image` to use it at any point:
 
 `cpdf -create-pdf AND -draw -draw-png A=sheet.png -mscale "0 0 400 294" -image A -o out.pdf`
 

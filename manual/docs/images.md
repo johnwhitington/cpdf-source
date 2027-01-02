@@ -7,15 +7,17 @@ description: "List, extract, remove and recompress the images in a PDF from the 
 <div class="synopsis" markdown>
 
 ```
-cpdf -list-images[-json] [-inline] in.pdf [<range>]
+cpdf (-list-images | -list-images-json) [-inline] in.pdf [<range>]
 ```
 
 ```
-cpdf -image-resolution[-json] <n> [-inline] in.pdf [<range>]
+cpdf (-image-resolution | -image-resolution-json)
+     <n> [-inline] in.pdf [<range>]
 ```
 
 ```
-cpdf -list-images-used[-json] [-inline] in.pdf [<range>]
+cpdf (-list-images-used | -list-images-used-json)
+     [-inline] in.pdf [<range>]
 ```
 
 ```
@@ -32,7 +34,8 @@ cpdf -extract-single-image <object number> [-im <path>] [-p2p <path>]
 cpdf -process-images [-process-images-info] in.pdf [<range>]
      [-process-images-force]
      [-im <path>] [-jbig2enc <path>] [-jbig2dec <path>]
-     [-lossless-resample[-dpi] <n> | -lossless-to-jpeg <n>]
+     [-lossless-resample <n> | -lossless-resample-dpi <n> |
+      -lossless-to-jpeg <n>]
      [-jpeg-to-jpeg <n>] [-jpeg-to-jpeg-scale <n>]
      [-lossless-to-jpeg2000 <n>] [-jpeg2000-to-jpeg2000 <n>]
      [-jpeg-to-jpeg-dpi <n>] [-1bpp-method <method>]
@@ -44,19 +47,21 @@ cpdf -process-images [-process-images-info] in.pdf [<range>]
 
 ```
 cpdf -rasterize in.pdf [<range>] -o out.pdf
-     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]
+     [-rasterize-gray | -rasterize-1bpp |
+      -rasterize-jpeg | -rasterize-jpeg-gray | -rasterize-alpha]
      [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]
      [-rasterize-no-antialias | -rasterize-downsample]
-     [-rasterize-annots] [-rasterize-alpha]
+     [-rasterize-annots]
      [-rasterize-remake]
 ```
 
 ```
 cpdf -output-image in.pdf [<range>] -o <format>
-     [-rasterize[-gray|-1bpp|-jpeg|-jpeg-gray]]
+     [-rasterize-gray | -rasterize-1bpp |
+      -rasterize-jpeg | -rasterize-jpeg-gray | -rasterize-alpha]
      [-rasterize-res <n>] [-rasterize-jpeg-quality <n>]
      [-rasterize-no-antialias | -rasterize-downsample]
-     [-rasterize-annots] [-rasterize-alpha]
+     [-rasterize-annots]
      [-tobox <BoxName>]
 ```
 
@@ -203,7 +208,7 @@ output PNG with an alpha channel, named by concatenating the two
 existing file names and adding the suffix `-combined`.
 
 To extract a single image, we can use the object number printed when we
-use either `-list-images[-json]` or `-list-images-used[-json]`. For
+use `-list-images`, `-list-images-json`, `-list-images-used` or `-list-images-used-json`. For
 example:
 
 `cpdf -extract-single-image 14 in.pdf -im magick -o output`

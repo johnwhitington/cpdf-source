@@ -9,7 +9,8 @@ description: "Add watermarks, logos, page numbers, dates, Bates numbers and othe
 ```
 cpdf -stamp-on source.pdf
      [-scale-stamp-to-fit] [<positioning command>]
-     [-relative-to-[crop|trim|art|bleed]box]
+     [-relative-to-cropbox | -relative-to-trimbox |
+      -relative-to-artbox | -relative-to-bleedbox]
      [-prerotate] [-no-warn-rotate] [-process-struct-trees]
      in.pdf [<range>] [-fast] -o out.pdf
 ```
@@ -17,7 +18,8 @@ cpdf -stamp-on source.pdf
 ```
 cpdf -stamp-under source.pdf
      [-scale-stamp-to-fit] [<positioning command>]
-     [-relative-to-[crop|trim|art|bleed]box]
+     [-relative-to-cropbox | -relative-to-trimbox |
+      -relative-to-artbox | -relative-to-bleedbox]
      [-prerotate] [-no-warn-rotate] [-process-struct-trees]
      in.pdf [<range>] [-fast] -o out.pdf
 ```
@@ -34,7 +36,9 @@ cpdf ([-add-text <text-format> | -add-rectangle <size>])
       [-load-ttf <name>=<file>]   [-embed-std14 <directory>]
       [-color <color>]            [-line-spacing <n>]
       [-outline]                  [-linewidth <n>]
-      [-underneath]               [-relative-to-[crop|trim|art|bleed]box]
+      [-underneath]
+      [-relative-to-cropbox | -relative-to-trimbox |
+       -relative-to-artbox | -relative-to-bleedbox]
       [-prerotate]                [-no-warn-rotate]
       [-bates <n>]                [-bates-at-range <n>]
       [-bates-pad-to <n>]         [-opacity <n>]
@@ -90,7 +94,7 @@ The `-scale-stamp-to-fit` option can be added to scale the stamp to fit
 the page before applying it. The use of positioning commands together
 with `-scale-stamp-to-fit` is not recommended.
 
-The `-relative-to-[crop|trim|art|bleed]box` option takes the positioning
+The `-relative-to-cropbox`, `-relative-to-trimbox`, `-relative-to-artbox` and `-relative-to-bleedbox` options take the positioning
 command to be relative to the given box of each page rather than the
 media box.
 
@@ -266,7 +270,7 @@ equivalent to pre-processing the document with `-upright` (see [Pages](pages.md)
 NB: The use of `-midline` with `-diagonal` and `-reverse-diagonal` is
 typical for proper placement.
 
-The `-relative-to-[crop|trim|art|bleed]box` modifier can be added to the
+The `-relative-to-cropbox`, `-relative-to-trimbox`, `-relative-to-artbox` and `-relative-to-bleedbox` modifiers can be added to the
 command line to make these measurements relative to the given box
 instead of the media box. The `-midline` option may be added to specify
 that the positioning commands above are to be considered relative to the

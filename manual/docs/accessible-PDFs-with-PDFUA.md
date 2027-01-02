@@ -43,7 +43,8 @@ cpdf -remove-mark ["PDF/UA-1" | "PDF/UA-2"] in.pdf -o out.pdf
 ```
 
 ```
-cpdf -create-pdf-ua-<1|2> <title> [-create-pdf-pages <n>]
+cpdf (-create-pdf-ua-1 | -create-pdf-ua-2) <title>
+      [-create-pdf-pages <n>]
       [-create-pdf-papersize <paper size>] -o out.pdf
 ```
 

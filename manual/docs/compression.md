@@ -143,7 +143,7 @@ unwanted metadata:
 
 For each operation, the command looks like this:
 
-`cpdf -remove-* in.pdf -o out.pdf`
+`cpdf (-remove-article-threads | -remove-page-piece | -remove-web-capture | -remove-procsets | -remove-output-intents) in.pdf -o out.pdf`
 
 Throughout this manual a number of other functions are described which
 could be characterised as lossy compression, depending upon the
@@ -181,4 +181,4 @@ circumstance. We list and briefly describe each here for convenience:
 
 > In [Miscellaneous](miscellaneous.md). Remove images from a PDF.
 
-To find out what is in a PDF, use `-composition[-json]` from [Document Information and Metadata](document-information-and-metadata.md).
+To find out what is in a PDF, use `-composition` or `-composition-json` from [Document Information and Metadata](document-information-and-metadata.md).

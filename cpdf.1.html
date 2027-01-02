@@ -653,15 +653,17 @@ angle.</p>
 <p><strong>cpdf -vflip</strong> <strong>in.pdf</strong> [&lt;range&gt;]
 [-fast] <strong>-o out.pdf</strong></p>
 <p>Flip page content vertically.</p>
-<p><strong>cpdf -[media | crop | art | trim | bleed]box &lt;boxspec&gt;
-in.pdf</strong> [&lt;range&gt;] <strong>-o out.pdf</strong></p>
+<p><strong>cpdf (-mediabox | -cropbox | -artbox | -trimbox | -bleedbox)
+&lt;boxspec&gt; in.pdf</strong> [&lt;range&gt;] <strong>-o
+out.pdf</strong></p>
 <p>Set the media, crop, art, trim or bleed box. For example
 <strong>-cropbox “50 50 300 200”</strong> sets minx 50, miny 50, width
 300, height 200. To use absolute numbers instead of width and height,
 prefix with a question mark, writing <strong>“?50 50 350 250”</strong>
 instead.</p>
-<p><strong>cpdf -remove-[crop | art | trim | bleed]box in.pdf</strong>
-[&lt;range&gt;] <strong>-o out.pdf</strong></p>
+<p><strong>cpdf (-remove-cropbox | -remove-artbox | -remove-trimbox |
+-remove-bleedbox) in.pdf</strong> [&lt;range&gt;] <strong>-o
+out.pdf</strong></p>
 <p>Remove a crop, art, trim or bleed box from pages.</p>
 <p><strong>cpdf -frombox &lt;boxname&gt; -tobox &lt;boxname&gt;</strong>
 <strong>in.pdf</strong> [&lt;range&gt;] [-mediabox-if-missing]
@@ -950,7 +952,8 @@ information.</p>
 <h2 id="text-and-stamps">8. TEXT AND STAMPS</h2>
 <p><strong>cpdf [-stamp-on | -stamp-under] stamp.pdf</strong>
 <strong>in.pdf</strong> [&lt;range&gt;] [-scale-stamp-to-fit]
-[&lt;positioning command&gt;] [-relative-to-[crop|trim|art|bleed]box]
+[&lt;positioning command&gt;] [-relative-to-cropbox |
+-relative-to-trimbox | -relative-to-artbox | -relative-to-bleedbox]
 [-prerotate] [-no-warn-rotate] [-process-struct-trees] [-fast]
 <strong>-o out.pdf</strong></p>
 <p>Stamp a one-page PDF over or under each page in the given range. The
@@ -961,7 +964,10 @@ choose where to stamp it (default, bottom left of media box).</p>
 <dd>
 <p>Scale the stamp to fit the page before applying it.</p>
 </dd>
-<dt><strong>-relative-to-[crop|trim|art|bleed]box</strong></dt>
+<dt><strong>-relative-to-cropbox</strong> /
+<strong>-relative-to-trimbox</strong> /
+<strong>-relative-to-artbox</strong> /
+<strong>-relative-to-bleedbox</strong></dt>
 <dd>
 <p>Take the positioning command relative to the given box rather than
 the media box.</p>
@@ -1011,10 +1017,11 @@ size&gt; &lt;y size&gt;”]</strong> [-font &lt;fontname&gt;] [-font-size
 &lt;n&gt;] [-load-ttf &lt;name&gt;=&lt;filename&gt;] [-embed-std14
 &lt;path&gt;] [-no-kern] [-color &lt;color&gt;] [-line-spacing
 &lt;n&gt;] [-outline] [-linewidth &lt;n&gt;] [-underneath]
-[-relative-to-[crop|trim|art|bleed]box] [-prerotate] [-no-warn-rotate]
-[-bates &lt;n&gt;] [-bates-at-range &lt;n&gt;] [-bates-pad-to &lt;n&gt;]
-[-opacity &lt;n&gt;] [-midline] [-topline]
-[-justify-[left|right|center]] [-text-[90|180|270]] [-fast]
+[-relative-to-cropbox | -relative-to-trimbox | -relative-to-artbox |
+-relative-to-bleedbox] [-prerotate] [-no-warn-rotate] [-bates &lt;n&gt;]
+[-bates-at-range &lt;n&gt;] [-bates-pad-to &lt;n&gt;] [-opacity
+&lt;n&gt;] [-midline] [-topline] [-justify-left | -justify-right |
+-justify-center] [-text-90 | -text-180 | -text-270] [-fast]
 [-process-struct-trees] <strong>in.pdf</strong> [&lt;range&gt;]
 <strong>-o out.pdf</strong></p>
 <p>Add text to a PDF. Various special codes for page numbers or time and
@@ -1108,7 +1115,10 @@ numbers from 0-1. E.g <strong>-color “0.5 0.4 0.5”</strong>.</p>
 <dd>
 <p>Put the text underneath the page instead of on top of the page.</p>
 </dd>
-<dt><strong>-relative-to-[crop|trim|art|bleed]box</strong></dt>
+<dt><strong>-relative-to-cropbox</strong> /
+<strong>-relative-to-trimbox</strong> /
+<strong>-relative-to-artbox</strong> /
+<strong>-relative-to-bleedbox</strong></dt>
 <dd>
 <p>Positions are relative to the given box, rather than the media
 box.</p>
@@ -1450,8 +1460,8 @@ flatten or avoid flattening with, for example -annot-type /Link or
 -annot-no-type /Link/Highlight.</p>
 <h2 id="document-information-and-metadata">11. DOCUMENT INFORMATION AND
 METADATA</h2>
-<p><strong>cpdf -info[-json]</strong> <strong>in.pdf</strong> [-in | -cm
-| -mm]</p>
+<p><strong>cpdf (-info | -info-json)</strong> <strong>in.pdf</strong>
+[-in | -cm | -mm]</p>
 <p>Print info about a document in plain text (<strong>-info</strong>) or
 JSON (<strong>-info-json</strong>). For example:</p>
 <pre><code>cpdf -info pdf_reference.pdf
@@ -1504,8 +1514,8 @@ XMP dc:description: Adobe Portable Document Format (PDF)</code></pre>
 points.</p>
 </dd>
 </dl>
-<p><strong>cpdf -page-info[-json]</strong> <strong>in.pdf</strong>
-[&lt;range&gt;] [-in | -cm | -mm]</p>
+<p><strong>cpdf (-page-info | -page-info-json)</strong>
+<strong>in.pdf</strong> [&lt;range&gt;] [-in | -cm | -mm]</p>
 <p>List page information in plain (<strong>-page-info</strong>) or JSON
 (<strong>-page-info-json</strong>) format.</p>
 <pre><code>cpdf -page-info 14psfonts.pdf
@@ -1688,11 +1698,12 @@ range specified is disjoint, e.g “1-9, 30-40” or “odd”.</p>
 <strong>-print-page-labels-json</strong>.</p>
 <p><strong>cpdf -remove-page-labels in.pdf -o out.pdf</strong></p>
 <p>Remove the page labels.</p>
-<p><strong>cpdf -print-page-labels[-json] in.pdf</strong></p>
+<p><strong>cpdf (-print-page-labels | -print-page-labels-json)
+in.pdf</strong></p>
 <p>Print the page labels in plain text
 (<strong>-print-page-labels</strong>) or JSON
 (<strong>-print-page-labels-json</strong>) format.</p>
-<p><strong>cpdf -composition[-json] in.pdf</strong></p>
+<p><strong>cpdf (-composition | -composition-json) in.pdf</strong></p>
 <p>Print the composition of a PDF, showing how much space is taken by
 images, fonts etc.</p>
 <pre><code>cpdf -composition cpdfmanual.pdf
@@ -1747,8 +1758,8 @@ details.</p>
 <p><strong>cpdf -dump-attachments in.pdf -o &lt;path&gt;</strong></p>
 <p>Extract the attachments to a given directory.</p>
 <h2 id="images">13. IMAGES</h2>
-<p><strong>cpdf -list-images[-json]</strong> <strong>in.pdf</strong>
-[&lt;range&gt;] [-inline]</p>
+<p><strong>cpdf (-list-images | -list-images-json)</strong>
+<strong>in.pdf</strong> [&lt;range&gt;] [-inline]</p>
 <p>List the images in a file together with their object number, page
 numbers, image name, width, height, size in bytes, bits per pixel,
 colour space, compression method, mask type and mask object number.
@@ -1760,10 +1771,10 @@ Either in plain text (<strong>-list-images</strong>) or JSON
 <p>Also list inline images.</p>
 </dd>
 </dl>
-<p><strong>cpdf -list-images-used[-json]</strong>
+<p><strong>cpdf (-list-images-used | -list-images-used-json)</strong>
 <strong>in.pdf</strong> [&lt;range&gt;] [-inline]</p>
-<p><strong>cpdf -image-resolution[-json] &lt;n&gt;</strong>
-<strong>in.pdf</strong> [&lt;range&gt;] [-inline]</p>
+<p><strong>cpdf (-image-resolution | -image-resolution-json)
+&lt;n&gt;</strong> <strong>in.pdf</strong> [&lt;range&gt;] [-inline]</p>
 <p>The <strong>-list-images-used</strong> and
 <strong>-list-images-used-json</strong> operations list the images at
 point of use with their page number, image name, width in pixels, height
@@ -1824,8 +1835,8 @@ above.</p>
 <p><strong>cpdf -process-images</strong> <strong>in.pdf</strong>
 [&lt;range&gt;] [-process-images-info] [-process-images-force] [-im
 &lt;filename&gt;] [-jbig2enc &lt;filename&gt;] [-jbig2dec
-&lt;filename&gt;] [-lossless-resample[-dpi] &lt;n&gt; |
--lossless-to-jpeg &lt;n&gt;] [-jpeg-to-jpeg &lt;n&gt;]
+&lt;filename&gt;] [-lossless-resample &lt;n&gt; | -lossless-resample-dpi
+&lt;n&gt; | -lossless-to-jpeg &lt;n&gt;] [-jpeg-to-jpeg &lt;n&gt;]
 [-jpeg-to-jpeg-scale &lt;n&gt;] [-lossless-to-jpeg2000 &lt;n&gt;]
 [-jpeg2000-to-jpeg2000 &lt;n&gt;] [-jpeg-to-jpeg-dpi &lt;n&gt;]
 [-1bpp-method &lt;method&gt;] [-jbig2-lossy-threshold &lt;n&gt;]
@@ -1922,11 +1933,11 @@ no dpi threshold).</p>
 </dd>
 </dl>
 <p><strong>cpdf -rasterize in.pdf</strong> [&lt;range&gt;] [-gs
-&lt;path&gt;] [-gs-quiet] [-rasterize[-gray | -1bpp | -jpeg |
--jpeg-gray]] [-rasterize-res &lt;n&gt;] [-rasterize-jpeg-quality
-&lt;n&gt;] [-rasterize-no-antialias | -rasterize-downsample]
-[-rasterize-annots] [-rasterize-alpha] [-rasterize-remake] <strong>-o
-out.pdf</strong></p>
+&lt;path&gt;] [-gs-quiet] [-rasterize-gray | -rasterize-1bpp |
+-rasterize-jpeg | -rasterize-jpeg-gray | -rasterize-alpha]
+[-rasterize-res &lt;n&gt;] [-rasterize-jpeg-quality &lt;n&gt;]
+[-rasterize-no-antialias | -rasterize-downsample] [-rasterize-annots]
+[-rasterize-remake] <strong>-o out.pdf</strong></p>
 <p>Rasterize each page, replacing the page content with the rasterized
 version in the output PDF.</p>
 <dl>
@@ -1986,11 +1997,11 @@ into the existing PDF. Add -subformat &lt;subformat&gt; [-title
 </dd>
 </dl>
 <p><strong>cpdf -output-image in.pdf</strong> [&lt;range&gt;] [-gs
-&lt;path&gt;] [-rasterize[-gray | -1bpp | -jpeg | -jpeg-gray]]
-[-rasterize-res &lt;n&gt;] [-rasterize-jpeg-quality &lt;n&gt;]
-[-rasterize-no-antialias | -rasterize-downsample] [-rasterize-annots]
-[-rasterize-alpha] [-tobox &lt;boxname&gt;] <strong>-o
-&lt;format&gt;</strong></p>
+&lt;path&gt;] [-rasterize-gray | -rasterize-1bpp | -rasterize-jpeg |
+-rasterize-jpeg-gray | -rasterize-alpha] [-rasterize-res &lt;n&gt;]
+[-rasterize-jpeg-quality &lt;n&gt;] [-rasterize-no-antialias |
+-rasterize-downsample] [-rasterize-annots] [-tobox &lt;boxname&gt;]
+<strong>-o &lt;format&gt;</strong></p>
 <p>Output rasterized images for each page to the given folder and format
 e.g “dir/%%%.png” would create dir/001.png and so on. Options as above
 and:</p>
@@ -2002,7 +2013,7 @@ and:</p>
 </dd>
 </dl>
 <h2 id="fonts">14. FONTS</h2>
-<p><strong>cpdf -list-fonts[-json] in.pdf</strong></p>
+<p><strong>cpdf (-list-fonts | -list-fonts-json) in.pdf</strong></p>
 <p>List the fonts on each page in a file together with their types.
 Either in plain text (<strong>-list-fonts</strong>) or JSON
 (<strong>-list-fonts-json</strong>) format.</p>
@@ -2602,9 +2613,10 @@ out.pdf</strong></p>
 <p><strong>cpdf -remove-mark [“PDF/UA-1” | “PDF/UA-2”] in.pdf -o
 out.pdf</strong></p>
 <p>Remove conformance marker from a PDF.</p>
-<p><strong>cpdf -create-pdf-ua-&lt;1 | 2&gt; &lt;string&gt;</strong>
-[-create-pdf-pages &lt;n&gt;] [-create-pdf-papersize &lt;papersize&gt;]
-<strong>-o out.pdf</strong></p>
+<p><strong>cpdf (-create-pdf-ua-1 | -create-pdf-ua-2)
+&lt;string&gt;</strong> [-create-pdf-pages &lt;n&gt;]
+[-create-pdf-papersize &lt;papersize&gt;] <strong>-o
+out.pdf</strong></p>
 <p>Create a new, blank, PDF/UA-1 or PDF/UA-2 file with the given
 title.</p>
 <dl>
@@ -2907,14 +2919,14 @@ comments in the content, and normalises malformed operators.</p>
 document.</p>
 <p><strong>cpdf -remove-thumbnails in.pdf -o out.pdf</strong></p>
 <p>Remove stored page thumbnails from a PDF.</p>
-<p><strong>cpdf -obj[-json] &lt;object specification&gt;
+<p><strong>cpdf (-obj | -obj-json) &lt;object specification&gt;
 in.pdf</strong></p>
 <p><strong>cpdf -replace-obj &lt;object specification&gt;=&lt;object&gt;
 in.pdf -o out.pdf</strong></p>
 <p><strong>cpdf -remove-obj &lt;object number&gt; in.pdf -o
 out.pdf</strong></p>
-<p><strong>cpdf -extract-stream[-decompress] &lt;object
-specification&gt; in.pdf [-o out.dat | -stdout]</strong></p>
+<p><strong>cpdf (-extract-stream | -extract-stream-decompress)
+&lt;object specification&gt; in.pdf [-o out.dat | -stdout]</strong></p>
 <p><strong>cpdf -replace-stream &lt;object specification&gt;
 -replace-stream-with &lt;filename&gt; in.pdf -o out.pdf</strong></p>
 <p>Low level operations to explore and edit PDF files object-by-object.

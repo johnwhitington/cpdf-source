@@ -7,7 +7,7 @@ description: "List, copy, remove and extract the fonts in a PDF from the command
 <div class="synopsis" markdown>
 
 ```
-cpdf -list-fonts[-json] in.pdf
+cpdf (-list-fonts | -list-fonts-json) in.pdf
 ```
 
 ```

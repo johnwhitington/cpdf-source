@@ -7,11 +7,11 @@ description: "Read and set PDF document information and XMP metadata with cpdf: 
 <div class="synopsis" markdown>
 
 ```
-cpdf -info[-json] [-in | -cm | -mm] in.pdf
+cpdf (-info | -info-json) [-in | -cm | -mm] in.pdf
 ```
 
 ```
-cpdf -page-info[-json] [-in | -cm | -mm] in.pdf [<range>]
+cpdf (-page-info | -page-info-json) [-in | -cm | -mm] in.pdf [<range>]
 ```
 
 ```
@@ -77,11 +77,11 @@ cpdf -add-page-labels-json in.json in.pdf -o out.pdf
 
 ```
 cpdf -remove-page-labels in.pdf -o out.pdf
-cpdf -print-page-labels[-json] in.pdf
+cpdf (-print-page-labels | -print-page-labels-json) in.pdf
 ```
 
 ```
-cpdf -composition[-json] in.pdf
+cpdf (-composition | -composition-json) in.pdf
 ```
 
 </div>
