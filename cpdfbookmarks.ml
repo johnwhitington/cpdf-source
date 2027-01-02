@@ -50,7 +50,8 @@ let target_of_markfile_obj refnums pdf i' pdfobj =
         end
   (* Need to deal with "null", "(string)", and "<<other thing like action" *) 
   | Pdf.Null -> Pdfdest.NullDestination
-  | Pdf.String s -> Pdfdest.NamedDestination s
+  | Pdf.String s -> Pdfdest.StringDestination s
+  | Pdf.Name n -> Pdfdest.NamedDestination n
   | x -> Pdfdest.Action x
 
 let target_of_markfile_target refnums pdf i' = function
@@ -283,7 +284,7 @@ let list_bookmarks ~json ~json_preserve_actions range pdf output =
         (function x ->
            range_is_all || 
            x.Pdfmarks.target = Pdfdest.NullDestination ||
-           (match x.Pdfmarks.target with Pdfdest.NamedDestination _ -> true | _ -> false) ||
+           (match x.Pdfmarks.target with Pdfdest.NamedDestination _ | Pdfdest.StringDestination _ -> true | _ -> false) ||
            Hashtbl.mem rangetable (Pdfpage.pagenumber_of_target ~fastrefnums pdf x.Pdfmarks.target)) bookmarks
     in
       let calculate_page_number mark =
