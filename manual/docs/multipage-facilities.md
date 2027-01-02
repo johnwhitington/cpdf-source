@@ -32,15 +32,15 @@ cpdf [-impose <pagesize> | -impose-xy "<x> <y>"]
      [-impose-margin <margin>] [-impose-spacing <spacing>]
      [-impose-linewidth <width>] [-fast]
      [-process-struct-trees]
-     in.pdf -o out.pdf
+     in.pdf [<range>] -o out.pdf
 ```
 
 ```
-cpdf -twoup-stack [-fast] [-process-struct-trees] in.pdf -o out.pdf
+cpdf -twoup-stack [-fast] [-process-struct-trees] in.pdf [<range>] -o out.pdf
 ```
 
 ```
-cpdf -twoup [-fast] [-process-struct-trees] in.pdf -o out.pdf
+cpdf -twoup [-fast] [-process-struct-trees] in.pdf [<range>] -o out.pdf
 ```
 
 ```
@@ -128,6 +128,14 @@ The x value for `-impose-xy` may be set to zero to indicate an
 infinitely-wide page; the y-value to indicate an infinitely-long one.
 In both cases, the pages in the input file are assumed to be of the same
 dimensions.
+
+If a page range is given, only the pages in the range are imposed, and
+the others are left alone. It must be a single contiguous range, in
+order:
+
+`cpdf -impose-xy "2 1" in.pdf 2-end -o out.pdf`
+
+> Impose a document two-up, except for its cover page.
 
 The following options may be used to modify the output:
 

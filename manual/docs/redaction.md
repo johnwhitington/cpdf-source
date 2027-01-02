@@ -235,7 +235,10 @@ filled), `-linewidth`, `-underneath`, `-opacity`, and in the alternative
 The options `-jbig2enc`, `-jbig2dec`, and `-im` may be required when
 `-redact-images` is in `chop` mode. The ImageMagick program is always
 required; `-jbig2dec` and `-jbig2enc` only where the file contains JBIG2
-images.
+images. In `remove` mode, `-jbig2dec` and `-jbig2enc` are required where
+the file contains lossy JBIG2 images (those sharing JBIG2Globals data),
+which are first converted to lossless JBIG2, so that no shared data from
+removed images remains in the file.
 
 ## Applying redaction annotations
 

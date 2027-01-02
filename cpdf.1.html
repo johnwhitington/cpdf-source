@@ -797,6 +797,10 @@ methods.</p>
 <p>Avoid processing page data, making the squeeze process much faster at
 the cost of a little compression.</p>
 </dd>
+<dt><strong>-squeeze-no-recompress</strong></dt>
+<dd>
+<p>Deprecated. Has no effect.</p>
+</dd>
 <dt><strong>-squeeze-reprocess-pagedata-more</strong></dt>
 <dd>
 <p>Also remove operators which have no effect from page data, Form
@@ -2893,6 +2897,10 @@ for details.</p>
 <p><strong>cpdf -remove-clipping in.pdf</strong> [&lt;range&gt;]
 <strong>-o out.pdf</strong></p>
 <p>Remove any clipping paths from a PDF.</p>
+<p><strong>cpdf -join-content-streams in.pdf</strong> [&lt;range&gt;]
+<strong>-o out.pdf</strong></p>
+<p>Join the content streams of each page into one. This also removes any
+comments in the content, and normalises malformed operators.</p>
 <p><strong>cpdf -remove-page-comments in.pdf</strong> [&lt;range&gt;]
 <strong>-o out.pdf</strong></p>
 <p>Remove any internal PDF comments from the graphics streams of a

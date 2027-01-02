@@ -542,6 +542,10 @@ Write the squeeze log to file rather than standard output.
 Avoid processing page data, making the squeeze process much faster at
 the cost of a little compression.
 .TP
+\f[B]\-squeeze\-no\-recompress\f[R]
+Deprecated.
+Has no effect.
+.TP
 \f[B]\-squeeze\-reprocess\-pagedata\-more\f[R]
 Also remove operators which have no effect from page data, Form XObjects
 and Type 3 glyph descriptions.
@@ -2510,6 +2514,13 @@ See cpdfmanual.pdf for details.
 \f[B]cpdf \-remove\-clipping in.pdf\f[R] [<range>] \f[B]\-o out.pdf\f[R]
 .PP
 Remove any clipping paths from a PDF.
+.PP
+\f[B]cpdf \-join\-content\-streams in.pdf\f[R] [<range>] \f[B]\-o
+out.pdf\f[R]
+.PP
+Join the content streams of each page into one.
+This also removes any comments in the content, and normalises malformed
+operators.
 .PP
 \f[B]cpdf \-remove\-page\-comments in.pdf\f[R] [<range>] \f[B]\-o
 out.pdf\f[R]

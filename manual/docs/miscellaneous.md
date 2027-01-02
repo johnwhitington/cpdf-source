@@ -72,6 +72,10 @@ cpdf -remove-clipping in.pdf [<range>] -o out.pdf
 ```
 
 ```
+cpdf -join-content-streams in.pdf [<range>] -o out.pdf
+```
+
+```
 cpdf -remove-page-comments in.pdf [<range>] -o out.pdf
 ```
 
@@ -341,11 +345,39 @@ pages from the file.
 
 > Remove clipping paths in `in.pdf`, writing to `out.pdf`.
 
+## Joining Content Streams
+
+The graphical content of a page may be split over several content
+streams. Cpdf adds new streams, rather than rewriting the page, when it
+adds text or stamps, or shifts, scales or rotates content, so pages may
+gain more streams as they are processed. Some older or unusual PDF
+consumers expect a single stream. The `-join-content-streams` operation
+parses the content of each page in the range and writes it back as one
+stream. This also removes any comments in the content, and normalises
+malformed operators. Pages which share the same content streams share the
+joined stream.
+
+`cpdf -join-content-streams in.pdf [<range>] -o out.pdf`
+
+> Join the content streams of each page in the range in `in.pdf`, writing
+> to `out.pdf`.
+
+To join the streams after another operation, use `AND`:
+
+`cpdf -add-text "Draft" in.pdf AND -join-content-streams -o out.pdf`
+
+The `-squeeze` operation (see [Compression](compression.md)) also joins
+content streams, for pages which do not share them, unless
+`-squeeze-no-pagedata` is given.
+
 ## Removing Page Comments
 
 Internally, PDF graphics streams may have internal comments in them. Normally,
 Cpdf will preserve these comments when processing page content. To remove any
-comments (for example, for security), we can do:
+comments (for example, for security), we can do the following. Comments are
+removed from the content of pages, form XObjects (including annotation
+appearances), tiling patterns and Type 3 font glyphs. Streams without
+comments are left untouched.
 
 `cpdf -remove-page-comments in.pdf -o out.pdf`
 

@@ -563,6 +563,10 @@ Squeeze a file by coalescing like objects, and various other methods.
 
 : Avoid processing page data, making the squeeze process much faster at the cost of a little compression.
 
+**-squeeze-no-recompress**
+
+: Deprecated. Has no effect.
+
 **-squeeze-reprocess-pagedata-more**
 
 : Also remove operators which have no effect from page data, Form XObjects and Type 3 glyph descriptions. A little more compression, but slower.
@@ -2663,6 +2667,11 @@ Low level operations to edit PDF objects directly. See cpdfmanual.pdf for detail
 **cpdf -remove-clipping in.pdf** \[\<range>] **-o out.pdf**
 
 Remove any clipping paths from a PDF.
+
+**cpdf -join-content-streams in.pdf** \[\<range>] **-o out.pdf**
+
+Join the content streams of each page into one. This also removes any comments
+in the content, and normalises malformed operators.
 
 **cpdf -remove-page-comments in.pdf** \[\<range>] **-o out.pdf**
 

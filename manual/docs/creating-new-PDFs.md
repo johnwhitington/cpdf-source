@@ -14,6 +14,7 @@ cpdf -create-pdf [-create-pdf-pages <n>]
 ```
 cpdf -typeset <text file> [-create-pdf-papersize <size>]
      [-font <font>] [-font-size <size>] [-color <color>] [-margin <n>]
+     [-no-kern]
      [-opacity <n>] [-line-spacing <n>] [-outline] [-linewidth <n>]
      [-subformat <subformat>] [-title <string>] -o out.pdf
 ```

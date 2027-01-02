@@ -41,6 +41,7 @@ cpdf ([-add-text <text-format> | -add-rectangle <size>])
       [-midline]                  [-topline]
       [-fast]                     [-process-struct-trees]
       [-url-border]               [-text-90 | -text-180 | -text-270]
+      [-no-kern]
       [-justify-left]             [-justify-right]
       [-justify-center]
       in.pdf [<range>] -o out.pdf
@@ -319,6 +320,13 @@ Here we have used the Noto Sans font from Google. This and other Google
 fonts contain characters for a huge number of scripts, and are available
 free from <https://fonts.google.com/noto/>. But you may use any TrueType
 font.
+
+Text is kerned (that is, the space between particular pairs of characters
+is adjusted) when using one of the standard fonts, or a TrueType font
+which contains kerning data. To prevent this, add `-no-kern`.
+
+See [Copying Fonts](fonts.md#copying-fonts) for how to use an existing
+font from the source document.
 
 ### Colors
 

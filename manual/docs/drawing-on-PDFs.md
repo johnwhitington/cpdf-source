@@ -12,7 +12,8 @@ cpdf in.pdf [<range>] [-draw-struct-tree] [-underneath]
 ```
 
 ```
-cpdf -text-width <text> [-font <font>] [-font-size <fontsize>]
+cpdf [in.pdf] [<range>] -text-width <text> [-font <font>]
+     [-load-ttf <name>=<file>] [-font-size <size>] [-no-kern]
 ```
 
 </div>
@@ -427,7 +428,13 @@ for this:
 
 `cpdf -font Times-Roman -font-size 20 -text-width "Hello"`
 
-The result is in points.
+The result is in points, and includes any kerning, unless `-no-kern` is
+given. The text is UTF8. A TrueType font may be used by loading it with
+`-load-ttf`. To use a font from an existing PDF, give an input file,
+optionally with a page range, and the name of the font on the first page
+of that range:
+
+`cpdf in.pdf 2 -font /F0 -font-size 20 -text-width "Hello"`
 
 We can change the text rendering mode to show outline text or, in this
 example, to use text as a clipping region:

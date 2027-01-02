@@ -215,5 +215,5 @@ encryption of the source PDF.
 The `-process-struct-trees` option used in conjunction with any
 splitting command will trim the structure tree (the data which forms the
 logical structure of the PDF) for each output file. In its absence, the
-structure tree is preserved wholesale in each output file. Its use can
-be important when, for example, producing PDF/UA files.
+structure tree is removed, and the output files are not tagged. Its use
+can be important when, for example, producing PDF/UA files.

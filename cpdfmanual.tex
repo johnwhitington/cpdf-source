@@ -507,7 +507,7 @@ These examples demonstrate just a few of the facilities provided by the Coherent
 
 \begin{framed}\noindent\texttt{cpdf -redact-shape "100 200 200 300" in.pdf 1 -o out.pdf}\end{framed}
 
-\noindent Redact text on page one of \texttt{in.pdf}, writing to \texttt{out.pdf}.
+\noindent Redact text in the given rectangle on page one of \texttt{in.pdf}, writing to \texttt{out.pdf}.
 
 \begin{framed}\noindent\texttt{cpdf -redact-apply in.pdf -o out.pdf}\end{framed}
 
@@ -1316,7 +1316,7 @@ Spraying is a sort of de-collation. It takes one input file, and writes pages in
 
 \section{Encrypting with Split operations}
 \index{encryption}
-The encryption parameters described in Chapter \ref{encryption} may be added to the command line to encrypt each split PDF. Similarly, the \texttt{-recrypt} switch described in Chapter \ref{basicusage} may by given to re-encrypt each file with the existing encryption of the source PDF.
+The encryption parameters described in Chapter \ref{encryption} may be added to the command line to encrypt each split PDF. Similarly, the \texttt{-recrypt} switch described in Chapter \ref{basicusage} may be given to re-encrypt each file with the existing encryption of the source PDF.
 
 \section{Splitting and structure trees}
 
@@ -1907,7 +1907,7 @@ Final file size is 187200 bytes,  78.60% of original.
 
 The option \texttt{-squeeze-no-pagedata} avoids the reprocessing of page data, which avoids problems in case of malformed files, and makes the process much faster at the cost of a little less compression. The option \texttt{-squeeze-no-recompress} is deprecated as of version 2.6 and has no effect.
 
-The option \texttt{-squeeze-reprocess-pagedata-more} goes further, removing operators which have no effect from page data. This typically reduces the file size by a further fraction of one percent, occasionally by a few percent, at the cost of making the squeeze somewhat slower. Page data is processed even if \texttt{-squeeze-no-pagedata} is also given.
+The option \texttt{-squeeze-reprocess-pagedata-more} goes further, removing operators which have no effect from page data, Form XObjects, and the glyph descriptions of Type 3 fonts. For example, an operator setting the colour to the colour already in use is removed. This typically reduces the file size by a further fraction of one percent, occasionally by a few percent, at the cost of making the squeeze somewhat slower. Page data is processed even if \texttt{-squeeze-no-pagedata} is also given.
 
 \section{Other Lossless Compression}
 
@@ -2984,7 +2984,14 @@ given page range.
     \noindent Remove annotations from the first page of a file only.
   \end{framed}
 
-We can use \texttt{-annot-type} or \texttt{-annot-no-type} to select annotations to remove, or to refrain from removing. For example \texttt{-annot-type "/Link/Highlight"} to remove only link and highlight annotations.
+We can use \texttt{-annot-type} or \texttt{-annot-no-type} to select annotations to remove, or to refrain from removing. For example:
+
+  \begin{framed}
+    \noindent\small\verb!cpdf -remove-annotations in.pdf 1 -annot-type /Link/Highlight -o out.pdf!
+    
+    \vspace{2.5mm}
+    \noindent Remove link and highlight annotations.
+  \end{framed}
 
   \section{Flattening Annotations}
 \index{annotations!flattening}
@@ -6276,6 +6283,9 @@ There are several ways to check that redaction has proceeded as we would have wi
 
   \vspace{1.5mm}
   \noindent\verb!cpdf -remove-clipping in.pdf [<range>] -o out.pdf!
+
+  \vspace{1.5mm}
+  \noindent\verb!cpdf -join-content-streams in.pdf [<range>] -o out.pdf!
 
   \vspace{1.5mm}
   \noindent\verb!cpdf -remove-page-comments in.pdf [<range>] -o out.pdf!
