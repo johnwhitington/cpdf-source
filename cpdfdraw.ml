@@ -783,7 +783,7 @@ let write_structure_tree pdf st =
        Pdf.addobj_given_num pdf (pon, Pdf.add_dict_entry (Pdf.lookup_obj pdf pon) "/StructParents" (Pdf.Integer pon)))
     !parentmap;
   let parentmap =
-    map (fun (pon, items) -> (string_of_int pon, Pdf.Array (map (fun x -> Pdf.Indirect x) (rev items)))) !parentmap
+    map (fun (pon, items) -> (pon, Pdf.Array (map (fun x -> Pdf.Indirect x) (rev items)))) !parentmap
   in
   let st =
     let namespaces =
@@ -799,7 +799,7 @@ let write_structure_tree pdf st =
       Pdf.Dictionary
         (rolemap @ namespaces @
           [("/Type", Pdf.Name "/StructTreeRoot");
-           ("/ParentTree", Pdf.Indirect (Pdf.addobj pdf (Pdftree.build_name_tree true pdf parentmap))); 
+           ("/ParentTree", Pdf.Indirect (Pdf.addobj pdf (Pdftree.build_number_tree pdf parentmap))); 
            ("/K", Pdf.Array items)])
   in
     Pdf.addobj_given_num pdf (struct_tree_root, st);

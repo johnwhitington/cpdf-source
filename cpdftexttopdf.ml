@@ -183,10 +183,10 @@ let typeset ~process_struct_tree ?subformat ?title ~papersize ?margin ~font ~fon
               map
                 (fun pn ->
                   let this_page_triples = keep (fun (para, page, mcid) -> page = pn) tagtriples in
-                    (string_of_int pn, Pdf.Array (map (function (para, _, _) -> (List.nth topks para)) this_page_triples)))
+                    (pn, Pdf.Array (map (function (para, _, _) -> (List.nth topks para)) this_page_triples)))
                 (indx0 pages)
             in
-            Pdf.addobj pdf (Pdftree.build_name_tree true pdf pairs)
+            Pdf.addobj pdf (Pdftree.build_number_tree pdf pairs)
           in
           let stns =
             if subformat = Some Cpdfua.PDFUA2 then [("/Namespaces", Pdf.Array [Pdf.Indirect namespace])] else []

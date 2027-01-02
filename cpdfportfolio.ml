@@ -39,7 +39,7 @@ let portfolio pdf entries =
   let keys = map (fun (n, e) -> string_of_int n ^ "/" ^ e.filename) (combine (indx0 entries) entries) in
   assert (length (setify keys) = length keys);
   let name_tree =
-    Pdf.Indirect (Pdf.addobj pdf (Pdftree.build_name_tree false pdf (map3 (fun k {filename} e -> (k, e)) keys entries embedded_files)))
+    Pdf.Indirect (Pdf.addobj pdf (Pdftree.build_name_tree pdf (map3 (fun k {filename} e -> (k, e)) keys entries embedded_files)))
   in
     Pdf.replace_chain pdf ["/Root"; "/Names"; "/EmbeddedFiles"] name_tree;
     Pdf.replace_chain pdf ["/Root"; "/Collection"] (Pdf.Dictionary [("/View", Pdf.Name "/T")])

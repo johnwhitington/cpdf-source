@@ -99,7 +99,7 @@ let read_parent_tree pdf =
 let structparents pdf parent_tree dict =
   match Pdf.lookup_direct pdf "/StructParents" dict with
   | Some (Pdf.Integer i) ->
-      begin match lookup (string_of_int i) (Lazy.force parent_tree) with
+      begin match lookup i (Lazy.force parent_tree) with
       | Some x ->
           begin match Pdf.direct pdf x with
           | Pdf.Array a -> Array.of_list (map (function Pdf.Indirect i -> Some i | _ -> None) a)
@@ -114,7 +114,7 @@ let structparents pdf parent_tree dict =
 let structparent pdf parent_tree dict =
   match Pdf.lookup_direct pdf "/StructParent" dict with
   | Some (Pdf.Integer i) ->
-      begin match lookup (string_of_int i) (Lazy.force parent_tree) with
+      begin match lookup i (Lazy.force parent_tree) with
       | Some (Pdf.Indirect e) -> Some e
       | _ -> None
       end

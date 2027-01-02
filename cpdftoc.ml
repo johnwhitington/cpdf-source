@@ -130,8 +130,8 @@ let add_to_parent_tree pdf p =
   match Pdf.lookup_chain pdf (Pdf.lookup_obj pdf pdf.Pdf.root) ["/StructTreeRoot"; "/ParentTree"] with
   | Some tree ->
       let t = Pdftree.read_number_tree pdf tree in
-      let n = match t with [] -> 0 | l -> int_of_string (fst (last l)) + 1 in
-      let newtree = Pdftree.build_name_tree true pdf ((string_of_int n, p)::t) in
+      let n = match t with [] -> 0 | l -> fst (last l) + 1 in
+      let newtree = Pdftree.build_number_tree pdf ((n, p)::t) in
         begin match Pdf.lookup_direct pdf "/StructTreeRoot" (Pdf.lookup_obj pdf pdf.Pdf.root) with
         | Some (Pdf.Dictionary d) ->
             begin match lookup "/ParentTree" d with

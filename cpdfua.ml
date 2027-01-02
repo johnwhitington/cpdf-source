@@ -1145,7 +1145,7 @@ let annotation_subtype pdf annot =
    /StructParent entry in the parent tree. *)
 let struct_parent pdf parent_tree annot =
   match Pdf.lookup_direct pdf "/StructParent" annot with
-  | Some (Pdf.Integer i) -> List.assoc_opt (string_of_int i) parent_tree
+  | Some (Pdf.Integer i) -> List.assoc_opt i parent_tree
   | _ -> None
 
 let is_hidden pdf annot =
@@ -2046,7 +2046,7 @@ let matterhorn_11_001 _ _ pdf =
       match structparents with
       | None -> false
       | Some sp ->
-          match List.assoc_opt (string_of_int sp) parent_tree with
+          match List.assoc_opt sp parent_tree with
           | Some elems ->
               begin match Pdf.direct pdf elems with
               | Pdf.Array a when mcid >= 0 && mcid < length a -> lang_in_ancestors pdf (List.nth a mcid)
